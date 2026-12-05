@@ -1,16 +1,16 @@
-# The Archivist — Foundational Game Design Document
+# Archivist — Foundational Game Design Document
 
-> **Status:** Foundational Vision (v0.1)
+> **Status:** Foundational Vision (v0.2)
 >
 > **Genre:** 2D Point-and-Click Historical Investigation / Narrative Research Simulation
 >
-> **Target Platform:** Standalone Desktop (Linux, Windows, macOS — itch.io / Steam)
+> **Target Platform:** Native desktop (Linux, Windows, macOS) and mobile (Android, iOS); not a web game
 >
-> **Working Title:** *The Biblical Archivist*
+> **Development Name:** Archivist (commercial title undecided)
 
 ## 1. High Concept
 
-*The Biblical Archivist* is a tactile, 2D historical investigation game set in a 1920s–1930s university office.
+*Archivist* is a tactile, 2D historical investigation game set in an early twentieth-century university office (1920s–1930s is the working period; exact year and institution remain open).
 
 Hired as the assistant to a renowned biblical historian, you arrive on your first day to find your employer has abruptly departed for an archaeological excavation in the Near East. Left alone in a sprawling, cluttered archive—and knowing very little about the Bible yourself beyond basics—you must field research inquiries from students, faculty, museum curators, and the curious public.
 
@@ -22,7 +22,7 @@ Every mechanical, narrative, and artistic decision in this project should serve 
 
 1. **Immersion (*The Office as the World*)**
 
-   Inspired by the environmental design of *Strange Horticulture*, the player never leaves a single stationary room—yet the outside world constantly arrives at their door. The office is a cozy, atmospheric, tactile space that evolves over time and feels genuinely good to inhabit.
+   Inspired by the environmental design of *Strange Horticulture*, the office is the primary stationary world, and the outside world constantly arrives at its door. Close-up views of documents and objects are part of that office, not separate levels. The office is a cozy, atmospheric, tactile space that evolves over time and feels genuinely good to inhabit.
 
 2. **Accumulation (*Growing Competence & Archive*)**
 
@@ -30,7 +30,7 @@ Every mechanical, narrative, and artistic decision in this project should serve 
 
 3. **Recognition (*"Oh, that goes with THAT!"*)**
 
-   The core emotional reward is the sudden click of recognition—realizing that an unexplained inscription from Day 1, a name in an expedition journal from Day 3, and a new atlas from Day 6 all illuminate one another. The game trusts the player to make connections without an explicit quest log holding their hand. There will be a list of tasks given to a player, and a hint system available, but players will take on missions in the order they choose, and may find they don’t have everything to solve one in a given moment. 
+   The core emotional reward is the sudden click of recognition—realizing that an unexplained inscription from Day 1, a name in an expedition journal from Day 3, and a new atlas from Day 6 all illuminate one another. The game trusts the player to make connections. A task list records actual received inquiries, not hidden discoveries, undiscovered evidence, or a checklist of relationships. Optional player-requested hints are available. Players choose which open inquiries to pursue and may set one aside until more information arrives.
 
 ## 3. Premise, Setting & Tone
 
@@ -38,15 +38,15 @@ Every mechanical, narrative, and artistic decision in this project should serve 
 
 Setting the game in the 1920s or 1930s solves a critical design problem: it eliminates modern digital shortcuts (*"Why don't they just Google or ChatGPT it?"*).
 
-In this era, physical research is a necessity, information travels slowly by post and telegram, and Near Eastern archaeology is in a golden age of discovery. It provides a rich, tactile toolkit—printed atlases, card catalogs, typed field reports, sepia excavation photographs, and fountain-pen margin notes—while keeping the world grounded and believable.
+In this era, physical research is a necessity, information travels slowly by post and telegram, and Near Eastern archaeology is an active field of investigation. It provides a rich, tactile toolkit—printed atlases, card catalogs, typed field reports, sepia excavation photographs, and fountain-pen margin notes—while keeping the world grounded and believable.
 
-The Bible translation that we are going to use in this game is the 1901 ASV - copyright free. 
+The Scripture edition is the 1901 American Standard Version (ASV). Use a verified transcription of that edition, preserve its text, and record its source and distribution rights. Historical facts, fictional in-world documents and scholarly interpretations must remain distinguishable in our authoring records. Once the setting year is chosen, the office's knowledge and materials must be plausible for that year.
 
 ### The Protagonist: Learning Alongside the Player
 
 You are not a seasoned scholar. You took an administrative research job and were immediately thrown into the deep end.
 
-* **No artificial tutorials:** The protagonist's ignorance mirrors the player's. When you don't know where Moab is or why there are multiple rulers named Herod, neither does your character.
+* **Natural onboarding:** The protagonist's ignorance mirrors the player's. Teach controls through the job and provide accessible help where needed, without pretending the player already knows biblical history. When you don't know where Moab is or why there are multiple rulers named Herod, neither does your character.
 
 * **Earned mastery:** Early in the game, you might struggle to distinguish the Sea of Galilee from the Dead Sea. Hours later, you are cross-referencing Assyrian invasions and untangling the divided monarchy—because you actually learned how the archive works.
 
@@ -64,13 +64,19 @@ The goal is to teach *what is actually in the Bible*, how its texts relate to on
 
 ### Atmosphere & Tactility
 
-The office should feel alive through the accumulation of small, grounded details:
+The office should feel alive through the accumulation of small, grounded details (illustrative, not a required first-release asset list):
 
 * **Visuals:** Warm lamplight on a heavy wooden desk, dust motes floating in afternoon sunbeams, rain streaking down university windows, and evening lighting transitions.
 
 * **Interactions:** Physically dragging documents across the desk, unfolding large maps, flipping book pages, and hovering a magnifying glass over faded inscriptions.
 
 * **Audio:** The soft tick of a wall clock, paper rustling, the scratch of a pen, muffled campus rain, and a sudden knock at the office door.
+
+### Desktop and Mobile Experience
+
+The same office, research materials, inquiries and consequences must work on both desktop and mobile. Do not shrink a desktop interface onto a phone. Landscape is the initial prototype orientation; validate it on actual phones and tablets before committing final artwork. A close-up reading or inspection view can occupy the screen on small devices, with an easy return to the desk and retained reading position. Desktop can offer simultaneous documents where space permits.
+
+Every essential operation must be achievable using either mouse or touch; hover, right-click, keyboard shortcuts and precise dragging must not be the sole means of doing anything. Offer tap/select alternatives where necessary. Provide legible resizable text, adequate touch targets, high-contrast controls, and reduced-motion/audio options as the experience develops. Keep textual evidence as selectable or addressable content rather than baking essential text into artwork. 
 
 ### The Value of "Apparently Useless" Things
 
@@ -113,6 +119,12 @@ Rather than building dozens of locations, we invest deeply in **one evolving env
 
 5. **Expansion:** Solving cases—or simply advancing days—unlocks new books, artifacts, correspondence, and deeper mysteries.
 
+### Progression Without Dead Ends
+
+The loop above is one important pattern, not a requirement that every visitor, letter or discovery become a scored puzzle. A player may read for curiosity, revisit earlier materials and discover connections before an inquiry asks for them.
+
+The task list distinguishes received/open and resolved inquiries; it does not reveal missing evidence or unencountered connections. Hints are optional and contextual. The initial pacing experiment uses explicit in-game day advancement and incoming material, not real-world waiting. An unresolved inquiry must not prevent the player from reaching its own prerequisites. Exact day rules, visitor scheduling, narrative branching and the longer-term story remain design experiments.
+
 ### Five Knowledge Domains
 
 Investigations draw from and interweave five overlapping pillars of biblical history:
@@ -131,31 +143,30 @@ Investigations draw from and interweave five overlapping pillars of biblical his
 
 Cases are not strictly linear or isolated. Multiple mysteries can simmer simultaneously—some resolving in minutes, others spanning the entire game. A single document might contribute to three completely different discoveries.
 
-Under the hood, the game tracks four distinct knowledge states (kept invisible to the player to preserve organic discovery):
+Under the hood, the game distinguishes four kinds of facts, not four successive states of the same object:
 
-1. **Available:** Exists somewhere in the player's office.
+1. **Available:** A resource is accessible in the office.
+2. **Encountered:** The player has opened or examined a resource or evidence unit; this does not prove comprehension.
+3. **Connected:** A specific relationship among evidence has been explicitly demonstrated by a player action. The same evidence can participate in multiple independent connections.
+4. **Resolved:** A particular inquiry or discovery has been established.
 
-2. **Encountered:** The player has physically opened or examined it.
-
-3. **Connected:** The player has recognized and demonstrated a relationship between pieces of evidence.
-
-4. **Resolved:** A broader discovery or case has been fully established.
+Track only what gameplay can observe. A connection can remain meaningful across inquiries, and resolving one inquiry must not mark a shared resource globally resolved. These internal records are not a player-visible progress meter. No forced evidence click order or arbitrary exact set of documents when alternative authored evidence supports the same conclusion.
 
 ## 7. Technical & Architectural Foundation
 
 ### Engineering Philosophy
 
-From a software perspective, *The Biblical Archivist* is a **2D, state-driven, data-driven application**. There is no 3D locomotion, complex physics, combat, or multiplayer networking. The interface *is* the game world.
+From a software perspective, *Archivist* is a **2D, state-driven, data-driven application**. There is no 3D locomotion, complex physics, combat, or multiplayer networking. The interface *is* the game world.
 
 * **Data-Driven Content:** Cases, books, artifacts, characters, and dialogue are defined in structured data (JSON / Godot Resources), completely decoupled from engine code. Writers and historians can author content without modifying core systems.
 
 * **Local-First State:** The entire game state (current day, unlocked documents, active/completed cases, story flags) is stored as a lightweight local JSON save file. No backend servers or internet connection required.
 
-### Provisional Tech Stack
+### Technical Direction
 
-* **Game Engine:** Godot 4 (GDScript) — native Linux support, dedicated 2D renderer, scene/node composability, open source.
+* **Game Engine (decided):** Godot 4, typed GDScript, developed on Linux. Compatibility renderer is the initial baseline; confirm against mobile and desktop performance before final art.
 
-* **Art & Animation:** Krita (2D illustration), Inkscape (vectors/maps), Blender (selective 3D animations like page turns or unfolding maps).
+* **Art & Animation (provisional):** Krita (2D illustration), Inkscape (vectors/maps), Blender (selective 3D animations like page turns or unfolding maps).
 
 * **Audio:** Audacity.
 
@@ -163,28 +174,34 @@ From a software perspective, *The Biblical Archivist* is a **2D, state-driven, d
 
 ### The "Two-Software" Strategy
 
-Because puzzle difficulty relies heavily on overlapping attributes and non-linear dependencies, we will build two complementary tools:
+As the content grows, non-linear dependencies and puzzle ambiguity will require authoring support. Two complementary concerns, not two applications to build up front:
 
 1. **The Game:** The player-facing investigation experience in Godot.
 
 2. **The Workshop (Content & Validation Tooling):** Internal scripts/tools to validate case schemas, detect impossible dependency loops (e.g., Case 47 requiring a book unlocked in Case 53), and run *ambiguity analysis* on structured item attributes before manual playtesting.
 
+### Public Repository Boundary
+
+The public repository contains engine code, documentation and redistributable synthetic/demo content. Unreleased narrative, puzzle solutions and proprietary source art remain in a separate private working corpus. Released game packages necessarily contain the offline content players need; packaging is not a security boundary. Preserve source/rights records and exclude private material, signing credentials and local saves from Git and public CI.
+
 ## 8. Development Strategy: First Milestone
 
-Before investing in final artwork, complex branching narratives, or the full office UI, our first milestone is a **grey-boxed vertical slice** to prove that the *intellectual experience* is genuinely fun.
+Before investing in final artwork, complex branching narratives, or the full office UI, our first milestone is a **grey-boxed vertical slice** to test the tactile and intellectual experience, not merely to prove that a correct answer can be validated. Build it incrementally; exact systems and sample content are provisional.
 
 ### Vertical Slice Prototype Scope
 
-* \[ \] Render a stationary placeholder room.
+* [ ] Render a stationary placeholder room and open, close and move one readable book using mouse and touch-equivalent actions.
 
-* \[ \] Implement 3 selectable, readable books (data-driven).
+* [ ] Implement 3 selectable, readable books (data-driven).
 
-* \[ \] Implement 1 interactive map with selectable locations.
+* [ ] Implement 1 interactive map with selectable locations.
 
-* \[ \] Present 1 visitor with a multi-source research question (e.g., *Why did Joseph settle in Galilee rather than Judaea?*).
+* [ ] Present 1 visitor with a multi-source research question (e.g., *Why did Joseph settle in Galilee rather than Judaea?*).
 
-* \[ \] Accept and deterministically validate submitted evidence + location.
+* [ ] Accept and deterministically validate submitted evidence + location.
 
-* \[ \] Trigger a state change that unlocks a follow-up document/visitor.
+* [ ] Keep a second inquiry open while a later document becomes available through in-game progression. Reuse earlier evidence in a new relationship; no compulsory hidden clue checklist.
 
-* \[ \] Save and restore the complete game state locally via JSON.
+* [ ] Save and restore progress and useful workspace state, including an unfinished inquiry, with safe recovery from a failed write.
+
+* [ ] Play the slice at desktop and narrow phone-landscape sizes, then run a native Android build early; iOS acceptance requires separate macOS/Xcode access. Check that text remains readable and the central recognition experience is enjoyable.

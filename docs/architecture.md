@@ -126,6 +126,7 @@ Use one versioned local JSON save under `user://save_slot_1.json` initially. The
   "content_version": "demo-1",
   "day": 4,
   "received_cases": ["case_001", "case_002"],
+  "explicitly_unlocked_cases": [],
   "resolved_cases": ["case_001"],
   "available_resources": ["book_asv_1901", "book_herodian_dynasty", "map_roman_palestine"],
   "encountered_evidence": ["asv_matthew_2_22-23", "page_herodian_division"],
@@ -141,7 +142,7 @@ Use one versioned local JSON save under `user://save_slot_1.json` initially. The
 }
 ```
 
-Open inquiries are received minus resolved. Persist selected evidence and useful unfinished research as implemented; do not serialize runtime node paths or viewport-dependent pixel positions as identity. Store logical positions if layout persistence is needed.
+Open inquiries are received minus resolved. Persist explicit case unlocks separately from receipt so delayed delivery survives a restart. Persist selected evidence and useful unfinished research as implemented; do not serialize runtime node paths or viewport-dependent pixel positions as identity. Store logical positions if layout persistence is needed.
 
 Autosave after meaningful durable changes (including unfinished work and explicit day advancement), on lifecycle pause/focus loss where supported, and on ordinary exit. Mobile can terminate without a final callback, so lifecycle-only saving is insufficient. Use a temporary file, validate it, preserve a known-good backup and safely replace the primary save; check errors. Never silently overwrite an unreadable or unsupported newer save with a fresh one. Restore the backup or offer explicit recovery/reset. Verify migration and content ID compatibility before using saved state. Start with one local slot, not cloud synchronization.
 

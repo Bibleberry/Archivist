@@ -1,32 +1,38 @@
-# The Biblical Archivist — Content Schema Specification
+# Archivist — Content Schema Specification
 
-> **Status:** Foundational Schema (v0.1)
+> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice, not implemented validators.
 >
 > **Format:** JSON (UTF-8)
 >
-> **Primary Scripture Dataset:** 1901 American Standard Version (ASV, Public Domain)
+> **Primary Scripture edition:** 1901 American Standard Version (ASV)
 
 ## 1. Global Conventions
 
-All authorable game content lives under `/content` and adheres to the following rules so that `ContentLoader` and the `/tools` validation suite can parse it reliably:
+The engine consumes authored JSON under `content/`. See [Game Design](game_design.md) and [Architecture](architecture.md). Implement only the record types and validation rules needed by the current playable increment; extend the contract deliberately as mechanics emerge.
 
-* **IDs:** Lowercase `snake_case`, prefixed by entity type (e.g., `book_herodian_dynasty`, `doc_expedition_letter_01`, `artifact_coin_antipas`, `case_001`, `char_student_thomas`).
-* **Asset Paths:** Relative to the Godot project root (`res://assets/...`).
-* **Tags:** Freeform lowercase strings used for the Card Catalog search index and internal cross-referencing.
-* **Schema Version:** Every root JSON file includes `"schema_version": 1` to support future migrations.
+- Use stable lowercase snake_case IDs, prefixed by entity type: `book_herodian_dynasty`, `page_herodian_division`, `case_001`, `char_student_thomas`. IDs are not display names, array indexes or file paths. Do not reuse IDs for different material.
+- Each JSON root declares integer `schema_version: 1`. Track a content release/version separately from schema and save versions. Changing wording or art need not change identity; removing/replacing referenced IDs requires compatibility consideration.
+- Asset references use Godot project-relative `res://assets/...` paths; null/omitted art is permitted for an explicitly placeholder-capable record. All non-null referenced assets must exist.
+- Tags support discovery/catalog indexing, not implicit correctness or progression.
+- Authoring metadata records actual historical sources, edition/transcription provenance, fictional in-world sources, dates and rights. Do not display internal solution IDs, identification attributes or authoring annotations as automatic clues.
+- The examples below are related illustrative records, not a complete validated content package. Their historical wording, dates, fictional sources and art paths require editorial/asset verification before use. References to a full ASV dataset presume that dataset has actually been supplied.
 
----
+### Identity, evidence and access
+
+A resource is an accessible object (book, letter, map, artifact). Evidence is a specific addressable part of a resource or an entire object when appropriate. A book can have many pages; an inquiry should normally cite the relevant page or passage rather than an entire book. A page's ID survives repagination. Scripture references resolve to canonical passage IDs. A map pin has a stable map-local ID; use the pair of map and pin IDs for answers. Access to a resource authorizes its contained evidence, not unrelated evidence in locked resources.
+
+Separate available resources, encountered evidence, demonstrated relationships and resolved inquiries. These are different facts, not stages of the same object. A connection ID describes a particular relationship, not a globally solved book. A case may record a connection as a consequence of valid submitted findings; independent connection interactions can be added later without making every discovery a case.
 
 ## 2. Scripture References (1901 ASV)
 
-Rather than duplicating Bible verses inside every case or book, the 1901 ASV is stored as a standalone, indexed dataset in `/content/scripture/asv_1901.json`. Other files reference passages by canonical ID.
+Store a verified transcription of the chosen edition as a standalone indexed dataset under `content/scripture/asv_1901.json`. Preserve its text and verse boundaries; record the actual source, edition and rights in the corpus metadata before distribution. The original edition's public-domain status does not automatically establish the rights of every modern transcription or annotation in every distribution territory.
 
-### Canonical Reference Format
-`asv_{book}_{chapter}_{verse}` or `asv_{book}_{chapter}_{start_verse}-{end_verse}`
+### Canonical reference format
 
-Example: `"asv_matthew_2_22"` or `"asv_1kings_12_1-16"`
+`asv_{book}_{chapter}_{verse}` or `asv_{book}_{chapter}_{start_verse}-{end_verse}`. Use one documented canonical book-key vocabulary; e.g. `matthew`, `1kings`. Version 1 uses inclusive single-chapter ranges; cross-chapter selections can use multiple references. A range resolves to each constituent verse, not a separately duplicated text entry. Validate bounds, order and completeness. Normalize selected verse ranges to verse IDs when checking coverage so an accessible broader selection can satisfy a narrower required passage.
 
-### Dataset Entry Structure
+Illustrative single-entry dataset shape (not a complete transcription):
+
 ```json
 {
   "schema_version": 1,
@@ -42,11 +48,11 @@ Example: `"asv_matthew_2_22"` or `"asv_1kings_12_1-16"`
 }
 ```
 
----
+The full dataset must be verified before the example inquiry can run. Access through the Bible resource `book_asv_1901` is required to submit its verses; ordinary books may link to passages but do not grant access to a locked resource by themselves.
 
-## 3. Books & Documents (`/content/books/`)
+## 3. Books & Documents (`content/books/`)
 
-Covers reference books, commentaries, expedition journals, typed notes, and incoming letters. A document may be purely flavor ("apparently useless") or serve as evidence in multiple cases.
+Reference books, letters, field journals, clippings and museum catalogs share an addressable reading structure. Bible volumes can use a separate resource type pointing to the Scripture dataset instead of copying its text. A page can be relevant to several inquiries or none at all.
 
 ```json
 {
@@ -56,107 +62,94 @@ Covers reference books, commentaries, expedition journals, typed notes, and inco
   "title": "The Division of Herod's Kingdom",
   "author": "Prof. A. H. Mercer",
   "year_published": 1918,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "illustrative_unverified"
+  },
   "shelf_location": "bookshelf_history",
-  "cover_artwork": "res://assets/sprites/books/herodian_cover.png",
+  "cover_artwork": null,
   "unlocked_by_default": true,
-  "tags": ["herod", "archelaus", "antipas", "judaea", "galilee", "roman_era"],
+  "tags": ["herod", "archelaus", "antipas", "judaea", "galilee"],
   "pages": [
     {
+      "id": "page_herodian_division",
       "page_number": 1,
-      "heading": "The Tetrarchy (4 B.C.)",
-      "body": "Upon the death of Herod the Great, Augustus divided the realm among three surviving sons. Archelaus received Judaea, Samaria, and Idumaea as Ethnarch.",
+      "heading": "The Division of Herod's Kingdom",
+      "body": "Archelaus governed Judaea, Samaria and Idumaea. Antipas governed Galilee and Perea.",
       "illustration": null,
-      "linked_scripture": ["asv_matthew_2_22"]
-    },
-    {
-      "page_number": 2,
-      "heading": "Galilee and Perea",
-      "body": "Herod Antipas was appointed Tetrarch of Galilee and Perea, governing from Sepphoris and later Tiberias. His administration was notably more stable than that of Archelaus.",
-      "illustration": "res://assets/sprites/diagrams/herod_tree.png",
-      "linked_scripture": ["asv_luke_3_1"]
+      "linked_scripture": ["asv_matthew_2_22", "asv_luke_3_1"]
     }
   ]
 }
 ```
 
-* **`type` values:** `reference_book`, `letter`, `field_journal`, `newspaper_clipping`, `museum_catalog`.
+Book/document types for future use: `reference_book`, `scripture_volume`, `letter`, `field_journal`, `newspaper_clipping`, `museum_catalog`. A Scripture volume points to an edition; other readable documents contain pages. Page numbers determine display order, not identity. In-game letters may arrive through events without being on a shelf.
 
----
+## 4. Artifacts (`content/artifacts/`)
 
-## 4. Artifacts (`/content/artifacts/`)
-
-Physical objects placed in the Display Cabinet or delivered in crates (coins, pottery shards, inscriptions, photographs).
-
-The `attributes` object is critical: it powers the **Ambiguity Analyzer** (`tools/ambiguity_analyzer.py`) so we can ensure overlapping traits create fair, solvable discrimination puzzles.
+An artifact may have visible properties and separately authored historical identification. The player-facing description and artwork must not reveal the hidden answer unless the player has established it. Attributes support optional authoring analysis; they are not a universal identification mechanism.
 
 ```json
 {
   "schema_version": 1,
   "id": "artifact_coin_antipas_01",
-  "name": "Bronze Prutah (Unidentified)",
+  "name": "Unidentified Bronze Coin",
   "identified_name": "Bronze Coin of Herod Antipas",
-  "artwork": "res://assets/sprites/artifacts/coin_antipas.png",
-  "magnified_artwork": "res://assets/sprites/artifacts/coin_antipas_zoom.png",
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "illustrative_unverified"
+  },
+  "artwork": null,
+  "magnified_artwork": null,
   "unlocked_by_default": false,
-  "description": "A worn bronze coin recovered near the western shore of the Sea of Galilee. No human portrait is visible.",
+  "description": "A worn bronze coin. No human portrait is visible.",
   "attributes": {
     "category": "coin",
     "metal": "bronze",
     "script": "greek",
     "portrait": "none",
     "iconography": "palm_branch",
-    "title_inscription": "tetrarch",
-    "era": "1st_century_ce",
-    "region": "galilee"
+    "title_inscription": "tetrarch"
   },
-  "tags": ["coin", "herod_antipas", "galilee", "bronze"]
+  "tags": ["coin", "bronze"]
 }
 ```
 
----
+The example is not an authenticated identification of a particular historical coin. Compare actual visible clues, inscriptions and source records before authoring a real inquiry. Similar attributes can be intentional; only a specific inquiry's evidence and permitted conclusions determine whether ambiguity is a defect.
 
-## 5. Maps (`/content/maps/`)
+## 5. Maps (`content/maps/`)
 
-Interactive wall maps and atlas plates with selectable pins and optional historical eras.
+Map coordinates are normalized to the authored image's bounds (0–1 on both axes, origin top left). Convert to screen space using the same transform as the map image when zooming, panning or resizing. These are illustration-space positions, not latitude/longitude. Pin IDs are unique within a map; a map answer identifies both the map and pin. A place may have multiple historical representations. Map notes and labels are displayed only where the authored presentation permits.
 
 ```json
 {
   "schema_version": 1,
   "id": "map_roman_palestine",
   "title": "Palestine in the Time of the Herods",
-  "artwork": "res://assets/backgrounds/maps/roman_palestine.png",
+  "artwork": null,
   "unlocked_by_default": true,
   "pins": [
     {
       "id": "loc_nazareth",
       "label": "Nazareth",
       "region": "Galilee",
-      "coordinates": { "x": 412, "y": 288 },
-      "notes": "Small highland village in Lower Galilee."
+      "coordinates": {"x": 0.52, "y": 0.30}
     },
     {
       "id": "loc_bethlehem",
       "label": "Bethlehem",
       "region": "Judaea",
-      "coordinates": { "x": 395, "y": 640 },
-      "notes": "Town in the hill country of Judaea, south of Jerusalem."
-    },
-    {
-      "id": "loc_jerusalem",
-      "label": "Jerusalem",
-      "region": "Judaea",
-      "coordinates": { "x": 402, "y": 612 },
-      "notes": "Capital of Judaea and site of the Second Temple."
+      "coordinates": {"x": 0.50, "y": 0.75}
     }
   ]
 }
 ```
 
----
+Coordinates here are placeholder positions, not historical cartographic data. Replace with verified positions when actual map artwork is provided.
 
-## 6. Characters (`/content/characters/`)
+## 6. Characters (`content/characters/`)
 
-Visitors, faculty, students, and correspondents.
+Visitors and correspondents have stable identities independent of how their inquiries arrive.
 
 ```json
 {
@@ -164,20 +157,16 @@ Visitors, faculty, students, and correspondents.
   "id": "char_student_thomas",
   "name": "Thomas Whitaker",
   "role": "Undergraduate History Student",
-  "portraits": {
-    "neutral": "res://assets/portraits/thomas_neutral.png",
-    "curious": "res://assets/portraits/thomas_curious.png",
-    "pleased": "res://assets/portraits/thomas_pleased.png"
-  },
-  "bio": "An earnest second-year student who frequently visits the archive with questions from his New Testament seminar."
+  "portraits": {"neutral": null, "curious": null, "pleased": null},
+  "bio": "An earnest second-year student who frequently visits the archive."
 }
 ```
 
----
+Illustrative fictional character, not a committed cast member. Dialogue may be inline in early inquiries; introduce branching dialogue records only once a real interaction requires them.
 
-## 7. Cases / Inquiries (`/content/cases/`)
+## 7. Cases / Inquiries (`content/cases/`)
 
-Cases represent open research tasks. Players can accept and work on multiple active cases in any order. A case may become available *before* all of its required books/artifacts are in the office, encouraging the player to set it aside until new material arrives.
+A case defines a received inquiry, optional hints, valid conclusions and effects. It may become available before all of its resources arrive. A task list records received inquiries, not hidden solution criteria. The first validator supports evidence and map location; other mechanics are prospective.
 
 ```json
 {
@@ -186,54 +175,71 @@ Cases represent open research tasks. Players can accept and work on multiple act
   "title": "A Question of Geography",
   "visitor_id": "char_student_thomas",
   "delivery_method": "visitor",
-  "available_from_day": 1,
-  "task_summary": "Thomas wants to know why Joseph avoided Judaea after returning from Egypt, and where he ultimately settled.",
-  "opening_dialogue": "Good morning! I'm reading Matthew's account for seminar. Why did Joseph avoid Judaea when returning from Egypt, and where did he end up settling? Could you show me the records?",
+  "availability": {"min_day": 1},
+  "task_summary": "Why did Joseph avoid Judaea after returning from Egypt, and where did he settle?",
+  "opening_dialogue": "Could you show me the records that explain why Joseph avoided Judaea and where he settled?",
   "validation": {
     "type": "evidence_and_location",
-    "required_evidence": [
-      "asv_matthew_2_22",
-      "book_herodian_dynasty"
-    ],
-    "required_location": "loc_nazareth",
-    "allow_extra_evidence": false
+    "solutions": [
+      {
+        "required_evidence": ["asv_matthew_2_22-23", "page_herodian_division"],
+        "location": {"map_id": "map_roman_palestine", "pin_id": "loc_nazareth"},
+        "establish_connections": ["connection_joseph_herodian_context"]
+      }
+    ]
   },
   "hints": [
-    {
-      "tier": 1,
-      "text": "Start by checking Matthew chapter 2 in the 1901 ASV to see who was ruling Judaea at the time."
-    },
-    {
-      "tier": 2,
-      "text": "Cross-reference the ruler's name in 'The Division of Herod's Kingdom' to see which northern territory lay outside his jurisdiction."
-    }
+    {"tier": 1, "text": "Start with Matthew chapter 2."},
+    {"tier": 2, "text": "Compare the rulers' territories in the historical reference book."}
   ],
   "on_success": {
-    "dialogue": "Ah—Archelaus ruled Judaea, while Antipas governed Galilee! That explains Nazareth completely. Thank you!",
-    "unlock_items": ["doc_expedition_letter_01"],
-    "unlock_cases": ["case_002"],
-    "set_flags": {
-      "helped_thomas_first_time": true
-    }
+    "dialogue": "Ah—Archelaus ruled Judaea, while Antipas governed Galilee. That explains the historical context.",
+    "unlock_items": [],
+    "unlock_cases": [],
+    "set_flags": {"helped_thomas_first_time": true}
   },
   "on_failure": {
-    "dialogue": "Hmm, I'm not sure that quite answers both why he avoided Judaea and where he settled. Mind checking the shelves again?"
+    "dialogue": "I'm not sure that addresses both the reason and the location. Could we look again?"
   }
 }
 ```
 
-### Supported Validation Types (Extensible)
-* `evidence_and_location`: Submit specific evidence IDs + a map pin.
-* `evidence_pair`: Connect two or more texts/documents (e.g., Kings vs. Chronicles, OT allusion to NT passage).
-* `artifact_identification`: Match an unidentified artifact to its historical identity using reference books.
-* `chronology_order`: Arrange an array of event IDs in chronological sequence.
+For a multi-source inquiry, each solution is an alternative (OR); within a solution all required evidence and answer fields must match (AND). Extra accessible evidence does not invalidate a correct answer. Reject malformed, unknown or inaccessible references; do not require an arbitrary encounter order. A submitted selection must be achievable through the interface. Scripture coverage uses normalized constituent verses; other evidence uses stable exact IDs. The example has one authored solution, but the contract allows multiple solutions from different legitimate sources. No free-text AI grading is required.
 
----
+Only the selected accepted solution establishes its specified relationship IDs. Effects in `on_success` run once per resolved case. A case may resolve without establishing a reusable connection. Connection IDs are stable author-defined identifiers for specific demonstrated relationships; reuse an ID only for the same relationship. A dedicated connection catalog can be introduced when independent discoveries need it; do not require a graph framework for the slice.
 
-## 8. Automated Validation Rules ("The Workshop")
+The Matthew example explicitly includes verse 23, where the settlement is identified, rather than making verse 22 alone prove Nazareth. Its historical reference is a fictional example requiring factual verification. The first actual prototype may choose a different question.
 
-Before any content PR is merged, `/tools` scripts verify:
+Potential future validation types (not implemented requirements): `evidence_pair`, `artifact_identification`, `chronology_order`, and others justified by gameplay.
 
-1. **Referential Integrity (`validate_schemas.py`):** Every `visitor_id`, `required_evidence`, `required_location`, `linked_scripture`, and `res://assets/...` path resolves to a real entry or file.
-2. **Solvability & Dependency Graph (`check_dependencies.py`):** Every case's `required_evidence` is reachable without circular unlock loops.
-3. **Attribute Uniqueness (`ambiguity_analyzer.py`):** No two artifacts of the same category share an identical `attributes` signature unless intentionally flagged as duplicates.
+## 8. Availability, Events and Progression (`content/events/`)
+
+Initial convention: a resource with `unlocked_by_default: true` is accessible at start; others become available through effects. A case's eligibility is either an explicit unlock or its authored availability predicate (omit the predicate for explicitly unlocked-only cases). Predicate fields are conjunctive: `min_day` (positive integer), `required_resolved_cases` (array of case IDs) and `required_flags` (object mapping flag names to required values), when present. Explicit unlock is an alternative eligibility route, not receipt; persist it until delivery. An explicitly present empty predicate is eligible immediately. A missing predicate is not an automatic unlock. An eligible inquiry is received only once when its delivery is applied; do not confuse eligibility with receipt. In the prototype, receive eligible cases at a deterministic progression checkpoint; more elaborate scheduling is deferred. Events use the same predicate evaluation and one-shot delivery semantics. Choose an explicit day-advance interaction for the prototype, not a clock tied to real time.
+
+Illustrative delivery independent of an unresolved inquiry:
+
+```json
+{
+  "schema_version": 1,
+  "id": "event_day_2_delivery",
+  "availability": {"min_day": 2},
+  "effects": {
+    "unlock_items": ["doc_expedition_letter_01"],
+    "unlock_cases": [],
+    "set_flags": {"received_expedition_letter": true}
+  }
+}
+```
+
+The referenced letter must exist in a real package. Both case success and delivery effects use the same effect vocabulary. `unlock_items` names accessible resources, `unlock_cases` grants case eligibility, and `set_flags` sets authored values. Apply once; persist applied event IDs. Avoid dependence on unspecified execution order: process eligible events consistently and reevaluate after state changes, with finite one-shot effects. A player must be able to reach required deliveries without first solving a case that depends on them. Specific visitor scheduling, conflict rules and complex branching are deferred until needed.
+
+## 9. Workshop: Automated and Editorial Validation
+
+Introduce validation alongside the implemented content surface, not as a separate upfront software project.
+
+1. **Structural and referential integrity:** reject malformed supported records, duplicate IDs in their respective scopes, missing pages/range verses, unknown validation types, unresolved required references and non-null missing assets. Validate normalized map coordinates and one-shot event identities. Check actual export inclusion separately.
+2. **Reachability:** use availability rules, starting resources, day progression and possible success effects to check whether mandatory content and at least one intended solution per reachable inquiry can become accessible. Detect mutually dependent locks with no independent entry path; a cycle with another valid path is not necessarily broken. A branching story need not expose every case in every run. Report assumptions and review branches manually until richer analysis is justified.
+3. **Ambiguity:** evaluate actual clues against viable candidates and authored alternatives. Do not ban identical artifact signatures merely because they are identical. Flag cases where required discrimination cannot be made with accessible evidence, or multiple plausible answers are unfairly rejected.
+4. **Historical and editorial review:** verify Scripture transcription, historical facts, source/fiction distinctions, period plausibility and asset rights. Automated schema checks cannot establish accuracy, educational quality or enjoyment.
+
+Only public-safe examples belong in this public repository. Production puzzle data and solutions must remain in the separate private corpus until release; exported offline games contain their own solution data. No CI, private content, or validators are implemented by this document.

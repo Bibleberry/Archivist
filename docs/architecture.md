@@ -1,203 +1,180 @@
-# The Biblical Archivist — Technical Architecture
+# Archivist — Technical Architecture
 
-> **Status:** Foundational Architecture (v0.1)
+> **Status:** Foundational Architecture (v0.2)
 >
-> **Engine:** Godot 4.x (GDScript)
+> **Engine:** Godot 4, typed GDScript
 >
-> **Target Platform:** Standalone Desktop (Linux, Windows, macOS)
+> **Target:** Native desktop (Linux, Windows, macOS) and mobile (Android, iOS)
 >
-> **Architecture Style:** 2D, State-Driven, Data-Driven, Local-First
-
----
+> **Architecture:** 2D, state-driven, data-driven, local-first
 
 ## 1. Architectural Philosophy
 
-*The Biblical Archivist* is engineered as a **data-driven 2D application** where the user interface *is* the game world. There is no 3D locomotion, physics simulation, combat, or server-side backend.
+The interface is the game world. No server-side backend, combat, 3D locomotion or multiplayer is required. Read [Game Design](game_design.md) for product intent and [Content Schema](schema.md) for the provisional data contract.
 
-Three core engineering principles govern this codebase:
+1. **Separate engine, content and presentation.** Research inquiries, evidence, Scripture, resources and dialogue are authored data. Scenes present content and translate input to actions; reusable rules validate actions and update state.
+2. **Prefer Godot's native facilities.** Use reusable scenes, typed scripts, Control nodes, signals, AnimationPlayer and resources where they solve real needs. Use local signals or explicit method calls first; a global event bus is not mandatory. Avoid a service framework before the first playable interaction.
+3. **Local-first, deterministic domain logic.** Given the same content and game state, an inquiry submission has the same outcome. Maintain one authoritative mutable game state; presentation is derived from it. Persist useful workspace state separately from progress within the same save.
+4. **One game across devices.** Keep gameplay rules independent of rendering, screen size and input method. Small screens may use focused views rather than reproducing the desktop composition.
 
-1. **Strict Separation of Engine and Content:** No cases, books, Scripture excerpts (1901 ASV), artifacts, or visitor dialogues are hardcoded into GDScript. All game content lives in structured JSON/Resource files under `/content` and is loaded dynamically.
-2. **Loose Coupling via Signals:** UI components and office objects do not directly manipulate game state or narrative logic. A book on a shelf only knows how to emit `book_opened(book_id)`; it does not know which visitor is at the door or what case is active.
-3. **Local-First, Deterministic State:** The entire world state is serializable to a single lightweight JSON save file on disk. Puzzle validation is deterministic, making the game fully testable via automated scripts.
-
----
+Godot 4 and typed GDScript are decided. Pin an exact stable Godot release and matching export templates when bootstrapping; record the version and update deliberately. Start with Compatibility rendering, but verify actual effects and device support. No requirement for a particular art suite, testing add-on, scripting framework or global singleton architecture.
 
 ## 2. Repository Structure
 
+The following is a direction, not a required scaffold. Add directories as their contents become necessary.
+
 ```text
-biblical-archivist/
+Archivist/
 ├── project.godot
-│
-├── scenes/                     # Reusable Godot scenes (.tscn + local UI scripts)
-│   ├── main/                   # Root scene, transitions, boot loader
-│   ├── office/                 # HistorianOffice.tscn & environmental layers
-│   ├── objects/                # Reusable interactables (BookItem, ArtifactItem, Letter)
-│   ├── workspace/              # Desk, BookReader, MapViewer, MagnifyingGlass, TaskList
-│   ├── visitors/               # VisitorPanel, CharacterPortrait, DialogueBox
-│   └── menus/                  # Main menu, pause, settings, hint modal
-│
-├── engine/                     # Core logic & Autoload singletons (.gd)
-│   ├── event_bus.gd            # Global signal relay for decoupled communication
-│   ├── game_state.gd           # Runtime state container (day, flags, unlocks)
-│   ├── content_loader.gd       # Loads and indexes JSON content & 1901 ASV text
-│   ├── case_manager.gd         # Manages active inquiries, non-linear progression, hints
-│   ├── knowledge_tracker.gd    # Tracks Available -> Encountered -> Connected -> Resolved
-│   ├── puzzle_validator.gd     # Deterministic validation of submitted evidence
-│   ├── dialogue_manager.gd     # Drives visitor conversations and branching flags
-│   ├── save_manager.gd         # Local JSON serialization / deserialization
-│   └── audio_manager.gd        # Ambient loops (rain, clock) & tactile SFX
-│
-├── content/                    # Authorable game data (JSON)
-│   ├── scripture/              # 1901 ASV public-domain dataset
-│   ├── books/                  # Reference books, dictionaries, journals
-│   ├── maps/                   # Map definitions, regions, coordinate pins
-│   ├── artifacts/              # Coins, inscriptions, photos & structured attributes
-│   ├── cases/                  # Visitor inquiries, solutions, unlock triggers, hints
-│   ├── characters/             # Visitor profiles, portraits, relationship flags
-│   └── dialogue/               # Conversation trees
-│
-├── assets/                     # Art, typography, shaders, audio
-│   ├── backgrounds/
-│   ├── sprites/
-│   ├── portraits/
-│   ├── shaders/                # Magnifying glass, candlelight, rain
-│   ├── fonts/
-│   └── audio/
-│
-├── tools/                      # "The Workshop" — validation & authoring scripts
-│   ├── validate_schemas.py     # JSON schema integrity checks
-│   ├── check_dependencies.py   # Detects impossible unlock loops across cases
-│   └── ambiguity_analyzer.py   # Flags overlapping artifact/item attributes
-│
-├── tests/                      # Automated unit & integration tests (GUT / GdUnit4)
-│   ├── engine/
-│   └── content_validation/
-│
+├── scenes/                    # Reusable .tscn scenes and presentation scripts
+│   ├── office/
+│   ├── objects/
+│   ├── workspace/
+│   ├── visitors/
+│   └── menus/
+├── engine/                    # Typed, testable domain and persistence logic
+├── content/                   # Redistributable demonstration content
+│   ├── scripture/
+│   ├── books/
+│   ├── maps/
+│   ├── artifacts/
+│   ├── cases/
+│   ├── characters/
+│   └── events/
+├── assets/                    # Redistributable art, typography, shaders, audio
+├── tools/                     # Lightweight content checks as needed
+├── tests/
 └── docs/
-    ├── game-design.md
+    ├── game_design.md
     ├── architecture.md
-    └── content-schema.md
+    └── schema.md
 ```
 
----
+The repository is public. Only authorized redistributable assets and synthetic/demo cases belong in Git. Keep private production corpus and source artwork outside the repository and public CI; assemble commercial builds in an authorized environment. Do not assume .gitignore removes previously committed data or that a Godot PCK conceals shipped answers. Ignore generated .godot/ files, exports, local saves, signing credentials and secrets; track source scenes, scripts, Godot UID sidecars where generated, and nonsecret export presets. No licensing decision for our own code is implied by choosing Godot.
 
-## 3. Scene Hierarchy (`HistorianOffice.tscn`)
+## 3. Office and Workspace Composition
 
-Godot's scene-tree model allows the office to be composed of independent, reusable scenes. Each layer handles its own visual presentation and input events.
+Illustrative scene decomposition (not a binding node hierarchy):
 
 ```text
-HistorianOffice (Node2D / Control)
-├── EnvironmentLayer (CanvasLayer)
-│   ├── BackgroundWall (TextureRect)
-│   ├── WindowView (AnimatedSprite2D)       # Rain, time-of-day lighting transitions
-│   ├── AmbientParticles (GPUParticles2D)   # Dust motes in lamplight
-│   └── Bookshelf (Control)
-│       ├── BookItem_ASV (BookItem.tscn)
-│       ├── BookItem_Atlas (BookItem.tscn)
-│       └── BookItem_Herod (BookItem.tscn)
-│
-├── OfficeObjectsLayer (CanvasLayer)
-│   ├── WallMap (TextureButton)
-│   ├── DisplayCabinet (Control)            # Holds ArtifactItem.tscn instances
-│   ├── CardCatalog (TextureButton)
-│   ├── FilingCabinet (TextureButton)
-│   ├── Calendar (Control)                  # Displays current day / advances time
-│   └── OfficeDoor (TextureButton)          # Triggers visitor arrival
-│
-├── WorkspaceLayer (CanvasLayer)            # Active desk interactions
-│   ├── DeskSurface (Control)               # Drag-and-drop dropzone
-│   ├── DocumentTray (Control)              # Open letters, active inquiry slips
-│   ├── BookReader (BookReader.tscn)        # Reusable paginated reader modal
-│   ├── MapViewer (MapViewer.tscn)          # Pan/zoom map with selectable pins
-│   └── MagnifyingGlass (Control + Shader)  # Optional inspection tool
-│
-├── VisitorLayer (CanvasLayer)
-│   └── VisitorPanel (VisitorPanel.tscn)
-│       ├── CharacterPortrait (TextureRect)
-│       ├── DialogueBox (RichTextLabel)
-│       └── SubmissionSlot (Control)        # Drop evidence/answers to resolve a case
-│
-└── UILayer (CanvasLayer)
-    ├── ActiveTaskList (Control)            # Non-linear list of open inquiries (no GPS hand-holding)
-    ├── HintButton (Button)                 # Optional, player-initiated nudge system
-    └── MenuBar (Control)
+HistorianOffice
+├── Environment                 # Background, window, ambient effects
+├── OfficeObjects               # Bookshelf, cabinets, calendar, door, wall map
+├── Workspace                   # Desk, documents, map/reader/inspection views
+├── Visitors                    # Portrait, dialogue, findings submission
+└── UI                          # Received inquiries, optional hints, settings
 ```
 
----
+An interactable object has a stable content ID, a visual representation and input behavior. A book emits or requests an open action with its ID; it does not know which case is active. The workspace instantiates a reusable book reader from data. The same reader can present a full-screen mobile close-up or a desktop document on the desk.
 
-## 4. Core Engine Managers (Autoloads)
+Use Control containers and anchors for responsive text and interface elements; scale/crop environment art deliberately without stretching interactive hit regions. Map artwork, pin coordinates, zoom and pan use one consistent transform. Prevent modal input leaking to the scene underneath. Reopening a document or returning from a close-up should retain useful context.
 
-To keep scenes lightweight, core systems live in `/engine` as Godot Autoload singletons:
+### Cross-platform interaction
 
-| Manager | Responsibility |
-| :--- | :--- |
-| **`EventBus`** | Central signal hub (`book_opened`, `document_examined`, `case_submitted`, `day_advanced`). Prevents spaghetti references between UI nodes. |
-| **`ContentLoader`** | Parses `/content` JSON files at startup into fast in-memory dictionaries. Handles on-demand verse lookups from the 1901 ASV dataset. |
-| **`GameState`** | Single source of truth for runtime state: current day, unlocked items/books, active/completed cases, and narrative `story_flags`. |
-| **`CaseManager`** | Tracks all active inquiries. Players can select and work on open cases in any order. Evaluates whether a case's prerequisites are met and manages the tiered optional hint system. |
-| **`KnowledgeTracker`** | Silently records four invisible states per piece of evidence: `available`, `encountered`, `connected`, and `resolved`. Enables organic narrative triggers without exposing a checklist to the player. |
-| **`PuzzleValidator`** | Pure, deterministic validation engine. Accepts a player's submitted payload (e.g., evidence IDs + map pin + chronological order) and evaluates it against the active case's solution criteria. |
-| **`SaveManager`** | Serializes `GameState` and `KnowledgeTracker` to a local versioned JSON file (`user://save_slot_1.json`) and restores the office state on load. |
-| **`AudioManager`** | Manages crossfading ambient tracks (rain, ticking clock) and one-shot tactile SFX (page turns, paper rustle, door knock). |
+- Use semantic actions (open, select, inspect, page, submit, cancel) for mouse and touch. Do not process touch plus an emulated mouse event twice.
+- Dragging is a tactile option, not the only means of moving or selecting evidence. A tap/select/place alternative works with touch, and focus navigation/keyboard shortcuts may supplement mouse.
+- Support variable aspect ratios and mobile safe areas. Begin with a landscape prototype; final base resolution, layout and orientation policy depend on playtesting. Test narrow phone-landscape, tablet and resizable desktop windows.
+- Text is rendered from content rather than baked into essential images; it must remain legible when enlarged. Provide scroll/zoom where appropriate, and keep navigation and input targets accessible.
+- Limit unnecessary texture memory, effects and background processing on phones. Test representative hardware before committing production art.
 
----
+## 4. Core Responsibilities and State
 
-## 5. Data Flow Example: Solving an Inquiry
+These are conceptual responsibilities, not nine mandatory Autoload singletons. Introduce modules at the point they are useful. Pure validation and content parsing should not require a scene tree; a session-scoped controller can own the game state and coordinate local signals. Autoload only genuinely application-wide services when justified.
 
-To illustrate how loose coupling works in practice, here is the lifecycle of a player investigating a case:
+| Responsibility | Boundary |
+| --- | --- |
+| Content loading | Parse and index authored files; resolve stable IDs and Scripture ranges; fail clearly on missing/invalid required data. |
+| Game session | Own authoritative state and apply validated actions and consequences. |
+| Inquiry progression | Track received/open/resolved inquiries and available events; evaluate day/unlock/flag eligibility; optional hints. |
+| Encounters and connections | Record observed interactions and explicit evidence relationships independently of inquiry resolution. |
+| Submission validation | Evaluate typed submitted findings against authored criteria; no scene references or implicit mutation. |
+| Persistence | Save/load/migrate versioned state with recovery; handle platform lifecycle. |
+| Presentation | Scene transitions, dialogue, workspace, audio and animation; do not own narrative truth. |
 
-1. **Interaction:** Player clicks a book on the `Bookshelf`. `BookItem` emits `EventBus.book_opened("book_herodian_dynasty")`.
-2. **Display:** `BookReader` listens for `book_opened`, requests the book's text and artwork from `ContentLoader`, and opens on the desk.
-3. **Silent Tracking:** `KnowledgeTracker` listens for `book_opened` and marks `"book_herodian_dynasty"` as `encountered`.
-4. **Submission:** Player drags two evidence slips (e.g., `asv_matthew_2_22` and `doc_herodian_division`) and selects `"nazareth"` on the `MapViewer`, then submits them to the `VisitorPanel`.
-5. **Validation:** `CaseManager` passes the submission to `PuzzleValidator`.
-6. **Consequence:** On success, `CaseManager` marks the case `resolved`, updates `GameState` (unlocking new books/cases or setting story flags), triggers the visitor's success dialogue via `DialogueManager`, and calls `SaveManager.autosave()`.
+### Distinct facts
 
----
+- Resource availability: which materials are accessible.
+- Encounters: which resources or evidence units have actually been opened/examined; not proof of understanding.
+- Connections: explicitly demonstrated relationships, recorded by stable relationship ID when authored or by validated evidence relationship where appropriate. One resource can contribute to many connections.
+- Inquiry resolution: which received inquiries have been resolved, independent of other inquiries sharing the evidence.
+
+Do not encode these as a single monotonically increasing status per resource. No requirement for a general knowledge graph engine or hidden inference about what a player remembers.
+
+### Progression and consequences
+
+Availability predicates and consequences use the contract in [schema.md](schema.md). A case can arrive before all its evidence does. An explicit day-advance action is the initial pacing experiment; deliveries can be triggered by days or prior outcomes. No mandatory unresolved case may prevent its own prerequisites from becoming reachable. Real-world timers are not required.
+
+Apply successful submissions and their consequences as one logical state transition. Case completion and one-shot event effects are idempotent: revisiting a resolved case must not duplicate deliveries or unlocks. Invalid submissions give authored feedback without consuming evidence or blocking progress. A player may submit any accessible authored valid alternative; do not require a click order or punish harmless extra evidence. Only disclose information the player is entitled to see in player-facing views and feedback.
+
+## 5. Data Flow Example
+
+1. Player opens a book from its shelf with a click or tap; the workspace resolves its ID and renders the same authored pages on both platforms.
+2. Opening/examining content records an encounter. The player selects a specific passage or page as evidence and may compare it to another document.
+3. A submitted finding contains a case ID, evidence references and a typed answer (for example, a selected map pin).
+4. Validation checks availability, reference integrity and at least one authored solution. Reading order and irrelevant additional accessible evidence are not disqualifying.
+5. On success, the session records the resolved inquiry, any specifically authored demonstrated relationship and one-shot consequences; autosaves and renders resulting dialogue. The UI does not independently award unlocks.
+
+Do not require a case for opening a book, inspecting an artifact or reading a letter.
 
 ## 6. Save File Architecture
 
-The entire player world is represented by a small, human-readable JSON file:
+Use one versioned local JSON save under `user://save_slot_1.json` initially. The example illustrates distinct records, not a complete runtime fixture:
 
 ```json
 {
   "save_version": 1,
+  "content_version": "demo-1",
   "day": 4,
-  "active_cases": ["case_003", "case_005", "case_008"],
-  "completed_cases": ["case_001", "case_002"],
-  "unlocked_items": ["book_asv_1901", "map_palestine", "doc_001"],
-  "knowledge_states": {
-    "doc_001": "connected",
-    "artifact_coin_04": "encountered"
-  },
-  "hints_used": {
-    "case_003": 1
-  },
-  "story_flags": {
-    "received_first_expedition_letter": true,
-    "curator_trust_level": 2
+  "received_cases": ["case_001", "case_002"],
+  "resolved_cases": ["case_001"],
+  "available_resources": ["book_asv_1901", "book_herodian_dynasty", "map_roman_palestine"],
+  "encountered_evidence": ["asv_matthew_2_22-23", "page_herodian_division"],
+  "demonstrated_connections": ["connection_joseph_herodian_context"],
+  "applied_events": ["event_day_2_delivery"],
+  "story_flags": {"helped_thomas_first_time": true},
+  "hints_used": {},
+  "workspace": {
+    "open_resource_id": "book_herodian_dynasty",
+    "page_id": "page_herodian_division",
+    "selected_case_id": "case_002"
   }
 }
 ```
 
----
+Open inquiries are received minus resolved. Persist selected evidence and useful unfinished research as implemented; do not serialize runtime node paths or viewport-dependent pixel positions as identity. Store logical positions if layout persistence is needed.
 
-## 7. "The Workshop" (Content & Validation Tooling)
+Autosave after meaningful durable changes (including unfinished work and explicit day advancement), on lifecycle pause/focus loss where supported, and on ordinary exit. Mobile can terminate without a final callback, so lifecycle-only saving is insufficient. Use a temporary file, validate it, preserve a known-good backup and safely replace the primary save; check errors. Never silently overwrite an unreadable or unsupported newer save with a fresh one. Restore the backup or offer explicit recovery/reset. Verify migration and content ID compatibility before using saved state. Start with one local slot, not cloud synchronization.
 
-Because non-linear mysteries and overlapping item attributes can easily break at scale, the `/tools` directory houses standalone Python scripts run in CI or locally before commits:
+## 7. Content Packaging and the Workshop
 
-* **Schema Validation (`validate_schemas.py`):** Ensures every case, book, and artifact JSON conforms to `docs/content-schema.md` and that all referenced asset paths and Scripture citations exist.
-* **Dependency Graph Checker (`check_dependencies.py`):** Builds a directed graph of all cases and unlocks to guarantee there are no circular dependencies or unreachable cases (e.g., Case 47 requiring a book only unlocked by Case 53).
-* **Ambiguity Analyzer (`ambiguity_analyzer.py`):** Compares structured attributes across all artifacts/coins/figures to flag unintended duplicate solutions before manual playtesting.
+Godot project exports must explicitly include required non-resource JSON and any other raw content files; editor success alone does not establish export success. Load shipped content from res:// and write saves only under user://. Verify a native exported game can open the same content offline.
 
----
+The Workshop starts as small local checks, not a second application:
 
-## 8. Vertical Slice Build Plan (Milestone 1)
+- Schema and referential integrity: IDs, ranges, asset references, authoring provenance, known validation types.
+- Reachability: simulate available days, resources, events and alternative solutions to flag inaccessible prerequisites and impossible progression. A graph cycle alone does not establish impossibility; check whether an independent path can break it.
+- Ambiguity: evaluate the actual clues and viable candidates for a given inquiry; similar or even identical attribute sets may be intentional. Multiple authored correct conclusions may be valid. Static analysis does not establish fairness or fun.
+- Playtesting: verify actual source text, artwork, historical reasoning, alternative solutions and pacing.
 
-Before building final art or full office systems, we will implement a grey-boxed vertical slice to prove the architecture:
+Use inexpensive headless domain/content tests and local visual playtesting. Add CI when there is executable code to check; start small and do not inherit Bibleberry's release infrastructure. Verify a native export early, not just editor launch. No need to select GUT vs GdUnit4 before the first test.
 
-1. **Bootstrap:** Initialize Godot 4 project, folder structure, and `EventBus` / `GameState` / `ContentLoader` / `SaveManager`.
-2. **Placeholder Office:** Render a static room with 3 clickable rectangle books and 1 clickable map.
-3. **Reusable Reader & Map:** Load 3 JSON books (including 1901 ASV excerpts) into `BookReader` and 4 selectable pins into `MapViewer`.
-4. **First Case Loop:** Implement `CaseManager` and `PuzzleValidator` for 1 multi-source case (e.g., *Why did Joseph settle in Galilee rather than Judaea?*).
-5. **Persistence:** Verify that completing the case unlocks a second document, saves to `user://save.json`, and restores cleanly on restart.
+## 8. First Vertical Slice
+
+The scope follows [Game Design §8](game_design.md#8-development-strategy-first-milestone). Build in playable steps:
+
+1. Bootstrap the pinned Godot project, open/close/move one placeholder book, render readable content, and test mouse and touch-equivalent actions at two screen sizes.
+2. Add a small data-driven library and one interactive map; preserve reading context when switching views.
+3. Add one visitor, one multi-source inquiry, one deterministic validator and local save/recovery.
+4. Add an open second inquiry and a day-triggered delivery independent of solving it. Reuse a piece of earlier evidence in a later connection, preserving progress and allowing a legitimate alternative where authored.
+5. Verify local restart, wrong and correct answers, repeat completion, inaccessible evidence rejection, missing content diagnostics, and safe failed-write recovery. Run the exported desktop game and a native Android build early. iOS export requires access to macOS/Xcode and signing; do not claim mobile acceptance from a resized desktop window alone.
+
+Use synthetic or rights-cleared content and placeholder art. Test whether exploration and recognition are actually enjoyable. No final visual style, narrative arc, full corpus, advanced inventory system, graphical authoring tool or commercial deployment is required.
+
+### Godot references
+
+- [Multiple resolutions](https://docs.godotengine.org/en/stable/tutorials/rendering/multiple_resolutions.html)
+- [Exporting projects](https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html)
+- [Exporting for Android](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html)
+- [Exporting for iOS](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_ios.html)
+
+These links describe engine capabilities; confirm version-specific behavior against the pinned release during implementation.

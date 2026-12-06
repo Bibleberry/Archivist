@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <!-- Placeholder artwork for the invented demonstration valley (Archivist).
+       Original drawing made for this repository; no real geography is depicted. -->
+  <rect width="1200" height="800" fill="#e9ddba"/>
+  <rect x="18" y="18" width="1164" height="764" fill="none" stroke="#7a5a33" stroke-width="6"/>
+  <rect x="32" y="32" width="1136" height="736" fill="none" stroke="#7a5a33" stroke-width="2"/>
+  <!-- Lake -->
+  <ellipse cx="900" cy="672" rx="230" ry="80" fill="#a9c2c4" stroke="#5d7f86" stroke-width="4"/>
+  <!-- River -->
+  <path d="M120,32 C180,110 300,150 360,200 C420,250 440,330 480,410 C520,500 600,600 690,672"
+        fill="none" stroke="#5d7f86" stroke-width="14" stroke-linecap="round"/>
+  <!-- Eastern hills -->
+  <g fill="#c9b583" stroke="#6e5530" stroke-width="3">
+    <polygon points="760,300 830,190 900,300"/>
+    <polygon points="830,300 888,168 960,300"/>
+    <polygon points="920,300 990,210 1060,300"/>
+    <polygon points="700,330 750,260 810,330"/>
+  </g>
+  <!-- Watchtower ruin on the highest hill -->
+  <rect x="878" y="150" width="20" height="26" fill="#6e5530"/>
+  <!-- Roads -->
+  <g fill="none" stroke="#8a6238" stroke-width="5" stroke-dasharray="16 10" stroke-linecap="round">
+    <path d="M32,270 C150,250 280,215 360,200 C430,190 470,330 528,448"/>
+    <path d="M528,448 C620,470 740,540 840,592"/>
+    <path d="M528,448 C500,560 380,660 250,768"/>
+  </g>
+  <!-- Ford marks -->
+  <g stroke="#3f2d18" stroke-width="4">
+    <line x1="338" y1="186" x2="354" y2="214"/>
+    <line x1="366" y1="186" x2="382" y2="214"/>
+  </g>
+  <!-- Market town -->
+  <g fill="#7b4a2c">
+    <rect x="500" y="424" width="18" height="18"/>
+    <rect x="526" y="416" width="22" height="16"/>
+    <rect x="540" y="442" width="18" height="20"/>
+    <rect x="508" y="452" width="20" height="16"/>
+    <rect x="556" y="420" width="14" height="14"/>
+  </g>
+  <!-- Harbour quay -->
+  <rect x="826" y="580" width="30" height="14" fill="#6e5530"/>
+  <!-- Woods to the west -->
+  <g fill="#8fa070" stroke="#55663f" stroke-width="2">
+    <circle cx="150" cy="420" r="16"/><circle cx="185" cy="440" r="14"/>
+    <circle cx="160" cy="470" r="15"/><circle cx="210" cy="410" r="13"/>
+    <circle cx="240" cy="455" r="16"/><circle cx="120" cy="500" r="14"/>
+  </g>
+  <!-- Compass mark (north arrow) -->
+  <g transform="translate(110,680)" stroke="#3f2d18" stroke-width="3">
+    <circle r="42" fill="none"/>
+    <polygon points="0,-58 12,0 0,-8 -12,0" fill="#3f2d18"/>
+    <polygon points="0,58 12,0 0,8 -12,0" fill="#e9ddba"/>
+  </g>
+</svg>

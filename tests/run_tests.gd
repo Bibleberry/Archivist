@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless checks for the interactive book prototype. No test framework required:
+## Headless checks for the playable archive prototype. No test framework required:
 ##
 ##   godot --headless --path . --script res://tests/run_tests.gd
 ##
@@ -9,7 +9,15 @@ extends SceneTree
 ## it looks or feels; that still needs a person at the screen.
 
 const OFFICE_SCENE := "res://scenes/office/historian_office.tscn"
+const LIBRARY := "res://content/library.json"
+const BROKEN_LIBRARY := "res://tests/fixtures/library_broken.json"
 const DEMO_BOOK := "res://content/books/book_demo_handling_old_books.json"
+const MAP_FILE := "res://content/maps/map_demo_valley.json"
+const BOOK_A := &"book_demo_handling_old_books"
+const BOOK_B := &"book_demo_reading_old_maps"
+const BOOK_C := &"book_demo_valley_survey_notebook"
+const MAP_ID := &"map_demo_valley"
+const BASE_SIZE := Vector2i(1152, 648)
 
 var _checks := 0
 var _failures: PackedStringArray = []
@@ -24,15 +32,25 @@ func _run() -> void:
 	# The headless window starts tiny; give it the project's base size so pushed
 	# window coordinates and canvas coordinates coincide.
 	await process_frame
-	root.size = Vector2i(1152, 648)
+	root.size = BASE_SIZE
 	_test_demo_book_loads()
 	_test_missing_and_malformed_files()
 	_test_schema_violations_are_all_reported()
 	_test_pages_ordered_by_page_number()
 	_test_touch_emulation_setting()
+	_test_library_loads()
+	_test_library_diagnostics()
+	_test_map_validation()
+	_test_workspace_state()
+	_test_fit_rect()
 	await _test_office_interactions()
 	await _test_resize_keeps_book_reachable()
 	await _test_missing_content_diagnostic()
+	await _test_shelf_and_multiple_books()
+	await _test_independent_positions_and_switching()
+	await _test_map_view()
+	await _test_map_pins_follow_resize()
+	await _test_broken_library_in_office()
 
 	print("")
 	if _failures.is_empty():
@@ -58,6 +76,7 @@ func _test_demo_book_loads() -> void:
 	_check(book.pages[0].id == &"page_demo_handling_welcome", "first page is the welcome page")
 	_check(book.index_of_page(&"page_demo_handling_shelving") == 4, "page index resolves by stable ID")
 	_check(book.index_of_page(&"page_missing") == -1, "unknown page ID resolves to -1")
+	_check(book.shelf_location == "desk", "shelf_location is read from the book")
 
 
 func _test_missing_and_malformed_files() -> void:
@@ -116,15 +135,143 @@ func _test_touch_emulation_setting() -> void:
 		"touch reaches desk objects through mouse emulation (project setting enabled)")
 
 
-# --- Office scene -----------------------------------------------------------------
+func _test_library_loads() -> void:
+	var library := LibraryLoader.load_file(LIBRARY)
+	_check(library.is_ok(), "demo library loads without errors: %s" % "; ".join(library.errors))
+	_check(library.books.size() == 3, "library lists three books")
+	var ids := {}
+	var titles := {}
+	for book in library.books:
+		ids[book.id] = true
+		titles[book.title] = true
+		_check(book.page_count() >= 3, "%s has readable pages" % book.id)
+	_check(ids.size() == 3 and titles.size() == 3, "the three books have distinct IDs and titles")
+	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null,
+		"books are indexed by their stable IDs, including the original demonstration book")
+	_check(library.maps.size() == 1 and library.map(MAP_ID) != null, "library lists the demo map")
+	var map := library.map(MAP_ID)
+	if map == null:
+		return
+	_check(map.pins.size() >= 3, "map has at least three locations")
+	_check(map.is_synthetic(), "demo map is marked as synthetic geography")
+	_check(not map.artwork.is_empty() and load(map.artwork) is Texture2D, "map artwork loads as a texture")
+	var pin_ids := {}
+	for pin in map.pins:
+		pin_ids[pin.id] = true
+		_check(pin.coordinates.x >= 0.0 and pin.coordinates.x <= 1.0 and pin.coordinates.y >= 0.0
+			and pin.coordinates.y <= 1.0, "%s coordinates are normalized" % pin.id)
+		_check(not pin.label.is_empty() and not pin.details.is_empty(), "%s has a label and details" % pin.id)
+	_check(pin_ids.size() == map.pins.size(), "pin IDs are unique within the map")
+	_check(map.pin(&"loc_demo_market_town").coordinates.is_equal_approx(Vector2(0.44, 0.56)),
+		"pins resolve by stable ID with their authored coordinates")
+
+
+func _test_library_diagnostics() -> void:
+	var broken := LibraryLoader.load_file(BROKEN_LIBRARY)
+	_check(not broken.is_ok(), "broken library reports errors")
+	for expected: String in [
+		"Book file not found: res://content/books/book_test_missing.json",
+		"lists book \"book_test_wrong_file\"", "declares \"book_demo_reading_old_maps\"",
+		"lists map \"map_test_wrong_file\"", "books[3].path must be a res:// path",
+	]:
+		_check(_any_contains(broken.errors, expected), "library diagnostic reported: %s" % expected)
+	_check(broken.books.size() == 1 and broken.book(BOOK_A) != null,
+		"valid entries still load alongside broken ones")
+	_check(broken.book(BOOK_B) == null and broken.book(&"book_test_wrong_file") == null and broken.maps.is_empty(),
+		"a file declaring a different ID is not substituted for the listed resource")
+
+	var manifest := LibraryLoader.parse_dictionary({"schema_version": 2, "id": "Library",
+		"books": [{"id": "book_x", "path": DEMO_BOOK}, {"id": "book_x", "path": DEMO_BOOK}, "nope",
+			{"id": "map_wrong_kind", "path": MAP_FILE}]}, "manifest.json")
+	for expected: String in [
+		"Unsupported schema_version 2", "id must be a lowercase snake_case string starting with \"library_\"",
+		"\"book_x\" is listed more than once", "books[2] must be an object",
+		"books[3].id must be a lowercase snake_case string starting with \"book_\"",
+		"maps must be an array",
+	]:
+		_check(_any_contains(manifest.errors, expected), "manifest diagnostic reported: %s" % expected)
+	_check(_any_contains(manifest.errors, "manifest.json: "), "manifest diagnostics name their source")
+	var missing := LibraryLoader.load_file("res://content/no_library.json")
+	_check(_any_contains(missing.errors, "Library file not found"), "missing library file is diagnosed")
+
+
+func _test_map_validation() -> void:
+	var data := {
+		"schema_version": 1,
+		"id": "Valley",
+		"title": " ",
+		"artwork": "res://assets/maps/missing.png",
+		"provenance": {"editorial_status": 3},
+		"pins": [
+			{"id": "loc_a", "label": "A", "coordinates": {"x": 0.5, "y": 0.5}},
+			{"id": "loc_a", "label": "Again", "coordinates": {"x": 0.1, "y": 0.1}},
+			{"id": "pin_b", "label": "", "coordinates": {"x": 1.5, "y": -0.1}},
+			{"id": "loc_c", "label": "C", "coordinates": {"x": "0.2", "y": true}},
+			{"id": "loc_d", "label": "D", "details": 7},
+			"not an object",
+		],
+	}
+	var result := MapLoader.parse_dictionary(data, "map.json")
+	_check(not result.is_ok() and result.map == null, "invalid map is rejected")
+	for expected: String in [
+		"id must be a lowercase snake_case string starting with \"map_\"", "title must be",
+		"artwork must be an imported Texture2D resource", "editorial_status must be a string",
+		"\"loc_a\" is duplicated within this map", "starting with \"loc_\"", "label must be",
+		"coordinates.x must be a number from 0 to 1 (found 1.5)", "coordinates.y must be a number from 0 to 1 (found -0.1)",
+		"coordinates.x must be a number from 0 to 1 (found \"0.2\")", "coordinates.y must be a number from 0 to 1 (found true)",
+		"pin \"loc_d\": coordinates must be an object", "details must be a string", "pins[5] must be an object",
+	]:
+		_check(_any_contains(result.errors, expected), "map diagnostic reported: %s" % expected)
+	_check(_any_contains(result.errors, "map.json: "), "map diagnostics name their source")
+	var not_assets := MapLoader.parse_dictionary({"schema_version": 1, "id": "map_x", "title": "X",
+		"artwork": "res://icon.svg", "pins": []}, "map.json")
+	_check(_any_contains(not_assets.errors, "artwork must be null or a res://assets/ path"), "artwork outside assets is rejected")
+	_check(_any_contains(not_assets.errors, "pins must be a non-empty array"), "empty pins rejected")
+	var malformed := MapLoader.parse_text("{\"id\": }", "map.json")
+	_check(_any_contains(malformed.errors, "malformed JSON at line"), "malformed map JSON reports a line")
+	_check(_any_contains(MapLoader.load_file("res://content/maps/nope.json").errors, "Map file not found"),
+		"missing map file is diagnosed")
+	var placeholder := MapLoader.parse_dictionary({"schema_version": 1, "id": "map_x", "title": "X",
+		"artwork": null, "pins": [{"id": "loc_corner", "label": "Corner", "coordinates": {"x": 0, "y": 1}}]}, "map.json")
+	_check(placeholder.is_ok() and placeholder.map.artwork.is_empty() and not placeholder.map.is_synthetic(),
+		"a map with null artwork loads for placeholder presentation")
+
+
+func _test_workspace_state() -> void:
+	var state := WorkspaceState.new()
+	_check(state.page_for(BOOK_A) == &"" and state.pin_for(MAP_ID) == &"" and state.last_location().is_empty(),
+		"fresh workspace state has no positions")
+	state.remember_page(BOOK_A, &"page_a3")
+	state.remember_page(BOOK_B, &"page_b2")
+	state.select_pin(MAP_ID, &"loc_one")
+	state.select_pin(&"map_other", &"loc_two")
+	state.remember_page(BOOK_A, &"page_a4")
+	_check(state.page_for(BOOK_A) == &"page_a4" and state.page_for(BOOK_B) == &"page_b2",
+		"each book keeps its own page")
+	_check(state.pin_for(MAP_ID) == &"loc_one" and state.pin_for(&"map_other") == &"loc_two",
+		"each map keeps its own pin")
+	_check(state.last_location() == {"map_id": &"map_other", "pin_id": &"loc_two"},
+		"last location exposes the map and pin pair")
+	state.last_location()["pin_id"] = &"tampered"
+	_check(state.last_location()["pin_id"] == &"loc_two", "last location is returned as a copy")
+
+
+func _test_fit_rect() -> void:
+	_check(MapCanvas.fit_rect(Vector2(1000, 500), Vector2(1200, 800)).is_equal_approx(Rect2(125, 0, 750, 500)),
+		"artwork is fitted by height and centred in a wide area")
+	_check(MapCanvas.fit_rect(Vector2(600, 900), Vector2(1200, 800)).is_equal_approx(Rect2(0, 250, 600, 400)),
+		"artwork is fitted by width and centred in a tall area")
+	_check(MapCanvas.fit_rect(Vector2(0, 0), Vector2(3, 2)).size == Vector2.ZERO, "zero area yields an empty rect")
+
+
+# --- Office scene: original single-book interactions (from #4) -------------------
 
 func _test_office_interactions() -> void:
-	var office: HistorianOffice = load(OFFICE_SCENE).instantiate()
-	root.add_child(office)
-	await _frames(3)
-	var book := office.book_object
+	var office := await _new_office()
+	var book := office.book_object_for(BOOK_A)
 	var reader := office.reader
 	var workspace := office.workspace
+	_activations = 0
 	book.activated.connect(func() -> void: _activations += 1)
 
 	_check(book.visible and not reader.visible, "office starts with a visible closed book")
@@ -162,7 +309,7 @@ func _test_office_interactions() -> void:
 	# Explicit Close control, then reopen at the last viewed page.
 	_click(_centre(reader.get_node("%CloseButton")))
 	_check(not reader.visible, "Close button closes the reader")
-	_check(office.last_viewed_page_id(&"book_demo_handling_old_books") == &"page_demo_handling_margins",
+	_check(office.last_viewed_page_id(BOOK_A) == &"page_demo_handling_margins",
 		"closing remembers the last viewed page by ID")
 	_click(_centre(book))
 	await _frames(1)
@@ -234,48 +381,340 @@ func _test_office_interactions() -> void:
 	reader.close()
 	_check(book.has_focus(), "closing returns focus to the book")
 
-	office.queue_free()
-	await _frames(1)
+	await _free(office)
 
 
 func _test_resize_keeps_book_reachable() -> void:
-	var office: HistorianOffice = load(OFFICE_SCENE).instantiate()
-	root.add_child(office)
-	await _frames(2)
-	var book := office.book_object
+	var office := await _new_office()
 	var workspace := office.workspace
-	# Park the book in the bottom-right corner, then shrink and reshape the window.
-	_press(_centre(book))
-	_motion(_centre(book) + Vector2(5000, 5000))
-	_release(_centre(book) + Vector2(5000, 5000))
-	for window_size: Vector2i in [Vector2i(800, 360), Vector2i(2400, 1080), Vector2i(1280, 960), Vector2i(1152, 648)]:
+	for id in [BOOK_B, BOOK_C]:
+		office.retrieve_book(id)
+	await _frames(1)
+	# Park the books in different corners (and one on top of another), then
+	# shrink and reshape the window.
+	var a := office.book_object_for(BOOK_A)
+	var b := office.book_object_for(BOOK_B)
+	var c := office.book_object_for(BOOK_C)
+	_drag(_centre(a) + Vector2(0, -40), Vector2(5000, 5000))
+	_drag(_centre(b) + Vector2(0, -40), Vector2(-5000, -5000))
+	_drag(_centre(c) + Vector2(0, -40), _centre(a) - _centre(c))
+	for window_size: Vector2i in [Vector2i(800, 360), Vector2i(2400, 1080), Vector2i(1280, 960), Vector2i(960, 432), BASE_SIZE]:
 		root.size = window_size
 		await _frames(2)
-		_check(_inside(book.get_global_rect(), workspace.get_global_rect()),
-			"book stays on the desk at window size %s" % window_size)
+		for book: BookObject in [a, b, c]:
+			_check(_inside(book.get_global_rect(), workspace.get_global_rect()),
+				"%s stays on the desk at window size %s" % [book.content_id, window_size])
 		_check(_inside(workspace.get_global_rect(), office.get_global_rect()),
 			"desk stays on screen at window size %s" % window_size)
-	office.queue_free()
+		_check(_inside(office.spine_for(BOOK_A).get_global_rect(), office.get_global_rect())
+			and _inside(office.wall_map.get_global_rect(), office.get_global_rect()),
+			"shelf and wall map stay on screen at window size %s" % window_size)
+	_check(a.get_global_rect().intersects(c.get_global_rect()), "the overlapping books still overlap after resizing")
+	# The covered book is still reachable through its spine.
+	_click(_centre(office.spine_for(BOOK_A)))
+	_click(_centre(a))
 	await _frames(1)
+	_check(office.reader.is_open() and office.reader.current_page().id.begins_with("page_demo_handling"),
+		"after resizing, the covered book is reachable through its spine")
+	office.reader.close()
+	await _free(office)
 
 
 func _test_missing_content_diagnostic() -> void:
-	print("(an expected 'Book file not found' error follows)")
+	print("(expected 'not found' errors follow)")
 	var office: HistorianOffice = load(OFFICE_SCENE).instantiate()
 	office.book_path = "res://content/books/does_not_exist.json"
 	root.add_child(office)
 	await _frames(1)
 	var diagnostics: Label = office.get_node("%DiagnosticsText")
-	_check(office.get_node("%Diagnostics").visible and not office.book_object.visible,
+	_check(office.get_node("%Diagnostics").visible and office.book_ids().is_empty(),
 		"missing content shows a diagnostic instead of a book")
 	_check(diagnostics.text.contains("does_not_exist.json"), "diagnostic names the missing file")
-	office.open_book()
-	_check(not office.reader.visible, "no reader opens without content")
-	office.queue_free()
+	_check(not office.open_book(&"book_demo_handling_old_books") and not office.reader.visible,
+		"no reader opens without content")
+	_check(not office.wall_map.visible and not office.open_map(), "the single-book override hangs no map")
+	_click(_centre(office.get_node("%DismissDiagnosticsButton")))
+	_check(not office.get_node("%Diagnostics").visible, "Continue dismisses the diagnostic")
+	await _free(office)
+
+
+# --- Office scene: library, shelf and several books --------------------------------
+
+func _test_shelf_and_multiple_books() -> void:
+	var office := await _new_office()
+	var workspace := office.workspace
+	var a := office.book_object_for(BOOK_A)
+	var b := office.book_object_for(BOOK_B)
+	var c := office.book_object_for(BOOK_C)
+	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C], "office presents the library's three books in order")
+	_check(a.visible and not b.visible and not c.visible, "only the book authored for the desk starts there")
+	_check(office.spine_for(BOOK_A).is_on_desk() and not office.spine_for(BOOK_B).is_on_desk(),
+		"spines show which books are on the desk")
+	var cover_titles := {}
+	for book: BookObject in [a, b, c]:
+		cover_titles[(book.get_node("%TitleLabel") as Label).text] = true
+	_check(cover_titles.size() == 3, "each book shows its own title on its cover")
+	_check((a.get_node("%Cover") as Panel).get_theme_stylebox("panel") != (b.get_node("%Cover") as Panel).get_theme_stylebox("panel"),
+		"books have their own cover styles")
+
+	# Taking books down from the shelf (mouse, then touch).
+	var spine_presses: Array[int] = [0]  # an array, because lambdas capture ints by value
+	office.spine_for(BOOK_C).pressed.connect(func() -> void: spine_presses[0] += 1)
+	_click(_centre(office.spine_for(BOOK_B)))
+	_check(b.visible and _inside(b.get_global_rect(), workspace.get_global_rect()), "pressing a spine takes its book down to the desk")
+	_check(b.has_focus() and office.spine_for(BOOK_B).is_on_desk(), "the retrieved book has focus and its spine shows it is out")
+	_check(not office.reader.visible, "taking a book down does not open it")
+	_touch(_centre(office.spine_for(BOOK_C)), true)
+	_touch(_centre(office.spine_for(BOOK_C)), false)
+	_check(c.visible and spine_presses[0] == 1, "a touch tap on a spine retrieves its book exactly once")
+	_check(not a.get_global_rect().intersects(b.get_global_rect()) and not b.get_global_rect().intersects(c.get_global_rect()),
+		"books come down to their own places on the desk")
+
+	# Moving one book never moves another.
+	var before := [a.position, b.position, c.position]
+	_drag(_centre(b) + Vector2(0, -40), Vector2(-30, 40))
+	_check(b.position.distance_to(before[1] + Vector2(-30, 40)) < 0.5, "a second book can be dragged")
+	_check(a.position == before[0] and c.position == before[2], "dragging one book leaves the others in place")
+	before = [a.position, b.position, c.position]
+	_click(_centre(c.get_node("%MoveButton")))
 	await _frames(1)
+	_click(workspace.get_global_rect().position + Vector2(500, 150))
+	_check(c.position != before[2] and a.position == before[0] and b.position == before[1],
+		"placing one book with Move leaves the others in place")
+
+	# Overlap: put C exactly on top of A, so A cannot be clicked any more.
+	_click(_centre(c.get_node("%MoveButton")))
+	await _frames(1)
+	_click(_centre(a))
+	_check(c.get_global_rect().is_equal_approx(a.get_global_rect()), "a book can be placed exactly over another")
+	_click(_centre(a))
+	await _frames(1)
+	_check(office.reader.is_open() and _reader_title(office) == "Survey Notebook: The Valley",
+		"a click on a pile opens the book on top")
+	office.reader.close()
+	var pile := [a.position, c.position]
+	_click(_centre(office.spine_for(BOOK_A)))
+	_check(a.has_focus() and a.get_index() > c.get_index(), "pressing the spine of a buried book brings it to the front")
+	_click(_centre(a))
+	await _frames(1)
+	_check(office.reader.is_open() and _reader_title(office) == "Notes on Handling Old Books",
+		"the formerly buried book can then be opened")
+	office.reader.close()
+	_check([a.position, c.position] == pile, "retrieving from the pile does not move either book")
+	await _free(office)
+
+
+func _test_independent_positions_and_switching() -> void:
+	var office := await _new_office()
+	var reader := office.reader
+	for id in [BOOK_B, BOOK_C]:
+		office.retrieve_book(id)
+	var objects := [office.book_object_for(BOOK_A), office.book_object_for(BOOK_B), office.book_object_for(BOOK_C)]
+	var positions := objects.map(func(o: BookObject) -> Vector2: return o.position)
+
+	# Book A to its third page (via clicks), book B to its second, book C untouched.
+	_click(_centre(objects[0]))
+	await _frames(1)
+	_click(_centre(reader.get_node("%NextButton")))
+	_click(_centre(reader.get_node("%NextButton")))
+	_click(_centre(reader.get_node("%CloseButton")))
+	_click(_centre(objects[1]))
+	await _frames(1)
+	_check(_reader_title(office) == "On Reading Old Maps" and reader.current_page_index() == 0,
+		"a second book opens at its own first page, not the first book's position")
+	_click(_centre(reader.get_node("%NextButton")))
+	_key(KEY_ESCAPE)
+
+	# Visit the map in between and choose a location.
+	_click(_centre(office.wall_map))
+	await _frames(2)
+	_click(_centre(office.map_view.canvas().marker(&"loc_demo_north_ford")))
+	_click(_centre(office.map_view.get_node("%CloseButton")))
+	await _frames(1)
+
+	_check(office.last_viewed_page_id(BOOK_A) == &"page_demo_handling_turning", "book A remembers its own page")
+	_check(office.last_viewed_page_id(BOOK_B) == &"page_demo_maps_orientation", "book B remembers its own page")
+	_check(office.last_viewed_page_id(BOOK_C) == &"", "an unopened book has no remembered page")
+	_click(_centre(objects[2]))
+	await _frames(1)
+	_check(reader.current_page_index() == 0, "an unopened book starts at its first page")
+	reader.close()
+	_click(_centre(objects[0]))
+	await _frames(1)
+	_check(_reader_title(office) == "Notes on Handling Old Books" and reader.current_page().id == &"page_demo_handling_turning",
+		"after visiting another book and the map, book A reopens at its page")
+	reader.close()
+	_click(_centre(objects[1]))
+	await _frames(1)
+	_check(reader.current_page().id == &"page_demo_maps_orientation", "book B reopens at its page")
+	reader.close()
+	_click(_centre(office.wall_map))
+	await _frames(1)
+	_check(office.map_view.selected_pin() != null and office.map_view.selected_pin().id == &"loc_demo_north_ford",
+		"the map reopens with its selected location")
+	_check(office.map_view.canvas().marker(&"loc_demo_north_ford").selected, "the reopened map highlights that location")
+	office.map_view.close()
+	_check(objects.map(func(o: BookObject) -> Vector2: return o.position) == positions,
+		"opening and closing books and the map moves no book")
+	await _free(office)
+
+
+# --- Office scene: the map ---------------------------------------------------------
+
+func _test_map_view() -> void:
+	var office := await _new_office()
+	var map_view := office.map_view
+	var canvas := map_view.canvas()
+	var map := office.current_map()
+	var selections: Array[Array] = []
+	office.location_selected.connect(func(map_id: StringName, pin_id: StringName) -> void: selections.append([map_id, pin_id]))
+
+	_check(office.wall_map.visible and office.wall_map.map_id == MAP_ID, "the library's map hangs on the wall")
+	_click(_centre(office.wall_map))
+	await _frames(2)
+	_check(map_view.is_open(), "clicking the wall map opens the map view")
+	_check((map_view.get_node("%Notice") as Label).text.contains("Invented"), "the map view marks the geography as invented")
+	_check((map_view.get_node("%Details") as Label).text == MapView.EMPTY_DETAILS, "no location is selected at first")
+
+	var labels := {}
+	var image := canvas.image_rect()
+	image.position += canvas.global_position
+	for pin in map.pins:
+		var marker := canvas.marker(pin.id)
+		labels[(marker.get_node("%PinLabel") as Label).text] = true
+		var expected := image.position + pin.coordinates * image.size
+		_check(_centre(marker).distance_to(expected) < 0.5, "%s marker sits at its normalized coordinates" % pin.id)
+		_check(marker.size.x >= 64 and marker.size.y >= 64, "%s marker is a 64-unit touch target" % pin.id)
+	_check(labels.size() == map.pins.size() and labels.size() >= 3, "every location has its own visible label")
+
+	# Selecting with the mouse.
+	var market := canvas.marker(&"loc_demo_market_town")
+	_click(_centre(market))
+	_check(map_view.selected_pin().id == &"loc_demo_market_town" and market.selected, "clicking a location selects it")
+	_check((map_view.get_node("%LocationName") as Label).text == "Market Town"
+		and (map_view.get_node("%Region") as Label).text == "Valley floor"
+		and (map_view.get_node("%Details") as Label).text.begins_with("The largest settlement"),
+		"the selected location shows its authored label, region and details")
+	_check(office.selected_location() == {"map_id": MAP_ID, "pin_id": &"loc_demo_market_town"},
+		"the selection is exposed as a map and pin ID pair")
+	_check(selections == [[MAP_ID, &"loc_demo_market_town"]], "location_selected reports the map and pin IDs once")
+	_click(_centre(canvas.marker(&"loc_demo_watchtower")))
+	_check(not market.selected and canvas.marker(&"loc_demo_watchtower").selected, "selecting another location moves the highlight")
+
+	# Selecting with touch: handled once even though Godot also emulates a mouse click.
+	selections.clear()
+	var harbour := canvas.marker(&"loc_demo_lake_harbour")
+	_touch(_centre(harbour), true)
+	_touch(_centre(harbour), false)
+	_check(selections == [[MAP_ID, &"loc_demo_lake_harbour"]], "a touch tap selects a location exactly once")
+
+	# Nothing beneath the map reacts while it is open.
+	var book := office.book_object_for(BOOK_A)
+	var book_position := book.position
+	_drag(_centre(book), Vector2(150, 60))
+	_click(_centre(office.spine_for(BOOK_B)))
+	_click(_centre(office.wall_map))
+	_check(book.position == book_position and not office.book_object_for(BOOK_B).visible and not office.reader.visible,
+		"pointer input over the map view reaches nothing in the office")
+	print("(two expected \"can't grab focus\" warnings follow)")
+	office.spine_for(BOOK_B).grab_focus()
+	book.grab_focus()
+	_check(not office.spine_for(BOOK_B).has_focus() and not book.has_focus(), "office objects cannot take keyboard focus under the map")
+	_check(not office.open_book(BOOK_A) and not office.retrieve_book(BOOK_B), "books cannot be opened or retrieved while the map is open")
+
+	# Closing: Escape, the Close button (by touch), and focus returning to the wall map.
+	_key(KEY_ESCAPE)
+	_check(not map_view.visible and office.wall_map.has_focus(), "Escape closes the map and returns focus to the wall map")
+	var map_presses: Array[int] = [0]
+	office.wall_map.pressed.connect(func() -> void: map_presses[0] += 1)
+	_touch(_centre(office.wall_map), true)
+	_touch(_centre(office.wall_map), false)
+	await _frames(1)
+	_check(map_view.is_open() and map_presses[0] == 1, "a touch tap on the wall map opens it exactly once")
+	_check(map_view.selected_pin().id == &"loc_demo_lake_harbour", "reopening keeps the last selected location")
+	var close_button: Button = map_view.get_node("%CloseButton")
+	_touch(_centre(close_button), true)
+	_touch(_centre(close_button), false)
+	_check(not map_view.visible, "the Close button closes the map by touch")
+	_click(_centre(book))
+	await _frames(1)
+	_check(office.reader.is_open(), "the office works normally after the map closes")
+	office.reader.close()
+	_check(not map_view.select_pin(&"loc_demo_north_ford"), "a closed map view accepts no selection")
+	_check(office.selected_location()["pin_id"] == &"loc_demo_lake_harbour", "a refused selection changes nothing")
+	await _free(office)
+
+
+func _test_map_pins_follow_resize() -> void:
+	var office := await _new_office()
+	office.open_map()
+	var canvas := office.map_view.canvas()
+	var map := office.current_map()
+	for window_size: Vector2i in [Vector2i(800, 360), Vector2i(2400, 1080), Vector2i(1280, 960), Vector2i(960, 432), Vector2i(800, 600), BASE_SIZE]:
+		root.size = window_size
+		await _frames(2)
+		var image := canvas.image_rect()
+		image.position += canvas.global_position
+		_check(_inside(image, canvas.get_global_rect()), "map artwork fits its area at %s" % window_size)
+		_check(is_equal_approx(image.size.aspect(), 1.5), "map artwork keeps its aspect ratio at %s" % window_size)
+		var all_tracked := true
+		for pin in map.pins:
+			var expected := image.position + pin.coordinates * image.size
+			all_tracked = all_tracked and _centre(canvas.marker(pin.id)).distance_to(expected) < 0.5
+		_check(all_tracked, "every pin follows the artwork's transform at %s" % window_size)
+		_check(_inside(office.map_view.get_node("%CloseButton").get_global_rect(), office.get_global_rect()),
+			"the Close control stays on screen at %s" % window_size)
+		# A real click (converted to window coordinates) still lands on the right pin.
+		var target := map.pins[window_size.x % map.pins.size()]
+		_click(_to_window(_centre(canvas.marker(target.id))))
+		_check(office.map_view.selected_pin() != null and office.map_view.selected_pin().id == target.id,
+			"clicking %s selects it at %s" % [target.id, window_size])
+	office.map_view.close()
+	await _free(office)
+
+
+func _test_broken_library_in_office() -> void:
+	print("(expected library errors follow)")
+	var office: HistorianOffice = load(OFFICE_SCENE).instantiate()
+	office.library_path = BROKEN_LIBRARY
+	root.add_child(office)
+	await _frames(2)
+	var text := (office.get_node("%DiagnosticsText") as Label).text
+	_check(office.get_node("%Diagnostics").visible, "a partly broken library shows a diagnostic")
+	_check(text.contains("book_test_missing.json") and text.contains("book_test_wrong_file")
+		and text.contains("map_test_wrong_file") and text.contains("books[3].path"),
+		"the diagnostic lists every broken entry")
+	_check(text.contains("nothing has been put in its place"), "the diagnostic says nothing was substituted")
+	_check(office.book_ids() == [BOOK_A], "only the valid book is presented")
+	_check(not office.wall_map.visible and office.current_map() == null, "a map with the wrong ID is not hung")
+	_check(not office.open_book(BOOK_A), "the office stays inert while the diagnostic is shown")
+	_click(_centre(office.get_node("%DismissDiagnosticsButton")))
+	_click(_centre(office.book_object_for(BOOK_A)))
+	await _frames(1)
+	_check(office.reader.is_open(), "after Continue, the valid book can be read")
+	office.reader.close()
+	await _free(office)
 
 
 # --- Helpers ----------------------------------------------------------------------
+
+func _new_office() -> HistorianOffice:
+	root.size = BASE_SIZE
+	var office: HistorianOffice = load(OFFICE_SCENE).instantiate()
+	root.add_child(office)
+	await _frames(3)
+	return office
+
+
+func _free(office: HistorianOffice) -> void:
+	office.queue_free()
+	root.size = BASE_SIZE
+	await _frames(1)
+
+
+func _reader_title(office: HistorianOffice) -> String:
+	return (office.reader.get_node("%BookTitle") as Label).text
+
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1
@@ -297,6 +736,12 @@ func _frames(count: int) -> void:
 
 func _centre(control: Control) -> Vector2:
 	return control.get_global_rect().get_center()
+
+
+## Canvas position -> window position, for pushing input when the window is not at
+## the base size (canvas_items stretch scales the canvas).
+func _to_window(canvas_point: Vector2) -> Vector2:
+	return root.get_final_transform() * canvas_point
 
 
 func _inside(inner: Rect2, outer: Rect2) -> bool:
@@ -334,6 +779,13 @@ func _click(at: Vector2, wobble := Vector2.ZERO) -> void:
 	if wobble != Vector2.ZERO:
 		_motion(at + wobble)
 	_release(at + wobble)
+
+
+func _drag(from: Vector2, by: Vector2) -> void:
+	_press(from)
+	_motion(from + by / 2.0)
+	_motion(from + by)
+	_release(from + by)
 
 
 func _touch(at: Vector2, pressed: bool) -> void:

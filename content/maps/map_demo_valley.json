@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "map_demo_valley",
+  "title": "Sketch Map of an Invented Valley",
+  "artwork": "res://assets/maps/map_demo_valley_placeholder.svg",
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "unlocked_by_default": true,
+  "tags": ["demo", "invented_geography"],
+  "pins": [
+    {
+      "id": "loc_demo_north_ford",
+      "label": "North Ford",
+      "region": "Upper river",
+      "details": "Where the river road crosses the water below the northern bend. A pencilled note on the sketch says the crossing floods after heavy rain.",
+      "coordinates": {"x": 0.30, "y": 0.25}
+    },
+    {
+      "id": "loc_demo_watchtower",
+      "label": "Old Watchtower",
+      "region": "Eastern hills",
+      "details": "A ruined tower on the highest of the eastern hills. The sketch gives it no date.",
+      "coordinates": {"x": 0.74, "y": 0.2}
+    },
+    {
+      "id": "loc_demo_market_town",
+      "label": "Market Town",
+      "region": "Valley floor",
+      "details": "The largest settlement on the sketch, where the river road meets the lake road.",
+      "coordinates": {"x": 0.44, "y": 0.56}
+    },
+    {
+      "id": "loc_demo_lake_harbour",
+      "label": "Lake Harbour",
+      "region": "Lake shore",
+      "details": "A small quay on the northern shore of the lake. The sketch labels the far shore with two different names, one crossed out.",
+      "coordinates": {"x": 0.70, "y": 0.74}
+    }
+  ]
+}

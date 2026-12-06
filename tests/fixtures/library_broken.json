@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "library_test_broken",
+  "books": [
+    {"id": "book_demo_handling_old_books", "path": "res://content/books/book_demo_handling_old_books.json"},
+    {"id": "book_test_missing", "path": "res://content/books/book_test_missing.json"},
+    {"id": "book_test_wrong_file", "path": "res://content/books/book_demo_reading_old_maps.json"},
+    {"id": "book_test_bad_path", "path": "content/books/relative.json"}
+  ],
+  "maps": [
+    {"id": "map_test_wrong_file", "path": "res://content/maps/map_demo_valley.json"}
+  ]
+}

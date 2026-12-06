@@ -102,7 +102,9 @@ func set_highlighted(highlighted: bool) -> void:
 
 
 ## Centres the object on a point in its parent's coordinates, kept fully on the desk.
+## Like a drag, placing puts it on top of anything already there.
 func place_centered_at(parent_point: Vector2) -> void:
+	move_to_front()
 	_set_clamped_position(parent_point - size / 2.0)
 	moved.emit()
 

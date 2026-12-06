@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_handling_old_books",
+  "type": "reference_book",
+  "title": "Notes on Handling Old Books",
+  "author": "Archivist demonstration text",
+  "year_published": 1924,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "shelf_location": "desk",
+  "cover_artwork": null,
+  "unlocked_by_default": true,
+  "tags": ["demo", "office", "book_care"],
+  "pages": [
+    {
+      "id": "page_demo_handling_welcome",
+      "page_number": 1,
+      "heading": "To the New Assistant",
+      "body": "These notes were left on the desk for whoever would next keep this office. They contain no answers to anyone's questions. They only describe how the books here prefer to be treated.\n\nRead them slowly. The archive rewards patience more than speed.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_handling_opening",
+      "page_number": 2,
+      "heading": "Opening a Volume",
+      "body": "Lay a heavy book flat before opening it. Never force the spine open to its full width; an old binding cracks along the same line every time it is pressed too far.\n\nSupport the covers with the palms, not the fingertips, and let the pages settle on their own before you begin to read.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_handling_turning",
+      "page_number": 3,
+      "heading": "Turning Pages",
+      "body": "Turn each page from its upper corner, lifting gently. Do not lick a finger to separate pages; the residue remains long after the reader has gone.\n\nIf two pages cling together, leave them for a dry day rather than tearing them apart. A torn page cannot be read by the next person who needs it.\n\nWhen marking a place, use a slip of plain paper. Pressed flowers, pencils and folded corners all leave their own marks, and every mark eventually becomes a question for someone else.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_handling_margins",
+      "page_number": 4,
+      "heading": "Notes in the Margins",
+      "body": "Many volumes in this office carry handwritten notes from earlier readers. Some are careful corrections; others are hasty guesses that were never checked.\n\nTreat a margin note as a clue about what someone once thought, not as proof of what is true. Record where you found it before you rely on it.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_handling_shelving",
+      "page_number": 5,
+      "heading": "Returning a Book",
+      "body": "Close the covers gently and return the book to where it belongs, or leave it somewhere on the desk where you will remember it.\n\nAn office is a kind of memory. Things put back in their places can be found again; things left where they fell become part of the clutter.\n\nThis is the last of these notes.",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

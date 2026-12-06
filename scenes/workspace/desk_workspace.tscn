@@ -1,0 +1,60 @@
+[gd_scene format=3 uid="uid://32avq82nq0yt"]
+
+[ext_resource type="Script" path="res://scenes/workspace/desk_workspace.gd" id="1_desk"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_desk"]
+bg_color = Color(0.36, 0.23, 0.14, 1)
+border_width_top = 10
+border_color = Color(0.27, 0.16, 0.09, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.1, 0.08, 0.06, 0.92)
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="DeskWorkspace" type="Panel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_desk")
+script = ExtResource("1_desk")
+
+[node name="PlacementBar" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_right = 280.0
+offset_bottom = 80.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_bar")
+
+[node name="Row" type="HBoxContainer" parent="PlacementBar"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="PlacementLabel" type="Label" parent="PlacementBar/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.92, 0.75, 1)
+text = "Tap the desk where it should go."
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="CancelPlacementButton" type="Button" parent="PlacementBar/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 64)
+layout_mode = 2
+text = "Cancel"

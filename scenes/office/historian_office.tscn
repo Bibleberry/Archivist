@@ -1,0 +1,125 @@
+[gd_scene format=3 uid="uid://dcvcils53lqxe"]
+
+[ext_resource type="Script" path="res://scenes/office/historian_office.gd" id="1_office"]
+[ext_resource type="Theme" path="res://scenes/ui/archivist_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://scenes/workspace/desk_workspace.tscn" id="3_desk"]
+[ext_resource type="PackedScene" path="res://scenes/objects/book_object.tscn" id="4_book"]
+[ext_resource type="PackedScene" path="res://scenes/workspace/book_reader.tscn" id="5_reader"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_diag"]
+content_margin_left = 24.0
+content_margin_top = 18.0
+content_margin_right = 24.0
+content_margin_bottom = 18.0
+bg_color = Color(0.22, 0.05, 0.05, 0.95)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.9, 0.45, 0.35, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="HistorianOffice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_office")
+
+[node name="Environment" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Wall" type="ColorRect" parent="Environment"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.22, 0.27, 0.22, 1)
+
+[node name="Window" type="ColorRect" parent="Environment"]
+layout_mode = 1
+anchor_left = 0.62
+anchor_top = 0.05
+anchor_right = 0.86
+anchor_bottom = 0.3
+mouse_filter = 2
+color = Color(0.62, 0.72, 0.78, 1)
+
+[node name="Mullion" type="ColorRect" parent="Environment/Window"]
+layout_mode = 1
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -4.0
+offset_right = 4.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.3, 0.22, 0.15, 1)
+
+[node name="Shelf" type="ColorRect" parent="Environment"]
+layout_mode = 1
+anchor_left = 0.06
+anchor_top = 0.08
+anchor_right = 0.4
+anchor_bottom = 0.11
+mouse_filter = 2
+color = Color(0.33, 0.21, 0.12, 1)
+
+[node name="Workspace" parent="." instance=ExtResource("3_desk")]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.36
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 0.0
+offset_bottom = 0.0
+
+[node name="BookObject" parent="Workspace" instance=ExtResource("4_book")]
+unique_name_in_owner = true
+layout_mode = 0
+normalized_position = Vector2(0.3, 0.45)
+
+[node name="Reader" parent="." instance=ExtResource("5_reader")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="Diagnostics" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.08
+anchor_top = 0.08
+anchor_right = 0.92
+anchor_bottom = 0.92
+theme_override_styles/panel = SubResource("StyleBoxFlat_diag")
+
+[node name="Scroll" type="ScrollContainer" parent="Diagnostics"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="DiagnosticsText" type="Label" parent="Diagnostics/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(1, 0.92, 0.88, 1)
+autowrap_mode = 3

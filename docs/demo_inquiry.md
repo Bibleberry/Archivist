@@ -35,7 +35,7 @@ If the findings satisfy both, solution A (first in authored order) is the one ma
 
 - **Lake Harbour**: the family's theory. Edith's opening points to it; the daybook rules it out.
 - **The Survey Notebook's *Lake Shore* page** fits a lake theory but proves nothing about Kell.
-- **Old Watchtower** appears in *First Day* (seen from the far bank) as a distraction.
+- **Old Watchtower** appears in *First Day* (seen from the far bank) as a distraction. It is the answer to the second inquiry, *An Honest Measure*, which also reuses this daybook (*Autumn Fair*); see [demo_inquiry_honest_measure.md](demo_inquiry_honest_measure.md).
 - **On Reading Old Maps, *Names Move***: a general habit (names drift between places), useful framing but not evidence.
 
 A wrong submission gets the authored `on_failure` reply, which says what kind of thing is missing ("where … and what kept the children away so long, with something written down for each") without naming a source, page or place.

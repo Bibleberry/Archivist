@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "event_demo_day_3_post",
+  "availability": {"min_day": 3},
+  "effects": {
+    "unlock_items": ["book_demo_professor_letter"],
+    "unlock_cases": [],
+    "set_flags": {"demo_professor_letter_arrived": true}
+  },
+  "arrival_notice": "The morning post brought a letter from the professor. It is on your desk.",
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "tags": ["demo", "correspondence"]
+}

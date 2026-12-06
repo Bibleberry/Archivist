@@ -18,6 +18,7 @@ const BOOK_B := &"book_demo_reading_old_maps"
 const BOOK_C := &"book_demo_valley_survey_notebook"
 const BOOK_D := &"book_demo_market_daybook"
 const LETTER := &"book_demo_carrow_letter"
+const PROFESSOR_LETTER := &"book_demo_professor_letter"
 const MAP_ID := &"map_demo_valley"
 const BASE_SIZE := Vector2i(1152, 648)
 ## Isolated persistence location for tests; removed at the end of the run.
@@ -63,6 +64,8 @@ func _run() -> void:
 	# Held in a variable: a temporary RefCounted would be freed at its first await.
 	var investigation := InvestigationTests.new(self)
 	await investigation.run()
+	var archive := ArchiveTests.new(self)
+	await archive.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)
@@ -153,7 +156,7 @@ func _test_touch_emulation_setting() -> void:
 func _test_library_loads() -> void:
 	var library := LibraryLoader.load_file(LIBRARY)
 	_check(library.is_ok(), "demo library loads without errors: %s" % "; ".join(library.errors))
-	_check(library.books.size() == 5, "library lists five books: the original three, the daybook and the visitor's letter")
+	_check(library.books.size() == 6, "library lists six books: the original three, the daybook, the visitor's letter and the professor's letter")
 	var ids := {}
 	var titles := {}
 	for book in library.books:
@@ -162,7 +165,7 @@ func _test_library_loads() -> void:
 		_check(book.page_count() >= 2, "%s has readable pages" % book.id)
 	for original in [BOOK_A, BOOK_B, BOOK_C]:
 		_check(library.book(original).page_count() >= 3, "%s keeps at least three pages" % original)
-	_check(ids.size() == 5 and titles.size() == 5, "the library's books have distinct IDs and titles")
+	_check(ids.size() == 6 and titles.size() == 6, "the library's books have distinct IDs and titles")
 	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null
 		and library.book(BOOK_D) != null and library.book(LETTER) != null,
 		"books are indexed by their stable IDs, including the original demonstration book")
@@ -464,7 +467,7 @@ func _test_shelf_and_multiple_books() -> void:
 	var a := office.book_object_for(BOOK_A)
 	var b := office.book_object_for(BOOK_B)
 	var c := office.book_object_for(BOOK_C)
-	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER], "office loads the library's books in manifest order")
+	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER], "office loads the library's books in manifest order")
 	_check(office.available_book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D],
 		"the four books available from the start are presented in order; the letter is not")
 	_check(a.visible and not b.visible and not c.visible and not office.book_object_for(BOOK_D).visible,

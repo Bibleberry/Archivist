@@ -1,0 +1,82 @@
+{
+  "save_version": 1,
+  "library_id": "library_demo_office",
+  "content_version": "demo-1",
+  "progress": {
+    "available_resources": [
+      "book_demo_carrow_letter",
+      "book_demo_handling_old_books",
+      "book_demo_market_daybook",
+      "book_demo_reading_old_maps",
+      "book_demo_valley_survey_notebook",
+      "map_demo_valley"
+    ],
+    "encountered_resources": [
+      "book_demo_market_daybook",
+      "book_demo_valley_survey_notebook",
+      "map_demo_valley"
+    ],
+    "encountered_evidence": [
+      "page_demo_daybook_spring_rains",
+      "page_demo_survey_first_day"
+    ],
+    "encountered_locations": {
+      "map_demo_valley": [
+        "loc_demo_north_ford"
+      ]
+    },
+    "received_cases": [
+      "case_demo_kells_crossing"
+    ],
+    "resolved_cases": [
+      "case_demo_kells_crossing"
+    ],
+    "demonstrated_connections": [
+      "connection_demo_kells_crossing_is_north_ford",
+      "connection_demo_north_ford_closes_after_rain"
+    ],
+    "story_flags": {
+      "demo_helped_edith_carrow": true
+    },
+    "hints_revealed": {}
+  },
+  "workspace": {
+    "reading_positions": {
+      "book_demo_market_daybook": "page_demo_daybook_spring_rains",
+      "book_demo_valley_survey_notebook": "page_demo_survey_first_day"
+    },
+    "map_selections": {
+      "map_demo_valley": "loc_demo_north_ford"
+    },
+    "findings": {
+      "case_demo_kells_crossing": {
+        "evidence": [
+          "page_demo_daybook_spring_rains",
+          "page_demo_survey_first_day"
+        ],
+        "location": {
+          "map_id": "map_demo_valley",
+          "pin_id": "loc_demo_north_ford"
+        }
+      }
+    },
+    "desk": [
+      {
+        "book_id": "book_demo_handling_old_books",
+        "on_desk": true,
+        "x": 0.1,
+        "y": 0.45
+      },
+      {
+        "book_id": "book_demo_carrow_letter",
+        "on_desk": true,
+        "x": 0.86,
+        "y": 0.95
+      }
+    ],
+    "open_view": {
+      "kind": "",
+      "id": ""
+    }
+  }
+}

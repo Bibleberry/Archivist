@@ -1,0 +1,258 @@
+class_name ProgressionCheck
+extends RefCounted
+## Content reachability check (docs/schema.md §9, "Reachability"), specific to this
+## build's progression rules. It explores every progression the rules allow:
+##
+## - start on day 1 with the resources that are unlocked_by_default;
+## - apply eligible one-shot events exactly as GameSession does (repeatedly the
+##   first eligible, unapplied event in manifest order);
+## - from any state, either advance a day or resolve any unresolved case that is
+##   eligible and has at least one solution whose books and map are all available
+##   at that moment (a visitor case can always be received once eligible).
+##
+## Days beyond the largest authored min_day change nothing, so the day is capped
+## there and the exploration is finite. Story flags and the order of resolutions are
+## part of each explored state, so legitimate alternative routes are found rather
+## than assumed. A case is solvable only with resources available *before* it is
+## resolved, so a case whose evidence arrives only through its own resolution (or
+## through anything that depends on it) is reported.
+##
+## Reports, each naming what is missing:
+## - books and maps that never become available;
+## - cases that can never become eligible;
+## - cases that can become eligible but none of whose solutions can ever be accessible;
+## - events that can never happen.
+## It does not judge fairness, ambiguity or fun; that needs people.
+
+## Upper bound on explored states, far above what the demo content needs.
+const MAX_STATES := 20000
+
+
+class _State:
+	extends RefCounted
+	var day := 1
+	var resolved: Array[StringName] = []
+	var flags: Dictionary = {}
+	var available: Dictionary[StringName, bool] = {}
+	var unlocked_cases: Dictionary[StringName, bool] = {}
+	var applied: Array[StringName] = []
+
+	func copy() -> _State:
+		var other := _State.new()
+		other.day = day
+		other.resolved = resolved.duplicate()
+		other.flags = flags.duplicate()
+		other.available = available.duplicate()
+		other.unlocked_cases = unlocked_cases.duplicate()
+		other.applied = applied.duplicate()
+		return other
+
+	func key() -> String:
+		var parts: Array = [day, resolved, applied]
+		var flag_names := flags.keys()
+		flag_names.sort()
+		for flag: Variant in flag_names:
+			parts.append([flag, flags[flag]])
+		return JSON.stringify(parts)
+
+	func apply(effects: Effects) -> void:
+		for item in effects.unlock_items:
+			available[item] = true
+		for case_id in effects.unlock_cases:
+			unlocked_cases[case_id] = true
+		for flag: Variant in effects.set_flags:
+			flags[flag] = effects.set_flags[flag]
+
+
+## Returns every diagnostic for the loaded library (empty when everything can be reached).
+static func run(library: LibraryLoader.Result) -> PackedStringArray:
+	var errors: PackedStringArray = []
+	var horizon := 1
+	for inquiry in library.cases:
+		if inquiry.availability:
+			horizon = maxi(horizon, inquiry.availability.min_day)
+	for event in library.events:
+		horizon = maxi(horizon, event.availability.min_day)
+
+	var start := _State.new()
+	for resource_id in library.default_resources():
+		start.available[resource_id] = true
+	_settle(library, start)
+
+	var ever_available: Dictionary[StringName, bool] = {}
+	var ever_eligible: Dictionary[StringName, bool] = {}
+	var ever_solvable: Dictionary[StringName, bool] = {}
+	var ever_applied: Dictionary[StringName, bool] = {}
+	var seen: Dictionary[String, bool] = {start.key(): true}
+	var queue: Array[_State] = [start]
+	var explored := 0
+	while not queue.is_empty():
+		if explored >= MAX_STATES:
+			errors.append("Reachability check stopped after %d progression states; its results are incomplete. Simplify the case and event dependencies or raise ProgressionCheck.MAX_STATES." % MAX_STATES)
+			break
+		var state: _State = queue.pop_front()
+		explored += 1
+		for resource_id: StringName in state.available:
+			ever_available[resource_id] = true
+		for event_id in state.applied:
+			ever_applied[event_id] = true
+		var next: Array[_State] = []
+		if state.day < horizon:
+			var later := state.copy()
+			later.day += 1
+			_settle(library, later)
+			next.append(later)
+		for inquiry in library.cases:
+			if state.resolved.has(inquiry.id) or not _eligible(inquiry, state):
+				continue
+			ever_eligible[inquiry.id] = true
+			if _solvable(library, inquiry, state.available):
+				ever_solvable[inquiry.id] = true
+				var after := state.copy()
+				after.resolved.append(inquiry.id)
+				after.apply(inquiry.effects)
+				_settle(library, after)
+				next.append(after)
+		for candidate in next:
+			var key := candidate.key()
+			if not seen.has(key):
+				seen[key] = true
+				queue.append(candidate)
+
+	var unlockers := _unlockers(library)
+	var resource_ids: Array[StringName] = []
+	for book in library.books:
+		resource_ids.append(book.id)
+	for map in library.maps:
+		resource_ids.append(map.id)
+	for resource_id in resource_ids:
+		if ever_available.has(resource_id):
+			continue
+		var sources: Array = unlockers.get(resource_id, [])
+		if sources.is_empty():
+			errors.append("%s is not unlocked_by_default and nothing in this library unlocks it, so it can never become available." % resource_id)
+		else:
+			errors.append("%s is unlocked only by %s, which can never happen, so it can never become available." % [
+				resource_id, " or ".join(sources)])
+
+	var flag_setters := _flag_setters(library)
+	for inquiry in library.cases:
+		if not ever_eligible.has(inquiry.id):
+			errors.append("%s: %s can never become eligible: %s" % [inquiry.source_path, inquiry.id,
+				_why_never(inquiry.availability, unlockers.get(inquiry.id, []), flag_setters, "explicit unlock_cases effect")])
+		elif not ever_solvable.has(inquiry.id):
+			errors.append("%s: no solution of %s can be reached: %s" % [inquiry.source_path, inquiry.id,
+				_why_unsolvable(library, inquiry, unlockers, ever_available)])
+	for event in library.events:
+		if not ever_applied.has(event.id):
+			errors.append("%s: %s can never happen: %s" % [event.source_path, event.id,
+				_why_never(event.availability, [], flag_setters, "")])
+	return errors
+
+
+## Applies eligible events until none is left, in the same order as GameSession.
+static func _settle(library: LibraryLoader.Result, state: _State) -> void:
+	var applied_one := true
+	while applied_one:
+		applied_one = false
+		for event in library.events:
+			if not state.applied.has(event.id) and event.availability.holds_for(state.day, state.resolved, state.flags):
+				state.applied.append(event.id)
+				state.apply(event.effects)
+				applied_one = true
+				break
+
+
+static func _eligible(inquiry: CaseData, state: _State) -> bool:
+	if state.unlocked_cases.has(inquiry.id):
+		return true
+	return inquiry.availability != null and inquiry.availability.holds_for(state.day, state.resolved, state.flags)
+
+
+static func _solvable(library: LibraryLoader.Result, inquiry: CaseData, available: Dictionary[StringName, bool]) -> bool:
+	for solution in inquiry.solutions:
+		if _missing(library, solution, available).is_empty():
+			return true
+	return false
+
+
+## Resources a solution needs that are not in `available`.
+static func _missing(library: LibraryLoader.Result, solution: CaseData.Solution, available: Dictionary[StringName, bool]) -> Array[StringName]:
+	var missing: Array[StringName] = []
+	var needed: Array[StringName] = [solution.map_id]
+	for page_id in solution.required_evidence:
+		needed.append(library.book_of_page(page_id))
+	for resource_id in needed:
+		if not available.has(resource_id) and not missing.has(resource_id):
+			missing.append(resource_id)
+	return missing
+
+
+## Resource or case ID -> the cases and events whose effects unlock it.
+static func _unlockers(library: LibraryLoader.Result) -> Dictionary:
+	var sources := {}
+	var add := func(target: StringName, source: StringName) -> void:
+		if not sources.has(target):
+			sources[target] = []
+		sources[target].append(String(source))
+	for inquiry in library.cases:
+		for item in inquiry.effects.unlock_items:
+			add.call(item, inquiry.id)
+		for case_id in inquiry.effects.unlock_cases:
+			add.call(case_id, inquiry.id)
+	for event in library.events:
+		for item in event.effects.unlock_items:
+			add.call(item, event.id)
+		for case_id in event.effects.unlock_cases:
+			add.call(case_id, event.id)
+	return sources
+
+
+static func _flag_setters(library: LibraryLoader.Result) -> Dictionary:
+	var setters := {}
+	for inquiry in library.cases:
+		for flag: Variant in inquiry.effects.set_flags:
+			setters[flag] = true
+	for event in library.events:
+		for flag: Variant in event.effects.set_flags:
+			setters[flag] = true
+	return setters
+
+
+static func _why_never(availability: Availability, unlocked_by: Array, flag_setters: Dictionary, unlock_route: String) -> String:
+	var reasons: PackedStringArray = []
+	if availability == null:
+		reasons.append("it has no availability predicate")
+	else:
+		reasons.append("its availability (%s) never holds in any reachable progression" % availability.describe())
+		for flag: Variant in availability.required_flags:
+			if not flag_setters.has(flag):
+				reasons.append("nothing sets flag %s" % flag)
+	if not unlock_route.is_empty():
+		if unlocked_by.is_empty():
+			reasons.append("and no %s names it" % unlock_route)
+		else:
+			reasons.append("and %s, which would unlock it, can never happen" % " or ".join(unlocked_by))
+	return "; ".join(reasons) + "."
+
+
+static func _why_unsolvable(library: LibraryLoader.Result, inquiry: CaseData, unlockers: Dictionary,
+		ever_available: Dictionary[StringName, bool]) -> String:
+	var parts: PackedStringArray = []
+	for i in inquiry.solutions.size():
+		var missing := _missing(library, inquiry.solutions[i], {})
+		var blockers: PackedStringArray = []
+		for resource_id in missing:
+			if library.default_resources().has(resource_id):
+				continue
+			var sources: Array = unlockers.get(resource_id, [])
+			if sources.is_empty():
+				blockers.append("%s, which nothing unlocks" % resource_id)
+			elif sources == [String(inquiry.id)]:
+				blockers.append("%s, which only this case unlocks" % resource_id)
+			elif ever_available.has(resource_id):
+				blockers.append("%s, which is never available while this case is eligible and unresolved (unlocked by %s)" % [resource_id, " or ".join(sources)])
+			else:
+				blockers.append("%s, which never becomes available (unlocked by %s)" % [resource_id, " or ".join(sources)])
+		parts.append("solution %d needs %s" % [i + 1, "; ".join(blockers) if not blockers.is_empty() else "nothing unavailable (check its eligibility)"])
+	return "each needs a resource that is never available while the case is unresolved: " + "; ".join(parts) + "."

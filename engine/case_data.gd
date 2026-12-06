@@ -22,10 +22,9 @@ var id: StringName
 var title: String
 var visitor_id: StringName
 var delivery_method: String
-## Availability predicate (schema §8). Every field is conjunctive.
-var min_day := 1
-var required_resolved_cases: Array[StringName] = []
-var required_flags: Dictionary = {}
+## Availability predicate (schema §8), or null when the case has none and becomes
+## eligible only through an explicit `unlock_cases` effect.
+var availability: Availability
 var task_summary: String
 var opening_dialogue: String
 ## Said when the player returns to the visitor before resolving. May be empty.
@@ -35,8 +34,8 @@ var solutions: Array[Solution] = []
 ## Hint texts in ascending tier order, revealed one at a time on request.
 var hints: PackedStringArray = []
 var success_dialogue: String
-var unlock_items: Array[StringName] = []
-var set_flags: Dictionary = {}
+## Applied once, when the case is resolved.
+var effects := Effects.new()
 var failure_dialogue: String
 var source_path: String
 

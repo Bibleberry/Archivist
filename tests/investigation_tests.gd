@@ -69,22 +69,22 @@ func run() -> void:
 
 func _test_inquiry_content() -> void:
 	t._check(_library.is_ok(), "the demo library with its visitor and inquiry loads cleanly: %s" % "; ".join(_library.errors))
-	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-1",
+	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-2",
 		"the library declares its ID and content version")
 	var visitor := _library.character(VISITOR_ID)
-	t._check(_library.characters.size() == 1 and visitor != null, "the library lists one visitor")
+	t._check(_library.characters.size() == 2 and visitor != null, "the library lists Edith Carrow among its two visitors")
 	if visitor:
 		t._check(visitor.name == "Edith Carrow" and visitor.role.contains("Schoolteacher") and visitor.initials() == "EC",
 			"the visitor has a name, role and placeholder initials")
 		t._check(visitor.portrait().is_empty(), "the visitor's portrait is placeholder art")
 	var inquiry := _library.inquiry(CASE_ID)
-	t._check(_library.cases.size() == 1 and inquiry != null, "the library lists one inquiry")
+	t._check(_library.cases.size() == 2 and inquiry != null, "the library lists Edith Carrow's inquiry among its two")
 	if inquiry == null:
 		return
-	t._check(inquiry.visitor_id == VISITOR_ID and inquiry.delivery_method == "visitor" and inquiry.min_day == 1,
-		"the inquiry arrives through its visitor on day 1")
+	t._check(inquiry.visitor_id == VISITOR_ID and inquiry.delivery_method == "visitor" and inquiry.availability != null
+		and inquiry.availability.min_day == 1, "the inquiry arrives through its visitor on day 1")
 	t._check(inquiry.solutions.size() == 2 and inquiry.hints.size() == 2, "the inquiry has two authored solutions and two hints")
-	t._check(inquiry.unlock_items == [LETTER] and inquiry.set_flags == {FLAG: true},
+	t._check(inquiry.effects.unlock_items == [LETTER] and inquiry.effects.set_flags == {FLAG: true} and inquiry.effects.unlock_cases.is_empty(),
 		"success unlocks the visitor's letter and sets one flag")
 	t._check(not inquiry.success_dialogue.is_empty() and not inquiry.failure_dialogue.is_empty()
 		and not inquiry.waiting_dialogue.is_empty(), "success, failure and waiting dialogue are authored")
@@ -143,7 +143,7 @@ func _test_case_and_character_validation() -> void:
 	t._check(not first.is_ok() and first.inquiry == null, "an invalid case is rejected")
 	for expected: String in [
 		"id must be a lowercase snake_case string starting with \"case_\"", "visitor_id must be",
-		"delivery_method \"letter\" is not supported", "availability is required", "title must be",
+		"delivery_method \"letter\" is not supported", "title must be",
 		"validation.type \"artifact_identification\" is not supported", "on_receive is not supported",
 	]:
 		t._check(t._any_contains(first.errors, expected), "case diagnostic reported: %s" % expected)
@@ -152,23 +152,24 @@ func _test_case_and_character_validation() -> void:
 	var second := CaseLoader.parse_dictionary({
 		"schema_version": 1, "id": "case_x", "visitor_id": "char_x", "delivery_method": "visitor",
 		"title": "X", "task_summary": "T", "opening_dialogue": "O",
-		"availability": {"min_day": 3, "weather": "rain", "required_flags": {"Bad Flag": true}},
+		"availability": {"min_day": 0, "weather": "rain", "required_flags": {"Bad Flag": true}},
 		"validation": {"type": "evidence_and_location", "solutions": [
 			{"required_evidence": ["asv_matthew_2_22-23", "page_a", "page_a", "Book Title"],
 				"location": {"map_id": "map_x"}, "establish_connections": ["link_x"], "weight": 2},
 			"nope",
 		]},
 		"hints": [{"tier": 1, "text": "a"}, {"tier": 1, "text": "b"}, {"tier": 0, "text": ""}],
-		"on_success": {"dialogue": "", "unlock_items": ["case_x"], "unlock_cases": ["case_y"],
+		"on_success": {"dialogue": "", "unlock_items": ["case_x"], "unlock_cases": ["case_x", "Case Y"],
 			"set_flags": {"ok_flag": [1]}, "award_xp": 10},
 		"on_failure": {},
 	}, "case.json")
 	for expected: String in [
-		"min_day 3 cannot be reached", "availability.weather is not supported", "flag name \"Bad Flag\"",
+		"min_day must be a positive integer", "availability.weather is not supported", "flag name \"Bad Flag\"",
 		"Scripture evidence is not supported", "lists \"page_a\" twice", "entry \"Book Title\" must be a page ID",
 		"location.pin_id must be", "starting with \"connection_\"", "weight is not supported",
 		"solutions[1] must be an object", "tier 1 is duplicated", "tier must be a positive integer",
-		"on_success.dialogue must be", "unlock_items entry \"case_x\"", "unlock_cases is not supported",
+		"on_success.dialogue must be", "unlock_items entry \"case_x\"", "unlock_cases names the case itself",
+		"unlock_cases entry must be a lowercase snake_case string starting with \"case_\"",
 		"set_flags.ok_flag must be a boolean", "award_xp is not supported", "on_failure.dialogue must be",
 	]:
 		t._check(t._any_contains(second.errors, expected), "case diagnostic reported: %s" % expected)
@@ -387,8 +388,9 @@ func _test_session_rules() -> void:
 		"the first solution records its own connections instead")
 
 	var gated := CaseData.new()
-	gated.required_flags = {FLAG: true}
-	gated.required_resolved_cases = [CASE_ID]
+	gated.availability = Availability.new()
+	gated.availability.required_flags = {FLAG: true}
+	gated.availability.required_resolved_cases = [CASE_ID]
 	t._check(session.is_eligible(gated) and not GameSession.new(_library).is_eligible(gated),
 		"availability predicates use resolved cases and flags")
 
@@ -410,7 +412,7 @@ func _test_session_rules() -> void:
 func _test_save_codec() -> void:
 	var session := _session_in_progress()
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == 1 and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-1",
+	t._check(encoded["save_version"] == 2 and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-2",
 		"a save records its version, content ID and content version")
 	t._check(encoded.has("progress") and encoded.has("workspace") and not JSON.stringify(encoded).contains("/root"),
 		"progress and workspace are separate records with no node paths")
@@ -432,7 +434,7 @@ func _test_save_codec() -> void:
 
 	t._check(SaveCodec.decode([1, 2], _library).status == SaveCodec.Status.INVALID, "a save that is not an object is invalid")
 	var cases := {
-		"save_version 2": [SaveCodec.Status.NEWER_VERSION, func(d: Dictionary) -> void: d["save_version"] = 2],
+		"save_version 3": [SaveCodec.Status.NEWER_VERSION, func(d: Dictionary) -> void: d["save_version"] = 3],
 		"save_version text": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d["save_version"] = "one"],
 		"other content": [SaveCodec.Status.OTHER_CONTENT, func(d: Dictionary) -> void: d["library_id"] = "library_other"],
 		"no progress": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d.erase("progress")],
@@ -1051,7 +1053,7 @@ func _test_recovery_in_office() -> void:
 		await t._free(office)
 
 	var newer := SaveCodec.encode(GameSession.new(_library))
-	newer["save_version"] = 2
+	newer["save_version"] = 3
 	_write_json(path, newer)
 	_write_json(store.backup_path, SaveCodec.encode(GameSession.new(_library)))
 	var hash := FileAccess.get_md5(path)
@@ -1120,7 +1122,7 @@ func _test_failed_reset_in_office() -> void:
 	# A newer save is never replaced by a failed Start over.
 	_remove_set_aside(path.get_base_dir())
 	var newer := SaveCodec.encode(GameSession.new(_library))
-	newer["save_version"] = 2
+	newer["save_version"] = 3
 	_write_json(path, newer)
 	_write_json(store.backup_path, SaveCodec.encode(GameSession.new(_library)))
 	hashes = _slot_hashes(store)

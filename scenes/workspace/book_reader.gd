@@ -8,12 +8,16 @@ extends Control
 ## While an inquiry is open, the owner shows the collect control with
 ## `set_collect_state()`. Pressing it emits `collect_toggled` for the current page;
 ## the reader never decides whether a page is evidence, it only shows the state it
-## is given.
+## is given. A line above the footer names the inquiry the page would go to, and,
+## when more than one inquiry is open, offers "Switch inquiry" and says which other
+## inquiries already have this page.
 
 signal page_changed(book_id: StringName, page_id: StringName)
 signal closed(book_id: StringName, page_id: StringName)
 ## The player pressed the collect control on this page (add it, or remove it).
 signal collect_toggled(book_id: StringName, page_id: StringName)
+## The player asked to put research towards the next open inquiry.
+signal switch_inquiry_requested
 
 const COLLECT_TEXT := "Add to findings"
 const COLLECTED_TEXT := "In findings: remove"
@@ -27,6 +31,9 @@ const DEFAULT_FONT_STEP := 2
 var _book: BookData
 var _page_index := 0
 var _font_step := DEFAULT_FONT_STEP
+var _inquiry_row: HBoxContainer
+var _inquiry_label: Label
+var _switch_button: Button
 
 @onready var _frame: MarginContainer = %Frame
 @onready var _book_title: Label = %BookTitle
@@ -53,6 +60,24 @@ func _ready() -> void:
 	resized.connect(_update_frame_margins)
 	_update_frame_margins()
 	_apply_font_size()
+	_inquiry_row = HBoxContainer.new()
+	_inquiry_row.name = "InquiryRow"
+	_inquiry_row.add_theme_constant_override("separation", 10)
+	_inquiry_label = Label.new()
+	_inquiry_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inquiry_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_inquiry_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_inquiry_label.add_theme_font_size_override("font_size", 19)
+	_inquiry_label.add_theme_color_override("font_color", Color(0.2, 0.3, 0.24))
+	_inquiry_row.add_child(_inquiry_label)
+	_switch_button = Button.new()
+	_switch_button.text = "Switch inquiry"
+	_switch_button.custom_minimum_size = Vector2(200, 56)
+	_switch_button.pressed.connect(func() -> void: switch_inquiry_requested.emit())
+	_inquiry_row.add_child(_switch_button)
+	_collect_button.get_parent().add_sibling(_inquiry_row)
+	_collect_button.get_parent().get_parent().move_child(_inquiry_row, _collect_button.get_parent().get_index())
+	_inquiry_row.hide()
 
 
 ## Shows the book at the page with the given ID, or its first page if the ID is
@@ -93,6 +118,28 @@ func set_collect_state(available: bool, collected: bool) -> void:
 	_collect_button.text = COLLECTED_TEXT if collected else COLLECT_TEXT
 	var title := current_page().heading if current_page() and not current_page().heading.is_empty() else "this page"
 	_collect_button.accessibility_name = ("Remove %s from findings" if collected else "Add %s to findings") % title
+
+
+## Names the inquiry research goes to ("" when none is open). `open_count` is how
+## many inquiries are open; `also_in` lists other inquiries that have this page.
+func set_inquiry_state(title: String, open_count: int, also_in: PackedStringArray = []) -> void:
+	_inquiry_row.visible = open_count > 0
+	var text := ("Findings for: %s" % title) if not title.is_empty() else "No inquiry selected for research"
+	if not also_in.is_empty():
+		text += " (also in %s)" % ", ".join(also_in)
+	_inquiry_label.text = text
+	_inquiry_label.tooltip_text = text
+	_switch_button.visible = open_count > 1 or (open_count == 1 and title.is_empty())
+	_switch_button.text = "Switch inquiry" if not title.is_empty() else "Choose inquiry"
+	_switch_button.accessibility_name = "Put research towards another open inquiry"
+
+
+func inquiry_text() -> String:
+	return _inquiry_label.text if _inquiry_row.visible else ""
+
+
+func switch_button() -> Button:
+	return _switch_button
 
 
 func is_collect_shown() -> bool:

@@ -8,15 +8,38 @@ extends RefCounted
 ## the loaded content before any of it is used:
 ## - `save_version` newer than this build reads -> NEWER_VERSION (never "repaired");
 ## - a different `library_id` -> OTHER_CONTENT (the save belongs to other content);
-## - malformed records, unknown IDs or broken invariants -> INVALID, with reasons.
+## - malformed records, missing fields, unknown IDs or broken invariants -> INVALID,
+##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Invariants checked: resolved cases were received; encounters, findings and desk
-## entries refer to available resources; findings use only viewed pages and
-## inspected pins and belong to received inquiries; each demonstrated connection
-## and unlocked item is explained by a resolved case.
+## Save-format policy: this build writes version 2 and reads versions 1 and 2.
+## Version 1 (Build 003, before days and events) is migrated in memory by
+## `migrate_v1()`, a pure, deterministic function: day 1, no applied events, no
+## explicit case unlocks, and the earliest open inquiry selected for research (what
+## Build 003 treated as the active inquiry). Every other field, stable ID, finding
+## and desk position is kept as it was. The migrated result is then validated like
+## any version 2 save. Nothing is written while loading; the next autosave writes
+## version 2, and the version 1 file becomes the backup.
+##
+## Invariants checked: resolved cases were received; received cases could have been
+## eligible (explicitly unlocked, or their min_day and required cases are met);
+## applied events exist and could have happened by the saved day; explicit unlocks
+## and available resources are explained by a default, a resolved case or an
+## applied event; encounters, findings and desk entries refer to available
+## resources; findings use only viewed pages and inspected pins and belong to
+## received inquiries; the selected inquiry is open; each demonstrated connection is
+## explained by a resolved case.
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
+const OLDEST_READABLE_VERSION := 1
+const PROGRESS_KEYS: PackedStringArray = [
+	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_locations",
+	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
+	"demonstrated_connections", "story_flags", "hints_revealed",
+]
+const WORKSPACE_KEYS: PackedStringArray = [
+	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view",
+]
 
 enum Status { OK, INVALID, NEWER_VERSION, OTHER_CONTENT }
 
@@ -29,6 +52,8 @@ class Decoded:
 	var workspace: WorkspaceState
 	## The content_version recorded in the save ("" if absent).
 	var saved_content_version := ""
+	## The save_version the file was written with, when it was migrated (else 0).
+	var migrated_from := 0
 
 	func is_ok() -> bool:
 		return status == Status.OK
@@ -74,10 +99,13 @@ static func encode(session: GameSession) -> Dictionary:
 		"library_id": String(session.content.library_id),
 		"content_version": session.content.content_version,
 		"progress": {
+			"day": progress.day,
 			"available_resources": _sorted(progress.available_resources.keys()),
 			"encountered_resources": _sorted(progress.encountered_resources.keys()),
 			"encountered_evidence": _sorted(progress.encountered_evidence.keys()),
 			"encountered_locations": locations,
+			"explicitly_unlocked_cases": _strings(progress.explicitly_unlocked_cases),
+			"applied_events": _strings(progress.applied_events),
 			"received_cases": _strings(progress.received_cases),
 			"resolved_cases": _strings(progress.resolved_cases),
 			"demonstrated_connections": _strings(progress.demonstrated_connections),
@@ -88,6 +116,7 @@ static func encode(session: GameSession) -> Dictionary:
 			"reading_positions": pages,
 			"map_selections": pins,
 			"findings": findings,
+			"selected_case": String(workspace.selected_case_id),
 			"desk": desk,
 			"open_view": {"kind": String(workspace.open_view), "id": String(workspace.open_view_id)},
 		},
@@ -109,7 +138,7 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		return decoded
 	if int(version) > SAVE_VERSION:
 		decoded.status = Status.NEWER_VERSION
-		errors.append("the save has version %d; this build reads version %d." % [int(version), SAVE_VERSION])
+		errors.append("the save has version %d; this build reads versions %d to %d." % [int(version), OLDEST_READABLE_VERSION, SAVE_VERSION])
 		return decoded
 	var library_id: Variant = root.get("library_id")
 	if not library_id is String:
@@ -121,6 +150,9 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		return decoded
 	if root.get("content_version") is String:
 		decoded.saved_content_version = root["content_version"]
+	if int(version) == 1:
+		root = migrate_v1(root)
+		decoded.migrated_from = 1
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
@@ -131,12 +163,46 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 	return decoded
 
 
+## Converts a version 1 save (Build 003) to version 2. Pure and deterministic: the
+## input is not modified, and the same input always gives the same output. Records
+## that are not objects are left for validation to reject.
+static func migrate_v1(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 2
+	var progress: Variant = data.get("progress")
+	var selected := ""
+	if progress is Dictionary:
+		# Build 003 had no days, events or explicit unlocks.
+		progress["day"] = 1
+		progress["applied_events"] = []
+		progress["explicitly_unlocked_cases"] = []
+		var received: Variant = progress.get("received_cases")
+		var resolved: Variant = progress.get("resolved_cases")
+		if received is Array and resolved is Array:
+			for case_id: Variant in received:
+				if not (resolved as Array).has(case_id):
+					selected = str(case_id)
+					break
+	var workspace: Variant = data.get("workspace")
+	if workspace is Dictionary:
+		# Build 003 applied research to the earliest open inquiry.
+		workspace["selected_case"] = selected
+	return data
+
+
 static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors: PackedStringArray) -> ProgressState:
 	var progress := ProgressState.new()
 	if not raw is Dictionary:
 		errors.append("progress must be an object.")
 		return progress
 	var data: Dictionary = raw
+	if not _require(data, PROGRESS_KEYS, "progress", errors):
+		return progress
+	var day: Variant = data["day"]
+	if not (ContentChecks.is_integer(day) and int(day) >= 1):
+		errors.append("progress.day must be a positive integer (found %s)." % ContentChecks.describe(day))
+	else:
+		progress.day = int(day)
 
 	for resource_id in _ids(data, "available_resources", ["book", "map"], errors):
 		if not content.has_resource(resource_id):
@@ -176,27 +242,45 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 			errors.append("resolved case \"%s\" was never received." % case_id)
 		progress.resolved_cases.append(case_id)
 
-	var explained: Array[StringName] = []
+	# What resolved cases and applied events could have caused.
+	var explained_items: Dictionary[StringName, bool] = {}
+	var explained_cases: Dictionary[StringName, bool] = {}
+	var explained_connections: Array[StringName] = []
 	for case_id in progress.resolved_cases:
 		var inquiry := content.inquiry(case_id)
-		if inquiry == null:
+		if inquiry:
+			explained_connections.append_array(inquiry.connection_ids())
+			_explain(inquiry.effects, "resolved case \"%s\"" % case_id, progress, explained_items, explained_cases, errors)
+	for event_id in _ids(data, "applied_events", ["event"], errors):
+		var event := content.event(event_id)
+		if event == null:
+			errors.append("applied event \"%s\" is not in this content." % event_id)
+		elif not event.availability.could_have_held(progress.day, progress.resolved_cases):
+			errors.append("applied event \"%s\" could not have happened by day %d with these cases resolved." % [event_id, progress.day])
+		else:
+			_explain(event.effects, "applied event \"%s\"" % event_id, progress, explained_items, explained_cases, errors)
+		progress.applied_events.append(event_id)
+	for case_id in _ids(data, "explicitly_unlocked_cases", ["case"], errors):
+		if content.inquiry(case_id) == null:
+			errors.append("explicitly unlocked case \"%s\" is not in this content." % case_id)
+		elif not explained_cases.has(case_id):
+			errors.append("case \"%s\" is recorded as unlocked, but no resolved case or applied event unlocks it." % case_id)
+		progress.explicitly_unlocked_cases.append(case_id)
+	for case_id in progress.received_cases:
+		var inquiry := content.inquiry(case_id)
+		if inquiry == null or progress.explicitly_unlocked_cases.has(case_id):
 			continue
-		explained.append_array(inquiry.connection_ids())
-		for item in inquiry.unlock_items:
-			if not progress.available_resources.has(item):
-				errors.append("resolved case \"%s\" unlocks \"%s\", which is not available." % [case_id, item])
+		if inquiry.availability == null or not inquiry.availability.could_have_held(progress.day, progress.resolved_cases):
+			errors.append("received case \"%s\" could not have been eligible by day %d." % [case_id, progress.day])
+
 	for connection in _ids(data, "demonstrated_connections", ["connection"], errors):
-		if not explained.has(connection):
+		if not explained_connections.has(connection):
 			errors.append("connection \"%s\" was not established by any resolved case." % connection)
 		progress.demonstrated_connections.append(connection)
+	var defaults := content.default_resources()
 	for resource_id in progress.available_resources:
-		var unlocked_by_default := content.default_resources().has(resource_id)
-		var unlocked_by_resolution := false
-		for case_id in progress.resolved_cases:
-			var inquiry := content.inquiry(case_id)
-			unlocked_by_resolution = unlocked_by_resolution or (inquiry != null and inquiry.unlock_items.has(resource_id))
-		if not unlocked_by_default and not unlocked_by_resolution:
-			errors.append("\"%s\" is available, but neither available by default nor unlocked by a resolved case." % resource_id)
+		if not defaults.has(resource_id) and not explained_items.has(resource_id):
+			errors.append("\"%s\" is available, but neither available by default nor unlocked by a resolved case or applied event." % resource_id)
 
 	var flags: Variant = data.get("story_flags", {})
 	if not flags is Dictionary:
@@ -230,6 +314,8 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 		errors.append("workspace must be an object.")
 		return workspace
 	var data: Dictionary = raw
+	if not _require(data, WORKSPACE_KEYS, "workspace", errors):
+		return workspace
 
 	var pages: Variant = data.get("reading_positions", {})
 	if not pages is Dictionary:
@@ -262,6 +348,16 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 	else:
 		for case_id: Variant in findings:
 			_decode_findings(case_id, findings[case_id], progress, workspace, errors)
+
+	var selected: Variant = data["selected_case"]
+	if not selected is String:
+		errors.append("workspace.selected_case must be a string.")
+	elif not (selected as String).is_empty():
+		var case_id := StringName(selected)
+		if not progress.received_cases.has(case_id) or progress.resolved_cases.has(case_id):
+			errors.append("selected inquiry %s is not an open inquiry." % ContentChecks.describe(selected))
+		else:
+			workspace.selected_case_id = case_id
 
 	var desk: Variant = data.get("desk", [])
 	if not desk is Array:
@@ -297,11 +393,13 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 				valid = content.book(resource_id) != null and progress.available_resources.has(resource_id)
 			WorkspaceState.VIEW_MAP:
 				valid = content.map(resource_id) != null and progress.available_resources.has(resource_id)
+			WorkspaceState.VIEW_VISITOR:
+				valid = content.inquiry(resource_id) != null and not progress.resolved_cases.has(resource_id)
 		if valid:
 			workspace.open_view = kind
 			workspace.open_view_id = resource_id
 		else:
-			errors.append("open view %s is not an available book, map or the notebook." % ContentChecks.describe(view))
+			errors.append("open view %s is not an available book, map, visitor or the notebook." % ContentChecks.describe(view))
 	elif not view is Dictionary:
 		errors.append("workspace.open_view must be an object.")
 	return workspace
@@ -329,6 +427,27 @@ static func _decode_findings(case_id: Variant, raw: Variant, progress: ProgressS
 		return
 	record.map_id = StringName(location["map_id"])
 	record.pin_id = StringName(location["pin_id"])
+
+
+## Records what one set of effects could have caused; its unlocked items must be available.
+static func _explain(effects: Effects, source: String, progress: ProgressState, items: Dictionary[StringName, bool],
+		cases: Dictionary[StringName, bool], errors: PackedStringArray) -> void:
+	for item in effects.unlock_items:
+		items[item] = true
+		if not progress.available_resources.has(item):
+			errors.append("%s unlocks \"%s\", which is not available." % [source, item])
+	for unlocked in effects.unlock_cases:
+		cases[unlocked] = true
+
+
+## Reports each missing key; returns true when all are present.
+static func _require(data: Dictionary, keys: PackedStringArray, label: String, errors: PackedStringArray) -> bool:
+	var complete := true
+	for key in keys:
+		if not data.has(key):
+			errors.append("%s.%s is missing." % [label, key])
+			complete = false
+	return complete
 
 
 ## Reads progress[key] as a list of distinct stable IDs with one of the prefixes.

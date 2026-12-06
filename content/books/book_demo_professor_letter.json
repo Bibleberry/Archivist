@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_professor_letter",
+  "type": "letter",
+  "title": "A Letter from the Professor",
+  "author": "The absent professor (placeholder correspondence)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "shelf_location": "desk",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": ["demo", "correspondence", "placeholder"],
+  "pages": [
+    {
+      "id": "page_demo_professor_letter_dig",
+      "page_number": 1,
+      "heading": "From the Excavation",
+      "body": "My dear Assistant,\n\nI hope the office has not buried you yet. Here the digging goes slowly: three weeks of sieving, and so far a great deal of sand. I will spare you the details; they would only make you envious or bored.\n\nUse my desk as your own. I am sorry to have left you so little explanation, and so much paper.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_professor_letter_oddments",
+      "page_number": 2,
+      "heading": "A Box of Oddments",
+      "body": "Before I left, the clerk at the valley market office was clearing out an old drawer and pressed a box of oddments on me: a cracked inkwell, a bundle of receipts nobody could read, and an old iron weight that he said had been kept for years \"so that nobody could say it was quietly lost\". He seemed glad to be rid of the lot.\n\nI could not carry it to the excavation, so I left the box with my other crates in the lower room of the old watchtower on the eastern hill, where the keeper lets me store things. If anyone ever has a real use for any of it, they are welcome to it.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_professor_letter_postscript",
+      "page_number": 3,
+      "heading": "Postscript",
+      "body": "P.S. I hear the office already has visitors. Write everything down, even what seems to matter to no one. Half of scholarship is remembering where you saw something.\n\n(This letter, like the valley, is invented for the archive's demonstration. It stands in for the professor's correspondence and commits to nothing about the professor or the excavation.)",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Archivist — Content Schema Specification
 
-> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice, not implemented validators.
+> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5) and the library manifest (§10) have loaders with validation in `engine/`; other record types are not yet implemented.
 >
 > **Format:** JSON (UTF-8)
 >
@@ -147,6 +147,13 @@ Map coordinates are normalized to the authored image's bounds (0–1 on both axe
 
 Coordinates here are placeholder positions, not historical cartographic data. Replace with verified positions when actual map artwork is provided.
 
+Implemented in the first map increment:
+
+- `artwork` is null (a plain placeholder sheet is drawn) or an imported image under `res://assets/`.
+- A pin may carry `region` and `details` strings: player-visible authored notes shown when the location is selected. `label` is required.
+- `provenance` follows the book convention. `"editorial_status": "synthetic_demo"` marks invented geography; the map view then says so. Any other map is presented with a caution that positions are not verified historical coordinates.
+- Coordinates must be numbers within 0–1. Pin IDs use the `loc_` prefix and are unique within their map.
+
 ## 6. Characters (`content/characters/`)
 
 Visitors and correspondents have stable identities independent of how their inquiries arrive.
@@ -243,3 +250,26 @@ Introduce validation alongside the implemented content surface, not as a separat
 4. **Historical and editorial review:** verify Scripture transcription, historical facts, source/fiction distinctions, period plausibility and asset rights. Automated schema checks cannot establish accuracy, educational quality or enjoyment.
 
 Only public-safe examples belong in this public repository. Production puzzle data and solutions must remain in the separate private corpus until release; exported offline games contain their own solution data. No CI, private content, or validators are implemented by this document.
+
+## 10. Library Manifest (`content/library.json`)
+
+An explicit list of the books and maps present in the office. It is not a catalog or availability system: it names each resource's expected stable ID and the file holding it.
+
+```json
+{
+  "schema_version": 1,
+  "id": "library_demo_office",
+  "books": [
+    {"id": "book_demo_handling_old_books", "path": "res://content/books/book_demo_handling_old_books.json"}
+  ],
+  "maps": [
+    {"id": "map_demo_valley", "path": "res://content/maps/map_demo_valley.json"}
+  ]
+}
+```
+
+- Entry IDs use the resource's prefix and appear once per list. Paths are `res://…json`.
+- The file at `path` must declare the listed `id`. A mismatch is an error and that resource is not shown; a wrong path never silently substitutes other material.
+- Invalid or missing entries are reported together. Valid entries still load, so one broken file does not hide the rest of the office.
+- Order is presentation order (shelf order). A book's `shelf_location` decides where it starts: `"desk"` puts it on the desk, any other value on the bookshelf.
+- `unlocked_by_default` is validated but not yet acted upon; every listed resource is available. The office hangs one map; additional maps are reported and ignored.

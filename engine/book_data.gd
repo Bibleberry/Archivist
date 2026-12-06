@@ -7,6 +7,8 @@ var id: StringName
 var type: String
 var title: String
 var author: String
+## Where the book is kept at the start of a session: "desk", or a shelf location ID.
+var shelf_location: String
 var source_path: String
 var pages: Array[BookPage] = []
 

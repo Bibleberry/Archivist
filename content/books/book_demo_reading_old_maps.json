@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_reading_old_maps",
+  "type": "reference_book",
+  "title": "On Reading Old Maps",
+  "author": "Archivist demonstration text",
+  "year_published": 1921,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "shelf_location": "bookshelf_reference",
+  "cover_artwork": null,
+  "unlocked_by_default": true,
+  "tags": ["demo", "maps", "method"],
+  "pages": [
+    {
+      "id": "page_demo_maps_preface",
+      "page_number": 1,
+      "heading": "A Map Is an Argument",
+      "body": "Every map was drawn by someone who decided what to include and what to leave out. Before asking what a map shows, ask who made it, when, and for whom.\n\nThis short guide offers habits, not facts. It describes no particular country.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_maps_orientation",
+      "page_number": 2,
+      "heading": "Which Way Is Up?",
+      "body": "Do not assume that the top of a sheet points north. Look for a compass rose, an arrow, or a note in the margin before you trust your sense of direction.\n\nWhen there is no mark at all, find two places whose positions you already know and turn the sheet until they agree.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_maps_scale",
+      "page_number": 3,
+      "heading": "Distances and Scale",
+      "body": "A scale bar is a promise that is not always kept. Sketches made on foot often stretch the difficult country and shrink the easy road.\n\nIf a map says two towns are a morning's walk apart, it may be recording how the walk felt rather than how far it was.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_maps_names",
+      "page_number": 4,
+      "heading": "Names Move",
+      "body": "The same place may carry different names on different sheets, and one name may wander between places as settlements grow, shrink or move.\n\nWrite down the name exactly as each map spells it. Decide later whether two names mean one place.",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

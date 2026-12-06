@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "library_demo_office",
+  "books": [
+    {"id": "book_demo_handling_old_books", "path": "res://content/books/book_demo_handling_old_books.json"},
+    {"id": "book_demo_reading_old_maps", "path": "res://content/books/book_demo_reading_old_maps.json"},
+    {"id": "book_demo_valley_survey_notebook", "path": "res://content/books/book_demo_valley_survey_notebook.json"}
+  ],
+  "maps": [
+    {"id": "map_demo_valley", "path": "res://content/maps/map_demo_valley.json"}
+  ]
+}

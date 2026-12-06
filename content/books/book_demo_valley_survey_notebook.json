@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_valley_survey_notebook",
+  "type": "field_journal",
+  "title": "Survey Notebook: The Valley",
+  "author": "An unnamed surveyor (demonstration text)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "shelf_location": "bookshelf_field_notes",
+  "cover_artwork": null,
+  "unlocked_by_default": true,
+  "tags": ["demo", "field_notes", "invented_geography"],
+  "pages": [
+    {
+      "id": "page_demo_survey_inside_cover",
+      "page_number": 1,
+      "heading": "Inside the Cover",
+      "body": "A pencilled note: \"The valley in this notebook is invented for the archive's demonstration. Its places exist only on the sketch map hanging in this office.\"\n\nBelow it, in a different hand: \"Then why did someone bother to walk it?\"",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_survey_first_day",
+      "page_number": 2,
+      "heading": "First Day",
+      "body": "Came down the river road and crossed at the ford below the northern bend. The water reached the axles; the carter says it is impassable for a week after heavy rain.\n\nFrom the far bank the old watchtower is plain on its hill to the east.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_survey_market",
+      "page_number": 3,
+      "heading": "Market Day",
+      "body": "The market town fills twice a week. Traders from the lake bring salt fish and leave with grain. Nobody could agree how old the square is; three people gave three different answers, each with confidence.\n\nNoted all three. Believed none.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_survey_lake",
+      "page_number": 4,
+      "heading": "The Lake Shore",
+      "body": "The harbour is a single stone quay and a row of drying racks. Boatmen call the far shore by one name and the townspeople by another.\n\nThe last pages of the notebook are blank.",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

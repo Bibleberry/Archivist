@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "case_demo_honest_measure",
+  "title": "An Honest Measure",
+  "visitor_id": "char_demo_henry_ashdown",
+  "delivery_method": "visitor",
+  "availability": {"min_day": 2},
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "task_summary": "Is there a record of what really happened when Henry Ashdown's grandfather was accused of giving short measure at the big fair, and where could the proof of his honesty be found today?",
+  "opening_dialogue": "Good morning. I keep the mill on the northern farms, as my grandfather did before me.\n\nWhen he was young he sold grain at the valley market. One year, at the big fair, another seller accused him of giving short measure. The quarrel was settled at the market office, and my grandfather came away ashamed. He never sold there again, though he swore to the end of his days that his measure was true.\n\nI would like to know two things. Is there any record of what really happened that day? And if something ever proved him honest, where could it be found now? I should like to see it with my own eyes, so show me the place on the map.",
+  "waiting_dialogue": "No hurry. It has waited fifty years; it can wait a few more days. When you are ready, show me what was written down and where the proof is to be found.",
+  "validation": {
+    "type": "evidence_and_location",
+    "solutions": [
+      {
+        "required_evidence": ["page_demo_daybook_autumn_fair", "page_demo_professor_letter_oddments"],
+        "location": {"map_id": "map_demo_valley", "pin_id": "loc_demo_watchtower"},
+        "establish_connections": ["connection_demo_fair_quarrel_settled_with_light_weight", "connection_demo_light_weight_kept_at_watchtower"]
+      }
+    ]
+  },
+  "hints": [
+    {"tier": 1, "text": "The market office kept a daybook. A quarrel over measures is just the kind of thing a clerk writes down, even if he does not say who was in the right."},
+    {"tier": 2, "text": "Things that once settled a quarrel are not always left where they were kept. Keep an eye on what reaches the office; someone may know where the market office's old things went."}
+  ],
+  "on_success": {
+    "dialogue": "The office's own weight was light! Whatever was decided that day was decided against a false weight, and the clerk wrote it down. My grandfather was never the one at fault.\n\nAnd that same weight is sitting in a box at the old tower on the hill. I shall walk up this week and ask to hold it. My grandfather would have liked that.\n\nThank you. I'll tell the whole family.",
+    "unlock_items": [],
+    "unlock_cases": [],
+    "set_flags": {"demo_helped_henry_ashdown": true}
+  },
+  "on_failure": {
+    "dialogue": "I'm grateful, but I'm not sure that's it. I need to see in writing what happened at the fair, and where the proof could be found today. Shall we keep looking?"
+  }
+}

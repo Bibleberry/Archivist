@@ -14,6 +14,8 @@ const COVER_STYLES: Array[Dictionary] = [
 	{"cloth": Color(0.9, 0.88, 0.82), "edge": Color(0.55, 0.52, 0.45), "ink": Color(0.22, 0.16, 0.12)},
 ]
 
+var _new_tag: Label
+
 @onready var _cover: Panel = %Cover
 @onready var _title_label: Label = %TitleLabel
 @onready var _move_button: Button = %MoveButton
@@ -26,6 +28,21 @@ static func cover_style(index: int) -> Dictionary:
 func _ready() -> void:
 	super()
 	_move_button.pressed.connect(move_requested.emit)
+
+
+## Marks a book that arrived later and has not been opened yet.
+func set_new(new: bool) -> void:
+	if _new_tag == null:
+		if not new:
+			return
+		_new_tag = NewTag.make()
+		_cover.add_child(_new_tag)
+	_new_tag.visible = new
+	accessibility_name = ("Open %s (new, not opened yet)" if new else "Open %s") % _title_label.text
+
+
+func is_new() -> bool:
+	return _new_tag != null and _new_tag.visible
 
 
 func set_book(book: BookData, style_index := 0) -> void:

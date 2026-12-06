@@ -9,6 +9,8 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/office_door.tscn" id="7_door"]
 [ext_resource type="PackedScene" path="res://scenes/visitors/visitor_view.tscn" id="8_visitor"]
 [ext_resource type="PackedScene" path="res://scenes/workspace/research_notebook.tscn" id="9_notebook"]
+[ext_resource type="Script" path="res://scenes/objects/office_calendar.gd" id="10_calendar"]
+[ext_resource type="Script" path="res://scenes/office/calendar_view.gd" id="11_calendar_view"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shelf"]
 content_margin_left = 10.0
@@ -174,28 +176,6 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.22, 0.27, 0.22, 1)
 
-[node name="Window" type="ColorRect" parent="Environment"]
-layout_mode = 1
-anchor_left = 0.66
-anchor_top = 0.04
-anchor_right = 0.79
-anchor_bottom = 0.15
-mouse_filter = 2
-color = Color(0.62, 0.72, 0.78, 1)
-
-[node name="Mullion" type="ColorRect" parent="Environment/Window"]
-layout_mode = 1
-anchors_preset = 13
-anchor_left = 0.5
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -4.0
-offset_right = 4.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.3, 0.22, 0.15, 1)
-
 [node name="OfficeObjects" type="Control" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
@@ -233,6 +213,17 @@ anchor_left = 0.44
 anchor_top = 0.04
 anchor_right = 0.63
 anchor_bottom = 0.36
+
+[node name="Calendar" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 84)
+layout_mode = 1
+anchor_left = 0.66
+anchor_top = 0.03
+anchor_right = 0.79
+anchor_bottom = 0.165
+text = "Day 1"
+script = ExtResource("10_calendar")
 
 [node name="NotebookButton" type="Button" parent="OfficeObjects"]
 unique_name_in_owner = true
@@ -309,6 +300,17 @@ layout_mode = 1
 [node name="Notebook" parent="." instance=ExtResource("9_notebook")]
 unique_name_in_owner = true
 layout_mode = 1
+
+[node name="CalendarView" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("11_calendar_view")
 
 [node name="Diagnostics" type="PanelContainer" parent="."]
 unique_name_in_owner = true

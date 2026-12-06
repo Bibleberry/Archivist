@@ -7,6 +7,8 @@ extends RefCounted
 ##
 ## Plain data; GameSession applies the rules and SaveCodec validates it on load.
 
+## The in-game day, starting at 1. Changes only through GameSession.advance_day().
+var day := 1
 ## Resource IDs (books, maps) accessible in the office.
 var available_resources: Dictionary[StringName, bool] = {}
 ## Resources the player actually opened.
@@ -15,6 +17,11 @@ var encountered_resources: Dictionary[StringName, bool] = {}
 var encountered_evidence: Dictionary[StringName, bool] = {}
 ## Map ID -> pin IDs the player actually inspected.
 var encountered_locations: Dictionary[StringName, Dictionary] = {}
+## Cases made eligible by an explicit `unlock_cases` effect, in unlock order.
+## Eligibility, not receipt: a visitor case still has to be received at the door.
+var explicitly_unlocked_cases: Array[StringName] = []
+## One-shot event IDs in the order they were applied. Each appears at most once.
+var applied_events: Array[StringName] = []
 ## Case IDs in the order they were received; open = received minus resolved.
 var received_cases: Array[StringName] = []
 var resolved_cases: Array[StringName] = []

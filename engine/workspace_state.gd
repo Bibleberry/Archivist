@@ -1,7 +1,8 @@
 class_name WorkspaceState
 extends RefCounted
-## Research context: where the player was in each book and map, unfinished findings,
-## the desk layout and which view was open.
+## Research context: where the player was in each book and map, unfinished findings
+## for each inquiry, which inquiry is selected for research, the desk layout and
+## which view was open.
 ##
 ## Each book keeps its own last viewed page ID and each map its own inspected pin,
 ## so switching between resources never resets or crosses positions. Nothing here
@@ -13,6 +14,8 @@ const VIEW_NONE := &""
 const VIEW_BOOK := &"book"
 const VIEW_MAP := &"map"
 const VIEW_NOTEBOOK := &"notebook"
+## A visitor seated across the desk; the view's ID is their case.
+const VIEW_VISITOR := &"visitor"
 
 
 ## Where one available book is: on the desk (at a normalized position) or on the shelf.
@@ -39,6 +42,10 @@ var _findings: Dictionary[StringName, Findings] = {}
 var desk: Array[DeskEntry] = []
 var open_view: StringName = VIEW_NONE
 var open_view_id: StringName = &""
+## The inquiry that research actions (adding a page, choosing a place) apply to: a
+## received, unresolved case, or &"" for none. Chosen explicitly by the player,
+## or automatically only when exactly one inquiry is open. GameSession keeps it valid.
+var selected_case_id: StringName = &""
 
 
 ## Last viewed page ID of a book, or &"" if it has not been opened.

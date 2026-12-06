@@ -13,24 +13,48 @@ extends RefCounted
 ##   effect. Nothing ever becomes unavailable.
 ## - Encounters are recorded only from actual examination: opening a book at a page,
 ##   opening a map, inspecting a pin. Receiving an inquiry records none.
-## - An inquiry is received once, by explicit action, when eligible (its
-##   availability predicate holds; the day is always 1 in this build).
-## - Findings belong to a received, unresolved inquiry. A page can be collected only
-##   once it has been viewed and while its book is available; a place can be
-##   proposed only once its pin has been inspected. These are the selections the
-##   interface makes possible.
-## - Submitting evaluates the findings with InquiryValidator. Incorrect or rejected
-##   findings change nothing. Resolution, the selected solution's connections and the
-##   case's success effects are applied together, exactly once.
+## - Time passes only by the explicit advance_day() action, one day at a time. It
+##   never depends on, closes or penalizes any inquiry: open inquiries stay open
+##   and nothing expires.
+## - A case is eligible when an explicit `unlock_cases` effect named it, or when its
+##   availability predicate holds. Eligibility is not receipt: an inquiry is
+##   received once, by explicit action, while eligible.
+## - One-shot events are processed at three checkpoints: when the session starts
+##   (fresh or restored), after a day advances, and after a case is resolved.
+##   Processing repeatedly applies the first eligible, unapplied event in manifest
+##   order until none is left, so an event that enables another is handled the same
+##   way every time, and it ends because each event applies at most once. Applied
+##   event IDs are recorded with the effects in the same transition, so a restart
+##   never repeats them.
+## - Findings belong to one received, unresolved inquiry each. Research actions
+##   name their inquiry explicitly; the office passes the inquiry the player has
+##   selected. Selection changes only by the player's choice, or automatically when
+##   exactly one inquiry is open (or the selected one was just resolved). A page
+##   can be collected only once it has been viewed and while its book is available,
+##   and may be collected for several inquiries; a place can be proposed only once
+##   its pin has been inspected. These are the selections the interface makes possible.
+## - Submitting evaluates that inquiry's own findings with InquiryValidator.
+##   Incorrect or rejected findings change nothing. Resolution, the selected
+##   solution's connections and the case's success effects are applied together,
+##   exactly once, and never touch another inquiry's findings or status.
 
 signal changed
 ## Emitted after an effect made more resources available.
 signal availability_changed
 
-const CURRENT_DAY := CaseLoader.CURRENT_DAY
-
-
 enum SubmitOutcome { RESOLVED, INCORRECT, REJECTED, NOT_OPEN }
+
+
+## What advancing a day did.
+class DayChange:
+	extends RefCounted
+	## False when the advance was refused (the day had already changed).
+	var ok := false
+	var day := 0
+	## Events applied by this advance, in the order they were applied.
+	var events: Array[EventData] = []
+	## Visitor cases that started waiting to be received because of this advance.
+	var new_arrivals: Array[CaseData] = []
 
 
 class Submission:
@@ -39,6 +63,8 @@ class Submission:
 	## Authored dialogue to show the player for this outcome.
 	var dialogue := ""
 	var verdict: InquiryValidator.Verdict
+	## Events the resolution caused, in the order they were applied.
+	var events: Array[EventData] = []
 
 	func is_resolved() -> bool:
 		return outcome == SubmitOutcome.RESOLVED
@@ -47,6 +73,9 @@ class Submission:
 var content: LibraryLoader.Result
 var progress: ProgressState
 var workspace: WorkspaceState
+## Events applied while the session started (for a fresh game, those eligible on
+## day 1; for a restored game, any that became eligible through a content update).
+var initial_events: Array[EventData] = []
 
 
 func _init(library: LibraryLoader.Result, saved_progress: ProgressState = null, saved_workspace: WorkspaceState = null) -> void:
@@ -57,6 +86,13 @@ func _init(library: LibraryLoader.Result, saved_progress: ProgressState = null, 
 	# after a save was written.
 	for resource_id in content.default_resources():
 		progress.available_resources[resource_id] = true
+	initial_events = _process_events()
+	_ensure_selection()
+
+
+## True when starting the session changed restored state, so it should be saved.
+func started_with_changes() -> bool:
+	return not initial_events.is_empty()
 
 
 # --- Availability ------------------------------------------------------------------
@@ -124,17 +160,11 @@ func is_open(case_id: StringName) -> bool:
 	return is_received(case_id) and not is_resolved(case_id)
 
 
-## The availability predicate (schema §8): conjunctive min_day, resolved cases and flags.
+## Eligible (schema §8): explicitly unlocked, or its availability predicate holds.
 func is_eligible(inquiry: CaseData) -> bool:
-	if inquiry.min_day > CURRENT_DAY:
-		return false
-	for required in inquiry.required_resolved_cases:
-		if not is_resolved(required):
-			return false
-	for flag: Variant in inquiry.required_flags:
-		if not progress.story_flags.has(flag) or progress.story_flags[flag] != inquiry.required_flags[flag]:
-			return false
-	return true
+	if progress.explicitly_unlocked_cases.has(inquiry.id):
+		return true
+	return inquiry.availability != null and inquiry.availability.holds(progress)
 
 
 func is_awaiting_receipt(case_id: StringName) -> bool:
@@ -142,35 +172,160 @@ func is_awaiting_receipt(case_id: StringName) -> bool:
 	return inquiry != null and not is_received(case_id) and is_eligible(inquiry)
 
 
-## Who is at the office door: the first eligible visitor case not yet received (an
-## arrival), otherwise the first received open visitor case (waiting for findings),
-## otherwise null.
-func visitor_case() -> CaseData:
+## Everyone at the office door, in a stable order: visitors waiting to be received
+## (in content order), then visitors waiting for findings on an open inquiry (in the
+## order their inquiries were received). Nobody is forced to go first.
+func visitors_at_door() -> Array[CaseData]:
+	var visitors: Array[CaseData] = []
 	for inquiry in content.cases:
 		if inquiry.delivery_method == CaseData.DELIVERY_VISITOR and is_awaiting_receipt(inquiry.id):
-			return inquiry
+			visitors.append(inquiry)
 	for case_id in progress.received_cases:
 		var inquiry := content.inquiry(case_id)
 		if inquiry and inquiry.delivery_method == CaseData.DELIVERY_VISITOR and is_open(case_id):
-			return inquiry
-	return null
+			visitors.append(inquiry)
+	return visitors
 
 
+## Whether this visitor is at the door (arriving, or waiting for findings).
+func is_at_door(case_id: StringName) -> bool:
+	for inquiry in visitors_at_door():
+		if inquiry.id == case_id:
+			return true
+	return false
+
+
+## The first visitor at the door, or null.
+func visitor_case() -> CaseData:
+	var visitors := visitors_at_door()
+	return visitors[0] if not visitors.is_empty() else null
+
+
+## Receives an eligible inquiry. If no open inquiry is selected for research, the
+## newly received one is selected; an existing selection is never changed.
 func receive_case(case_id: StringName) -> bool:
 	if not is_awaiting_receipt(case_id):
 		return false
 	progress.received_cases.append(case_id)
+	if selected_case_id() == &"":
+		workspace.selected_case_id = case_id
 	changed.emit()
 	return true
 
 
-## The inquiry that research actions currently apply to: the earliest received
-## inquiry that is still open, or &"" if none is.
-func active_case_id() -> StringName:
+## Received, unresolved inquiries in the order they were received.
+func open_case_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
 	for case_id in progress.received_cases:
 		if is_open(case_id):
-			return case_id
-	return &""
+			ids.append(case_id)
+	return ids
+
+
+## The inquiry selected for research, or &"" if none is (or it is no longer open).
+func selected_case_id() -> StringName:
+	return workspace.selected_case_id if is_open(workspace.selected_case_id) else &""
+
+
+## The inquiry that research actions currently apply to: the selected one.
+func active_case_id() -> StringName:
+	return selected_case_id()
+
+
+## Selects an open inquiry for research. Changes nothing else: no findings are
+## moved, copied or cleared.
+func select_case(case_id: StringName) -> bool:
+	if not is_open(case_id):
+		return false
+	if workspace.selected_case_id == case_id:
+		return true
+	workspace.selected_case_id = case_id
+	changed.emit()
+	return true
+
+
+## Selects the next open inquiry after the selected one (in receipt order, wrapping).
+func select_next_case() -> bool:
+	var ids := open_case_ids()
+	if ids.is_empty():
+		return false
+	var index := ids.find(selected_case_id())
+	return select_case(ids[(index + 1) % ids.size()])
+
+
+## Keeps the selection valid: when the selected inquiry is not open, selects the only
+## open inquiry if there is exactly one, otherwise nothing. Returns true if it changed.
+func _ensure_selection() -> bool:
+	if is_open(workspace.selected_case_id):
+		return false
+	var ids := open_case_ids()
+	var replacement: StringName = ids[0] if ids.size() == 1 else &""
+	if workspace.selected_case_id == replacement:
+		return false
+	workspace.selected_case_id = replacement
+	return true
+
+
+# --- Days and events -----------------------------------------------------------------
+
+## Ends the current day. `from_day` is the day the player saw when they chose to
+## advance; if the day has already moved on (a repeated press or duplicate input),
+## nothing happens. Never depends on any inquiry being received or resolved.
+func advance_day(from_day: int) -> DayChange:
+	var change := DayChange.new()
+	if from_day != progress.day:
+		return change
+	var waiting_before: Array[StringName] = []
+	for inquiry in visitors_at_door():
+		waiting_before.append(inquiry.id)
+	progress.day += 1
+	change.ok = true
+	change.day = progress.day
+	change.events = _process_events()
+	for inquiry in visitors_at_door():
+		if not waiting_before.has(inquiry.id) and is_awaiting_receipt(inquiry.id):
+			change.new_arrivals.append(inquiry)
+	changed.emit()
+	return change
+
+
+func is_event_applied(event_id: StringName) -> bool:
+	return progress.applied_events.has(event_id)
+
+
+## Applies eligible one-shot events: repeatedly the first unapplied event (in manifest
+## order) whose predicate holds, until none does. Finite: each applies at most once.
+func _process_events() -> Array[EventData]:
+	var applied: Array[EventData] = []
+	var unlocked := false
+	var found := true
+	while found:
+		found = false
+		for event in content.events:
+			if progress.applied_events.has(event.id) or not event.availability.holds(progress):
+				continue
+			progress.applied_events.append(event.id)
+			unlocked = _apply_effects(event.effects) or unlocked
+			applied.append(event)
+			found = true
+			break
+	if unlocked:
+		availability_changed.emit()
+	return applied
+
+
+## Applies one set of effects. Returns true if a resource became available.
+func _apply_effects(effects: Effects) -> bool:
+	var unlocked := false
+	for item in effects.unlock_items:
+		if content.has_resource(item):
+			unlocked = _mark(progress.available_resources, item) or unlocked
+	for case_id in effects.unlock_cases:
+		if content.inquiry(case_id) != null and not progress.explicitly_unlocked_cases.has(case_id):
+			progress.explicitly_unlocked_cases.append(case_id)
+	for flag: Variant in effects.set_flags:
+		progress.story_flags[flag] = effects.set_flags[flag]
+	return unlocked
 
 
 # --- Findings ----------------------------------------------------------------------
@@ -249,7 +404,7 @@ func submit_findings(case_id: StringName) -> Submission:
 		InquiryValidator.Outcome.RESOLVED:
 			submission.outcome = SubmitOutcome.RESOLVED
 			submission.dialogue = inquiry.success_dialogue
-			_apply_resolution(inquiry, inquiry.solutions[submission.verdict.solution_index])
+			submission.events = _apply_resolution(inquiry, inquiry.solutions[submission.verdict.solution_index])
 		InquiryValidator.Outcome.INCORRECT:
 			submission.outcome = SubmitOutcome.INCORRECT
 			submission.dialogue = inquiry.failure_dialogue
@@ -259,21 +414,24 @@ func submit_findings(case_id: StringName) -> Submission:
 	return submission
 
 
-## One logical transition: resolved, the matched solution's connections, and the
-## case's success effects. Guarded by is_open(), so it can only happen once.
-func _apply_resolution(inquiry: CaseData, solution: CaseData.Solution) -> void:
+## One logical transition: resolved, the matched solution's connections, the case's
+## success effects, any events they make eligible, and a valid research selection.
+## Guarded by is_open(), so it can only happen once.
+func _apply_resolution(inquiry: CaseData, solution: CaseData.Solution) -> Array[EventData]:
 	progress.resolved_cases.append(inquiry.id)
 	for connection in solution.establish_connections:
 		if not progress.demonstrated_connections.has(connection):
 			progress.demonstrated_connections.append(connection)
-	var unlocked := false
-	for item in inquiry.unlock_items:
-		unlocked = _mark(progress.available_resources, item) or unlocked
-	for flag: Variant in inquiry.set_flags:
-		progress.story_flags[flag] = inquiry.set_flags[flag]
-	if unlocked:
+	if _apply_effects(inquiry.effects):
 		availability_changed.emit()
+	var events := _process_events()
+	_ensure_selection()
+	# A resolved visitor has left the chair across the desk.
+	if workspace.open_view == WorkspaceState.VIEW_VISITOR and workspace.open_view_id == inquiry.id:
+		workspace.open_view = WorkspaceState.VIEW_NONE
+		workspace.open_view_id = &""
 	changed.emit()
+	return events
 
 
 # --- Hints -------------------------------------------------------------------------
@@ -322,8 +480,8 @@ func set_desk_layout(entries: Array[WorkspaceState.DeskEntry]) -> bool:
 	return true
 
 
-## Remembers which view is open (resource ID for a book or map), so a restart can
-## reopen it. Refuses unknown or unavailable resources.
+## Remembers which view is open (resource ID for a book or map, case ID for a visitor
+## at the door), so a restart can reopen it. Refuses unknown or unavailable ones.
 func set_open_view(kind: StringName, resource_id: StringName = &"") -> bool:
 	match kind:
 		WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_NOTEBOOK:
@@ -333,6 +491,9 @@ func set_open_view(kind: StringName, resource_id: StringName = &"") -> bool:
 				return false
 		WorkspaceState.VIEW_MAP:
 			if content.map(resource_id) == null or not is_available(resource_id):
+				return false
+		WorkspaceState.VIEW_VISITOR:
+			if not is_at_door(resource_id):
 				return false
 		_:
 			return false

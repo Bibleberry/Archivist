@@ -6,6 +6,12 @@ extends Control
 ## collected (editable while open), and any hints the player asked for. It never
 ## lists required evidence, unencountered material or connections.
 ##
+## Several inquiries can be open at once. Exactly one (or none) is selected for
+## research: the reader's "Add to findings" and the map's "Use in findings" go to
+## it. The notebook says which, and each other open inquiry has a "Work on this
+## inquiry" button. Selecting changes only where new research goes; every inquiry
+## keeps its own findings, hints and status.
+##
 ## It renders from the session and emits requests; the office applies them and
 ## calls `refresh()`.
 
@@ -13,6 +19,7 @@ signal remove_evidence_requested(case_id: StringName, page_id: StringName)
 signal clear_location_requested(case_id: StringName)
 signal hint_requested(case_id: StringName)
 signal visitor_requested(case_id: StringName)
+signal select_requested(case_id: StringName)
 signal closed
 
 const MAX_SHEET_WIDTH := 1100.0
@@ -20,10 +27,13 @@ const EDGE_MARGIN := 16
 const EMPTY_TEXT := "No inquiries yet. When someone brings a question to the office, it will be recorded here."
 const INK := Color(0.13, 0.1, 0.07)
 const MUTED_INK := Color(0.38, 0.28, 0.18)
+const SELECTED_TEXT := "Selected for research: pages you add and places you choose go to this inquiry."
 
 var _summaries: Dictionary[StringName, FindingsSummary] = {}
 var _hint_buttons: Dictionary[StringName, Button] = {}
 var _visitor_buttons: Dictionary[StringName, Button] = {}
+var _select_buttons: Dictionary[StringName, Button] = {}
+var _selected_style: StyleBoxFlat
 
 @onready var _frame: MarginContainer = %Frame
 @onready var _scroll: ScrollContainer = %Scroll
@@ -68,6 +78,10 @@ func visitor_button(case_id: StringName) -> Button:
 	return _visitor_buttons.get(case_id)
 
 
+func select_button(case_id: StringName) -> Button:
+	return _select_buttons.get(case_id)
+
+
 func close_button() -> Button:
 	return _close_button
 
@@ -88,8 +102,13 @@ func refresh(session: GameSession) -> void:
 	_summaries.clear()
 	_hint_buttons.clear()
 	_visitor_buttons.clear()
+	_select_buttons.clear()
 	if session.progress.received_cases.is_empty():
 		_label(_entries, EMPTY_TEXT, 22, MUTED_INK)
+	elif session.open_case_ids().size() > 1:
+		var selected := session.content.inquiry(session.selected_case_id())
+		_label(_entries, "Research is going to: %s" % (selected.title if selected else "no inquiry yet; choose one below"),
+			22, Color(0.2, 0.3, 0.24))
 	for case_id in session.progress.received_cases:
 		var inquiry := session.content.inquiry(case_id)
 		if inquiry:
@@ -103,6 +122,20 @@ func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:
 	var visitor := session.content.character(inquiry.visitor_id)
 	var visitor_name := visitor.name if visitor else "A visitor"
 	_label(_entries, "%s (%s)" % [inquiry.title, "open" if open else "resolved"], 28, Color(0.35, 0.22, 0.12))
+	if open and session.selected_case_id() == inquiry.id:
+		var marker := _label(_entries, SELECTED_TEXT, 20, Color(0.1, 0.25, 0.15))
+		if _selected_style == null:
+			_selected_style = StyleBoxFlat.new()
+			_selected_style.bg_color = Color(0.82, 0.9, 0.8)
+			_selected_style.border_color = Color(0.2, 0.4, 0.26)
+			_selected_style.border_width_left = 6
+			_selected_style.set_content_margin_all(8)
+		marker.add_theme_stylebox_override("normal", _selected_style)
+	elif open:
+		var select := _button(_entries, "Work on this inquiry", "Select %s for research" % inquiry.title)
+		select.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		select.pressed.connect(select_requested.emit.bind(inquiry.id))
+		_select_buttons[inquiry.id] = select
 	var asked := "Asked by %s" % visitor_name
 	if visitor and not visitor.role.is_empty():
 		asked += ", %s" % visitor.role.to_lower()

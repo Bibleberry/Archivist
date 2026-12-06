@@ -8,12 +8,16 @@ extends Control
 ## While an inquiry is open, the owner enables the findings controls with
 ## `set_findings_state()`. Selecting (inspecting) a pin never changes the findings:
 ## the player must press "Use in findings", and the chosen place is
-## marked separately on the map. The view only requests the change.
+## marked separately on the map. The view only requests the change. The findings
+## box names the inquiry the place would go to and, when several inquiries are
+## open, offers "Switch inquiry".
 
 signal pin_selected(map_id: StringName, pin_id: StringName)
 signal closed(map_id: StringName)
 signal findings_location_chosen(map_id: StringName, pin_id: StringName)
 signal findings_location_cleared(map_id: StringName)
+## The player asked to put research towards the next open inquiry.
+signal switch_inquiry_requested
 
 const MAX_SHEET_WIDTH := 1500.0
 const EDGE_MARGIN := 16
@@ -25,6 +29,10 @@ var _map: MapData
 var _selected: MapPin
 var _findings_enabled := false
 var _chosen_pin: StringName = &""
+var _inquiry_title := ""
+var _open_count := 0
+var _inquiry_label: Label
+var _switch_button: Button
 
 @onready var _frame: MarginContainer = %Frame
 @onready var _title: Label = %MapTitle
@@ -46,6 +54,22 @@ func _ready() -> void:
 	_canvas.pin_pressed.connect(select_pin)
 	resized.connect(_update_frame_margins)
 	_update_frame_margins()
+	# Unwrapped, trimmed texts only in this column (see _refresh_findings).
+	_inquiry_label = Label.new()
+	_inquiry_label.name = "InquiryLabel"
+	_inquiry_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_inquiry_label.add_theme_font_size_override("font_size", 18)
+	_inquiry_label.add_theme_color_override("font_color", Color(0.2, 0.3, 0.24))
+	_findings_label.add_sibling(_inquiry_label)
+	_findings_box.move_child(_inquiry_label, _findings_label.get_index())
+	_switch_button = Button.new()
+	_switch_button.name = "SwitchInquiryButton"
+	_switch_button.text = "Switch inquiry"
+	_switch_button.custom_minimum_size = Vector2(0, 56)
+	_switch_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_switch_button.accessibility_name = "Put research towards another open inquiry"
+	_switch_button.pressed.connect(func() -> void: switch_inquiry_requested.emit())
+	_findings_box.add_child(_switch_button)
 
 
 ## Shows the map, with the pin of the given ID selected (none if empty or unknown).
@@ -84,11 +108,14 @@ func canvas() -> MapCanvas:
 	return _canvas
 
 
-## Shows the findings controls (when an inquiry is open) and which pin of this map
-## is the proposed place (&"" for none).
-func set_findings_state(enabled: bool, chosen_pin: StringName = &"") -> void:
+## Shows the findings controls (when an inquiry is selected for research) and which
+## pin of this map is its proposed place (&"" for none). `inquiry_title` names that
+## inquiry; `open_count` is how many inquiries are open (more than one offers a switch).
+func set_findings_state(enabled: bool, chosen_pin: StringName = &"", inquiry_title := "", open_count := 0) -> void:
 	_findings_enabled = enabled
 	_chosen_pin = chosen_pin if enabled else &""
+	_inquiry_title = inquiry_title
+	_open_count = maxi(open_count, 1 if enabled else 0)
 	_canvas.set_chosen(_chosen_pin)
 	_refresh_findings()
 
@@ -99,6 +126,14 @@ func chosen_pin() -> StringName:
 
 func findings_button() -> Button:
 	return _findings_button
+
+
+func switch_button() -> Button:
+	return _switch_button
+
+
+func inquiry_text() -> String:
+	return _inquiry_label.text if _findings_box.visible else ""
 
 
 ## Selects a pin of the open map by ID. Returns false if no map is open or the ID is unknown.
@@ -125,7 +160,13 @@ func _show_selection(pin: MapPin) -> void:
 
 
 func _refresh_findings() -> void:
-	_findings_box.visible = _findings_enabled
+	_findings_box.visible = _open_count > 0
+	_inquiry_label.text = ("For: %s" % _inquiry_title) if not _inquiry_title.is_empty() else "No inquiry selected"
+	_inquiry_label.tooltip_text = _inquiry_label.text
+	_switch_button.visible = _open_count > 1 or not _findings_enabled
+	_switch_button.text = "Switch inquiry" if _findings_enabled else "Choose inquiry"
+	_findings_label.visible = _findings_enabled
+	_findings_button.visible = _findings_enabled
 	if not _findings_enabled or _map == null:
 		return
 	# Short, unwrapped texts: an autowrapping label here sent Godot 4.7.2's layout

@@ -5,27 +5,27 @@ extends RefCounted
 ## Only what this build can actually run is accepted; anything else is reported
 ## rather than silently ignored:
 ## - delivery_method "visitor" only;
-## - an availability predicate is required (explicit case unlocks do not exist yet),
-##   and min_day above 1 is unreachable because there is no day progression;
+## - an optional availability predicate (Availability: min_day,
+##   required_resolved_cases, required_flags). Without one, the case is eligible
+##   only when an explicit `unlock_cases` effect names it; LibraryLoader reports a
+##   case that nothing can make eligible;
 ## - validation type "evidence_and_location" only, whose evidence is book pages
 ##   (`page_…`). Scripture references (`asv_…`) are diagnosed as unsupported, not
 ##   treated as verified;
-## - on_success effects `unlock_items` and `set_flags`; `unlock_cases` must be empty.
+## - on_success: `dialogue` plus the shared effect vocabulary (Effects:
+##   unlock_items, unlock_cases, set_flags).
 ## Unknown fields in these records are errors. References to other content (pages,
 ## pins, visitors, resources) are checked by LibraryLoader, which has the whole library.
 
 const SUPPORTED_DELIVERY: PackedStringArray = [CaseData.DELIVERY_VISITOR]
 const SUPPORTED_VALIDATION: PackedStringArray = [CaseData.EVIDENCE_AND_LOCATION]
-const CURRENT_DAY := 1
 const TOP_LEVEL_KEYS: PackedStringArray = [
 	"schema_version", "id", "title", "visitor_id", "delivery_method", "availability",
 	"task_summary", "opening_dialogue", "waiting_dialogue", "validation", "hints",
 	"on_success", "on_failure", "provenance", "tags",
 ]
-const AVAILABILITY_KEYS: PackedStringArray = ["min_day", "required_resolved_cases", "required_flags"]
 const SOLUTION_KEYS: PackedStringArray = ["required_evidence", "location", "establish_connections"]
 const SUCCESS_KEYS: PackedStringArray = ["dialogue", "unlock_items", "unlock_cases", "set_flags"]
-const RESOURCE_PREFIXES: PackedStringArray = ["book", "map"]
 
 
 class Result:
@@ -72,7 +72,7 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	else:
 		inquiry.delivery_method = delivery
 
-	_parse_availability(data.get("availability"), inquiry, errors)
+	_parse_availability(data, inquiry, errors)
 	_parse_validation(data.get("validation"), inquiry, errors)
 	_parse_hints(data.get("hints"), inquiry, errors)
 	_parse_success(data.get("on_success"), inquiry, errors)
@@ -94,36 +94,11 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	return result
 
 
-static func _parse_availability(raw: Variant, inquiry: CaseData, errors: PackedStringArray) -> void:
-	if raw == null:
-		errors.append("availability is required: this build has no explicit case unlocks, so a case without a predicate could never be received.")
+static func _parse_availability(data: Dictionary, inquiry: CaseData, errors: PackedStringArray) -> void:
+	# Absent means "explicit unlock only"; null is treated the same way.
+	if data.get("availability") == null:
 		return
-	if not raw is Dictionary:
-		errors.append("availability must be an object.")
-		return
-	var availability: Dictionary = raw
-	ContentChecks.check_known_keys(availability, AVAILABILITY_KEYS, "availability.", errors)
-	if availability.has("min_day"):
-		var day: Variant = availability["min_day"]
-		if not (ContentChecks.is_integer(day) and int(day) >= 1):
-			errors.append("availability.min_day must be a positive integer.")
-		elif int(day) > CURRENT_DAY:
-			errors.append("availability.min_day %d cannot be reached: this build has no day progression (every session is day %d)." % [
-				int(day), CURRENT_DAY])
-		else:
-			inquiry.min_day = int(day)
-	var cases: Variant = availability.get("required_resolved_cases")
-	if cases != null:
-		if not cases is Array:
-			errors.append("availability.required_resolved_cases must be an array of case IDs.")
-		else:
-			for case_id: Variant in cases:
-				if ContentChecks.check_id(case_id, "case", "availability.required_resolved_cases entry", errors):
-					inquiry.required_resolved_cases.append(StringName(case_id))
-	var flags: Variant = availability.get("required_flags")
-	if flags != null:
-		if _check_flags(flags, "availability.required_flags", errors):
-			inquiry.required_flags = (flags as Dictionary).duplicate()
+	inquiry.availability = Availability.parse(data["availability"], "availability", errors)
 
 
 static func _parse_validation(raw: Variant, inquiry: CaseData, errors: PackedStringArray) -> void:
@@ -234,37 +209,9 @@ static func _parse_success(raw: Variant, inquiry: CaseData, errors: PackedString
 		inquiry.success_dialogue = success["dialogue"]
 	else:
 		errors.append("on_success.dialogue must be a non-empty string.")
-	var items: Variant = success.get("unlock_items")
-	if items != null:
-		if not items is Array:
-			errors.append("on_success.unlock_items must be an array of resource IDs.")
-		else:
-			for item: Variant in items:
-				if not ContentChecks.is_stable_id_of(item, RESOURCE_PREFIXES):
-					errors.append("on_success.unlock_items entry %s must be a book_ or map_ ID." % ContentChecks.describe(item))
-				elif not inquiry.unlock_items.has(StringName(item)):
-					inquiry.unlock_items.append(StringName(item))
-	var cases: Variant = success.get("unlock_cases")
-	if cases != null and not (cases is Array and cases.is_empty()):
-		errors.append("on_success.unlock_cases is not supported in this build (no case unlocking yet); it must be absent or empty.")
-	var flags: Variant = success.get("set_flags")
-	if flags != null and _check_flags(flags, "on_success.set_flags", errors):
-		inquiry.set_flags = (flags as Dictionary).duplicate()
-
-
-static func _check_flags(flags: Variant, label: String, errors: PackedStringArray) -> bool:
-	if not flags is Dictionary:
-		errors.append("%s must be an object of flag names to values." % label)
-		return false
-	var valid := true
-	for name: Variant in flags:
-		if not ContentChecks.is_snake_case(name):
-			errors.append("%s: flag name %s must be lowercase snake_case." % [label, ContentChecks.describe(name)])
-			valid = false
-		elif not ContentChecks.is_flag_value(flags[name]):
-			errors.append("%s.%s must be a boolean, number or string." % [label, name])
-			valid = false
-	return valid
+	inquiry.effects = Effects.parse(success, "on_success", errors)
+	if inquiry.id != &"" and inquiry.effects.unlock_cases.has(inquiry.id):
+		errors.append("on_success.unlock_cases names the case itself; a resolved case cannot become eligible again.")
 
 
 static func _failure(messages: PackedStringArray) -> Result:

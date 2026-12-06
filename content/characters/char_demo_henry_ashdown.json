@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "char_demo_henry_ashdown",
+  "name": "Henry Ashdown",
+  "role": "Miller from the northern farms",
+  "portraits": {"neutral": null},
+  "bio": "Keeps the mill on the northern farms, as his grandfather did before him.",
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

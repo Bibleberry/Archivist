@@ -12,6 +12,8 @@ var book_id: StringName
 var _title := ""
 var _style: Dictionary
 var _on_desk := false
+var _new := false
+var _new_tag: Label
 
 
 func set_book(book: BookData, style_index := 0) -> void:
@@ -29,6 +31,23 @@ func set_on_desk(on_desk: bool) -> void:
 
 func is_on_desk() -> bool:
 	return _on_desk
+
+
+## Marks a book that arrived later and has not been opened yet.
+func set_new(new: bool) -> void:
+	if _new == new and (_new_tag != null or not new):
+		return
+	_new = new
+	if _new_tag == null and new:
+		_new_tag = NewTag.make()
+		add_child(_new_tag)
+	if _new_tag:
+		_new_tag.visible = new
+	_apply_state()
+
+
+func is_new() -> bool:
+	return _new
 
 
 func _apply_state() -> void:
@@ -57,3 +76,5 @@ func _apply_state() -> void:
 	for colour: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		add_theme_color_override(colour, ink)
 	accessibility_name = ("Find %s on the desk" if _on_desk else "Take %s from the shelf") % _title
+	if _new:
+		accessibility_name += " (new, not opened yet)"

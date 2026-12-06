@@ -1,7 +1,7 @@
 class_name LibraryLoader
 extends RefCounted
 ## Loads the explicit library manifest (docs/schema.md §10) and every book, map,
-## character and case it lists, through their loaders, then checks references
+## character, case and event it lists, through their loaders, then checks references
 ## between them.
 ##
 ## Each entry names the stable ID it expects and the file holding it. A file that
@@ -13,12 +13,13 @@ extends RefCounted
 ## Cross-file checks (all reported together):
 ## - page IDs are unique across books, because inquiry evidence cites pages by ID;
 ##   a later book reusing a page ID is not loaded;
-## - a case's visitor, evidence pages, map and pin, unlocked items and required
-##   cases exist; a case with a broken reference is not loaded, so it can never be
-##   received;
-## - reachability (schema §9, minimal): at least one solution of each case uses
-##   only resources that are available by default or unlocked by another case, and
-##   every resource that is not available by default is unlocked by some case.
+## - a case's visitor, evidence pages, map and pin, unlocked items and cases, and
+##   required cases exist; a case with a broken reference is not loaded, so it can
+##   never be received. The same goes for an event's unlocked items and cases and
+##   required cases;
+## - reachability (schema §9): ProgressionCheck simulates days, events and case
+##   resolutions to report resources, cases and events that can never be reached,
+##   and cases none of whose solutions can be accessible before they are resolved.
 
 
 class Result:
@@ -30,6 +31,8 @@ class Result:
 	var maps: Array[MapData] = []
 	var characters: Array[CharacterData] = []
 	var cases: Array[CaseData] = []
+	## One-shot events in manifest order, which is also their processing order.
+	var events: Array[EventData] = []
 	var errors: PackedStringArray = []
 	var _page_books: Dictionary[StringName, StringName] = {}
 
@@ -57,6 +60,12 @@ class Result:
 	func inquiry(case_id: StringName) -> CaseData:
 		for candidate in cases:
 			if candidate.id == case_id:
+				return candidate
+		return null
+
+	func event(event_id: StringName) -> EventData:
+		for candidate in events:
+			if candidate.id == event_id:
 				return candidate
 		return null
 
@@ -115,6 +124,7 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	var map_entries := _entries(data, "maps", "map", errors)
 	var character_entries := _entries(data, "characters", "char", errors, true)
 	var case_entries := _entries(data, "cases", "case", errors, true)
+	var event_entries := _entries(data, "events", "event", errors, true)
 	result.errors.append_array(ContentChecks.prefixed(source, errors))
 
 	for entry in book_entries:
@@ -152,7 +162,15 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 		else:
 			parsed_cases.append(loaded.inquiry)
 	_check_cases(result, parsed_cases, case_entries)
-	_check_reachability(result)
+	for entry in event_entries:
+		var loaded := EventLoader.load_file(entry.path)
+		if not loaded.is_ok():
+			result.errors.append_array(loaded.errors)
+		elif loaded.event.id != entry.id:
+			result.errors.append(_mismatch(source, "event", entry, loaded.event.id))
+		else:
+			_check_event(result, loaded.event, case_entries)
+	result.errors.append_array(ProgressionCheck.run(result))
 	return result
 
 
@@ -164,7 +182,7 @@ static func single_book(path: String) -> Result:
 	if loaded.is_ok():
 		result.books.append(loaded.book)
 		result._index_book(loaded.book)
-		_check_reachability(result)
+		result.errors.append_array(ProgressionCheck.run(result))
 	else:
 		result.errors = loaded.errors
 	return result
@@ -248,12 +266,11 @@ static func _check_cases(result: Result, parsed: Array[CaseData], entries: Array
 				problems.append("%s: map \"%s\" is not in this library." % [where, solution.map_id])
 			elif solution_map.pin(solution.pin_id) == null:
 				problems.append("%s: map \"%s\" has no pin \"%s\"." % [where, solution.map_id, solution.pin_id])
-		for item in inquiry.unlock_items:
-			if not result.has_resource(item):
-				problems.append("on_success.unlock_items: \"%s\" is not a book or map in this library." % item)
-		for required in inquiry.required_resolved_cases:
-			if not listed.has(required):
-				problems.append("availability.required_resolved_cases: \"%s\" is not a case in this library." % required)
+		_check_effect_references(result, inquiry.effects, "on_success", listed, problems)
+		if inquiry.availability:
+			for required in inquiry.availability.required_resolved_cases:
+				if not listed.has(required):
+					problems.append("availability.required_resolved_cases: \"%s\" is not a case in this library." % required)
 		if problems.is_empty():
 			result.cases.append(inquiry)
 		else:
@@ -261,39 +278,29 @@ static func _check_cases(result: Result, parsed: Array[CaseData], entries: Array
 			result.errors.append_array(ContentChecks.prefixed(inquiry.source_path, problems))
 
 
-static func _check_reachability(result: Result) -> void:
-	var by_default: Dictionary[StringName, bool] = {}
-	for resource_id in result.default_resources():
-		by_default[resource_id] = true
-	var unlockers: Dictionary[StringName, Array] = {}
-	for inquiry in result.cases:
-		for item in inquiry.unlock_items:
-			if not unlockers.has(item):
-				unlockers[item] = []
-			unlockers[item].append(inquiry.id)
+## Loads the event when its references resolve; otherwise reports and drops it,
+## so a broken event can never apply half its effects.
+static func _check_event(result: Result, event: EventData, case_entries: Array[_Entry]) -> void:
+	var listed: Dictionary[StringName, bool] = {}
+	for entry in case_entries:
+		listed[entry.id] = true
+	var problems: PackedStringArray = []
+	_check_effect_references(result, event.effects, "effects", listed, problems)
+	for required in event.availability.required_resolved_cases:
+		if not listed.has(required):
+			problems.append("availability.required_resolved_cases: \"%s\" is not a case in this library." % required)
+	if problems.is_empty():
+		result.events.append(event)
+	else:
+		problems.append("This event was not loaded.")
+		result.errors.append_array(ContentChecks.prefixed(event.source_path, problems))
 
-	var resource_ids: Array[StringName] = []
-	for candidate in result.books:
-		resource_ids.append(candidate.id)
-	for candidate in result.maps:
-		resource_ids.append(candidate.id)
-	for resource_id in resource_ids:
-		if not by_default.has(resource_id) and not unlockers.has(resource_id):
-			result.errors.append("%s is not unlocked_by_default and nothing in this library unlocks it, so it can never become available." % resource_id)
 
-	for inquiry in result.cases:
-		var reachable := false
-		for solution in inquiry.solutions:
-			var needed: Array[StringName] = [solution.map_id]
-			for page_id in solution.required_evidence:
-				needed.append(result.book_of_page(page_id))
-			var all_reachable := true
-			for resource_id in needed:
-				var other_unlockers: Array = unlockers.get(resource_id, []).filter(
-					func(case_id: StringName) -> bool: return case_id != inquiry.id)
-				if not by_default.has(resource_id) and other_unlockers.is_empty():
-					all_reachable = false
-			reachable = reachable or all_reachable
-		if not reachable:
-			result.errors.append("%s: no solution of %s can be reached: each needs a resource that is neither available by default nor unlocked by another case." % [
-				inquiry.source_path, inquiry.id])
+static func _check_effect_references(result: Result, effects: Effects, label: String,
+		listed_cases: Dictionary[StringName, bool], problems: PackedStringArray) -> void:
+	for item in effects.unlock_items:
+		if not result.has_resource(item):
+			problems.append("%s.unlock_items: \"%s\" is not a book or map in this library." % [label, item])
+	for case_id in effects.unlock_cases:
+		if not listed_cases.has(case_id):
+			problems.append("%s.unlock_cases: \"%s\" is not a case in this library." % [label, case_id])

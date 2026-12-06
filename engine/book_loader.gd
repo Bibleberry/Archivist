@@ -76,6 +76,7 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	if data.get("shelf_location") is String:
 		book.shelf_location = data["shelf_location"]
 	ContentChecks.check_optional(data, "unlocked_by_default", TYPE_BOOL, errors)
+	book.unlocked_by_default = data.get("unlocked_by_default") == true
 	ContentChecks.check_string_array(data.get("tags"), "tags", errors)
 	ContentChecks.check_asset(data.get("cover_artwork"), "cover_artwork", errors)
 

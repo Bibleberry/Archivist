@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "char_demo_edith_carrow",
+  "name": "Edith Carrow",
+  "role": "Schoolteacher from the lake shore",
+  "portraits": {"neutral": null},
+  "bio": "Teaches at the small school by the lake and is writing a short history of the valley for her pupils.",
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "book_test_locked",
+  "type": "letter",
+  "title": "Test: Locked Book",
+  "unlocked_by_default": false,
+  "pages": [
+    {"id": "page_test_locked_only", "page_number": 1, "heading": "Locked", "body": "Only the case that needs this page unlocks it."}
+  ]
+}

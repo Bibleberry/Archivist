@@ -10,6 +10,8 @@ const COVER_STYLES: Array[Dictionary] = [
 	{"cloth": Color(0.47, 0.13, 0.11), "edge": Color(0.3, 0.07, 0.06), "ink": Color(0.93, 0.8, 0.5)},
 	{"cloth": Color(0.15, 0.22, 0.4), "edge": Color(0.07, 0.11, 0.22), "ink": Color(0.93, 0.84, 0.6)},
 	{"cloth": Color(0.78, 0.69, 0.5), "edge": Color(0.5, 0.4, 0.24), "ink": Color(0.2, 0.12, 0.06)},
+	{"cloth": Color(0.16, 0.33, 0.2), "edge": Color(0.08, 0.18, 0.1), "ink": Color(0.92, 0.86, 0.62)},
+	{"cloth": Color(0.9, 0.88, 0.82), "edge": Color(0.55, 0.52, 0.45), "ink": Color(0.22, 0.16, 0.12)},
 ]
 
 @onready var _cover: Panel = %Cover

@@ -42,7 +42,15 @@
       "id": "page_demo_survey_lake",
       "page_number": 4,
       "heading": "The Lake Shore",
-      "body": "The harbour is a single stone quay and a row of drying racks. Boatmen call the far shore by one name and the townspeople by another.\n\nThe last pages of the notebook are blank.",
+      "body": "The harbour is a single stone quay and a row of drying racks. Boatmen call the far shore by one name and the townspeople by another.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_survey_return",
+      "page_number": 5,
+      "heading": "Going Back North",
+      "body": "Two nights of rain before I left. On the river road north the water at the ford was over the stones, brown and fast, and the carter would not try it. We waited five days at the inn below the bend; he said we were lucky it was not longer.\n\nAll the while he talked about the old toll-keeper who once kept the crossing, though he could not remember the man's name.\n\nThe last pages of the notebook are blank.",
       "illustration": null,
       "linked_scripture": []
     }

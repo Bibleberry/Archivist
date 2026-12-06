@@ -71,6 +71,12 @@ func set_selected(pin_id: StringName) -> void:
 		_markers[id].selected = id == pin_id
 
 
+## Marks the pin proposed in the open inquiry's findings (&"" for none).
+func set_chosen(pin_id: StringName) -> void:
+	for id: StringName in _markers:
+		_markers[id].chosen = id == pin_id
+
+
 func _layout() -> void:
 	for id: StringName in _markers:
 		var pin_marker := _markers[id]

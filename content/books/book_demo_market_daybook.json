@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_market_daybook",
+  "type": "field_journal",
+  "title": "Market Office Daybook",
+  "author": "The market clerk (demonstration text)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "shelf_location": "bookshelf_records",
+  "cover_artwork": null,
+  "unlocked_by_default": true,
+  "tags": ["demo", "records", "invented_geography"],
+  "pages": [
+    {
+      "id": "page_demo_daybook_about",
+      "page_number": 1,
+      "heading": "About These Extracts",
+      "body": "Copied for the archive from the daybook kept at the valley's market office. The clerk wrote down what came to market and what did not, and seldom why.\n\nA note pinned inside: \"The valley, its market and everyone named in these extracts are invented for the archive's demonstration.\"",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_daybook_autumn_fair",
+      "page_number": 2,
+      "heading": "Autumn Fair",
+      "body": "Fair day. Forty-one stalls. Two grain sellers quarrelled over whose measure was short; settled by weighing both against the office's iron weight, which was itself found to be light.\n\nNew iron weight ordered from the city.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_daybook_spring_rains",
+      "page_number": 3,
+      "heading": "Third Week of Spring",
+      "body": "Rain every day since the last market.\n\nSalt fish and the far-shore boats came in as usual. The ferrymen say the lake rises slowly and has never yet closed the harbour.\n\nNo grain from the northern farms. A boy on a mule brought word that Kell's water is over the stones again and the carters will not risk it.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_daybook_new_weights",
+      "page_number": 4,
+      "heading": "The New Weights",
+      "body": "The iron weights arrived from the city at last, packed in straw. The old light weight is kept in the drawer, so that nobody can say it was quietly lost.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_daybook_square",
+      "page_number": 5,
+      "heading": "Repairing the Square",
+      "body": "Paving of the square begun again. The mason asked how old the square is. The clerk before me said one thing; the stone over the well says another.\n\nWrote down both.",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

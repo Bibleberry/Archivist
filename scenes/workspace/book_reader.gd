@@ -4,9 +4,19 @@ extends Control
 ## consumes all pointer input so nothing beneath it can be activated while reading.
 ## It presents content only; whoever opens it decides which page to start on and
 ## keeps the reading position (see `closed`).
+##
+## While an inquiry is open, the owner shows the collect control with
+## `set_collect_state()`. Pressing it emits `collect_toggled` for the current page;
+## the reader never decides whether a page is evidence, it only shows the state it
+## is given.
 
 signal page_changed(book_id: StringName, page_id: StringName)
 signal closed(book_id: StringName, page_id: StringName)
+## The player pressed the collect control on this page (add it, or remove it).
+signal collect_toggled(book_id: StringName, page_id: StringName)
+
+const COLLECT_TEXT := "Add to findings"
+const COLLECTED_TEXT := "In findings: remove"
 
 ## Widest the page grows on large screens, for comfortable line length.
 const MAX_PAGE_WIDTH := 980.0
@@ -29,6 +39,7 @@ var _font_step := DEFAULT_FONT_STEP
 @onready var _close_button: Button = %CloseButton
 @onready var _smaller_button: Button = %SmallerTextButton
 @onready var _larger_button: Button = %LargerTextButton
+@onready var _collect_button: Button = %CollectButton
 
 
 func _ready() -> void:
@@ -38,6 +49,7 @@ func _ready() -> void:
 	_close_button.pressed.connect(close)
 	_smaller_button.pressed.connect(_change_font_step.bind(-1))
 	_larger_button.pressed.connect(_change_font_step.bind(1))
+	_collect_button.pressed.connect(_on_collect_pressed)
 	resized.connect(_update_frame_margins)
 	_update_frame_margins()
 	_apply_font_size()
@@ -74,6 +86,23 @@ func current_page_index() -> int:
 	return _page_index
 
 
+## Shows or hides the collect control and its selected state for the current page.
+func set_collect_state(available: bool, collected: bool) -> void:
+	_collect_button.visible = available
+	_collect_button.set_pressed_no_signal(collected)
+	_collect_button.text = COLLECTED_TEXT if collected else COLLECT_TEXT
+	var title := current_page().heading if current_page() and not current_page().heading.is_empty() else "this page"
+	_collect_button.accessibility_name = ("Remove %s from findings" if collected else "Add %s to findings") % title
+
+
+func is_collect_shown() -> bool:
+	return _collect_button.visible
+
+
+func is_collect_selected() -> bool:
+	return _collect_button.button_pressed
+
+
 func next_page() -> bool:
 	return _go_to(_page_index + 1)
 
@@ -94,6 +123,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _on_collect_pressed() -> void:
+	# Show the state the owner decides, not the toggle's own guess.
+	_collect_button.set_pressed_no_signal(not _collect_button.button_pressed)
+	if is_open():
+		collect_toggled.emit(_book.id, current_page().id)
 
 
 func _go_to(index: int) -> bool:

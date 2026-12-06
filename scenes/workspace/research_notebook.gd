@@ -1,0 +1,186 @@
+class_name ResearchNotebook
+extends Control
+## The research notebook: the player's record of received inquiries. Modal like
+## BookReader. It lists only what the player actually has: each received inquiry's
+## question, who asked, whether it is open or resolved, the findings the player
+## collected (editable while open), and any hints the player asked for. It never
+## lists required evidence, unencountered material or connections.
+##
+## It renders from the session and emits requests; the office applies them and
+## calls `refresh()`.
+
+signal remove_evidence_requested(case_id: StringName, page_id: StringName)
+signal clear_location_requested(case_id: StringName)
+signal hint_requested(case_id: StringName)
+signal visitor_requested(case_id: StringName)
+signal closed
+
+const MAX_SHEET_WIDTH := 1100.0
+const EDGE_MARGIN := 16
+const EMPTY_TEXT := "No inquiries yet. When someone brings a question to the office, it will be recorded here."
+const INK := Color(0.13, 0.1, 0.07)
+const MUTED_INK := Color(0.38, 0.28, 0.18)
+
+var _summaries: Dictionary[StringName, FindingsSummary] = {}
+var _hint_buttons: Dictionary[StringName, Button] = {}
+var _visitor_buttons: Dictionary[StringName, Button] = {}
+
+@onready var _frame: MarginContainer = %Frame
+@onready var _scroll: ScrollContainer = %Scroll
+@onready var _entries: VBoxContainer = %Entries
+@onready var _close_button: Button = %CloseButton
+
+
+func _ready() -> void:
+	hide()
+	_close_button.pressed.connect(close)
+	resized.connect(_update_frame_margins)
+	_update_frame_margins()
+
+
+func open_notebook(session: GameSession) -> void:
+	show()
+	refresh(session)
+	_scroll.scroll_vertical = 0
+	_close_button.grab_focus(true)
+
+
+func close() -> void:
+	if not visible:
+		return
+	hide()
+	closed.emit()
+
+
+func is_open() -> bool:
+	return visible
+
+
+func summary_for(case_id: StringName) -> FindingsSummary:
+	return _summaries.get(case_id)
+
+
+func hint_button(case_id: StringName) -> Button:
+	return _hint_buttons.get(case_id)
+
+
+func visitor_button(case_id: StringName) -> Button:
+	return _visitor_buttons.get(case_id)
+
+
+func close_button() -> Button:
+	return _close_button
+
+
+## All text currently shown, for checks that nothing unearned is displayed.
+func displayed_text() -> String:
+	var parts: PackedStringArray = []
+	_collect_text(_entries, parts)
+	return "\n".join(parts)
+
+
+func refresh(session: GameSession) -> void:
+	var focus_owner := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var had_focus := focus_owner != null and _entries.is_ancestor_of(focus_owner)
+	for child in _entries.get_children():
+		_entries.remove_child(child)
+		child.queue_free()
+	_summaries.clear()
+	_hint_buttons.clear()
+	_visitor_buttons.clear()
+	if session.progress.received_cases.is_empty():
+		_label(_entries, EMPTY_TEXT, 22, MUTED_INK)
+	for case_id in session.progress.received_cases:
+		var inquiry := session.content.inquiry(case_id)
+		if inquiry:
+			_add_inquiry(session, inquiry)
+	if had_focus:
+		_close_button.grab_focus(true)
+
+
+func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:
+	var open := session.is_open(inquiry.id)
+	var visitor := session.content.character(inquiry.visitor_id)
+	var visitor_name := visitor.name if visitor else "A visitor"
+	_label(_entries, "%s (%s)" % [inquiry.title, "open" if open else "resolved"], 28, Color(0.35, 0.22, 0.12))
+	var asked := "Asked by %s" % visitor_name
+	if visitor and not visitor.role.is_empty():
+		asked += ", %s" % visitor.role.to_lower()
+	_label(_entries, asked + ".", 20, MUTED_INK)
+	_label(_entries, inquiry.task_summary, 23, INK)
+	if not open:
+		_label(_entries, "%s said: \"%s\"" % [visitor_name, inquiry.success_dialogue.replace("\n\n", " ")], 20, MUTED_INK)
+
+	_label(_entries, "Your findings" if open else "The findings you presented", 24, Color(0.35, 0.22, 0.12))
+	var summary := FindingsSummary.new()
+	_entries.add_child(summary)
+	summary.show_findings(session, inquiry.id, open)
+	summary.remove_requested.connect(func(page_id: StringName) -> void: remove_evidence_requested.emit(inquiry.id, page_id))
+	summary.clear_location_requested.connect(func() -> void: clear_location_requested.emit(inquiry.id))
+	_summaries[inquiry.id] = summary
+
+	var hints := session.revealed_hints(inquiry.id)
+	if not hints.is_empty():
+		_label(_entries, "Hints you asked for", 22, Color(0.35, 0.22, 0.12))
+		for hint in hints:
+			_label(_entries, "- " + hint, 20, INK)
+	if not open:
+		_entries.add_child(HSeparator.new())
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_entries.add_child(row)
+	if session.has_more_hints(inquiry.id):
+		var hint_button := _button(row, "Ask for a hint", "Ask for an optional hint about %s" % inquiry.title)
+		hint_button.pressed.connect(hint_requested.emit.bind(inquiry.id))
+		_hint_buttons[inquiry.id] = hint_button
+	else:
+		_label(row, "No more hints.", 20, MUTED_INK).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var visitor_button := _button(row, "Present findings to %s" % visitor_name, "")
+	visitor_button.pressed.connect(visitor_requested.emit.bind(inquiry.id))
+	_visitor_buttons[inquiry.id] = visitor_button
+	_entries.add_child(HSeparator.new())
+
+
+func _label(parent: Control, text: String, font_size: int, colour: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", colour)
+	parent.add_child(label)
+	return label
+
+
+func _button(parent: Control, text: String, accessible: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	if not accessible.is_empty():
+		button.accessibility_name = accessible
+	button.custom_minimum_size = Vector2(200, 64)
+	parent.add_child(button)
+	return button
+
+
+func _collect_text(node: Node, parts: PackedStringArray) -> void:
+	for child in node.get_children():
+		if child is Label:
+			parts.append((child as Label).text)
+		elif child is Button:
+			parts.append((child as Button).text)
+		_collect_text(child, parts)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if is_open() and event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func _update_frame_margins() -> void:
+	var side := maxi(EDGE_MARGIN, int((size.x - MAX_SHEET_WIDTH) / 2.0))
+	_frame.add_theme_constant_override("margin_left", side)
+	_frame.add_theme_constant_override("margin_right", side)
+	_frame.add_theme_constant_override("margin_top", EDGE_MARGIN)
+	_frame.add_theme_constant_override("margin_bottom", EDGE_MARGIN)

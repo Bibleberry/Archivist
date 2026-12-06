@@ -9,6 +9,9 @@ var title: String
 var author: String
 ## Where the book is kept at the start of a session: "desk", or a shelf location ID.
 var shelf_location: String
+## Accessible from the start (schema §8). Otherwise it becomes available only
+## through an effect such as a resolved inquiry's `unlock_items`. Absent means false.
+var unlocked_by_default := false
 var source_path: String
 var pages: Array[BookPage] = []
 

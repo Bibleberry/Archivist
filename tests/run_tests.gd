@@ -16,15 +16,24 @@ const MAP_FILE := "res://content/maps/map_demo_valley.json"
 const BOOK_A := &"book_demo_handling_old_books"
 const BOOK_B := &"book_demo_reading_old_maps"
 const BOOK_C := &"book_demo_valley_survey_notebook"
+const BOOK_D := &"book_demo_market_daybook"
+const LETTER := &"book_demo_carrow_letter"
 const MAP_ID := &"map_demo_valley"
 const BASE_SIZE := Vector2i(1152, 648)
+## Isolated persistence location for tests; removed at the end of the run.
+const TEST_SAVE_ROOT := "user://test_runs"
 
 var _checks := 0
 var _failures: PackedStringArray = []
 var _activations := 0
+var _ordinary_slot_before := {}
 
 
 func _initialize() -> void:
+	# No test may touch the player's ordinary save slot: offices refuse it outright,
+	# and the slot's files are compared before and after the run.
+	HistorianOffice.ordinary_slot_allowed = false
+	_ordinary_slot_before = _ordinary_slot_state()
 	_run.call_deferred()
 
 
@@ -51,6 +60,12 @@ func _run() -> void:
 	await _test_map_view()
 	await _test_map_pins_follow_resize()
 	await _test_broken_library_in_office()
+	# Held in a variable: a temporary RefCounted would be freed at its first await.
+	var investigation := InvestigationTests.new(self)
+	await investigation.run()
+
+	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
+	_remove_tree(TEST_SAVE_ROOT)
 
 	print("")
 	if _failures.is_empty():
@@ -138,15 +153,18 @@ func _test_touch_emulation_setting() -> void:
 func _test_library_loads() -> void:
 	var library := LibraryLoader.load_file(LIBRARY)
 	_check(library.is_ok(), "demo library loads without errors: %s" % "; ".join(library.errors))
-	_check(library.books.size() == 3, "library lists three books")
+	_check(library.books.size() == 5, "library lists five books: the original three, the daybook and the visitor's letter")
 	var ids := {}
 	var titles := {}
 	for book in library.books:
 		ids[book.id] = true
 		titles[book.title] = true
-		_check(book.page_count() >= 3, "%s has readable pages" % book.id)
-	_check(ids.size() == 3 and titles.size() == 3, "the three books have distinct IDs and titles")
-	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null,
+		_check(book.page_count() >= 2, "%s has readable pages" % book.id)
+	for original in [BOOK_A, BOOK_B, BOOK_C]:
+		_check(library.book(original).page_count() >= 3, "%s keeps at least three pages" % original)
+	_check(ids.size() == 5 and titles.size() == 5, "the library's books have distinct IDs and titles")
+	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null
+		and library.book(BOOK_D) != null and library.book(LETTER) != null,
 		"books are indexed by their stable IDs, including the original demonstration book")
 	_check(library.maps.size() == 1 and library.map(MAP_ID) != null, "library lists the demo map")
 	var map := library.map(MAP_ID)
@@ -446,8 +464,13 @@ func _test_shelf_and_multiple_books() -> void:
 	var a := office.book_object_for(BOOK_A)
 	var b := office.book_object_for(BOOK_B)
 	var c := office.book_object_for(BOOK_C)
-	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C], "office presents the library's three books in order")
-	_check(a.visible and not b.visible and not c.visible, "only the book authored for the desk starts there")
+	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER], "office loads the library's books in manifest order")
+	_check(office.available_book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D],
+		"the four books available from the start are presented in order; the letter is not")
+	_check(a.visible and not b.visible and not c.visible and not office.book_object_for(BOOK_D).visible,
+		"only the book authored for the desk starts there")
+	_check(not office.book_object_for(LETTER).visible and not office.spine_for(LETTER).visible,
+		"a book that is not unlocked_by_default is neither on the desk nor on the shelf")
 	_check(office.spine_for(BOOK_A).is_on_desk() and not office.spine_for(BOOK_B).is_on_desk(),
 		"spines show which books are on the desk")
 	var cover_titles := {}
@@ -698,12 +721,42 @@ func _test_broken_library_in_office() -> void:
 
 # --- Helpers ----------------------------------------------------------------------
 
-func _new_office() -> HistorianOffice:
+## An office on the demo library. `save` is an isolated slot path (see save_slot());
+## empty plays without saving, so earlier tests never leak into later ones.
+func _new_office(save := "") -> HistorianOffice:
 	root.size = BASE_SIZE
 	var office: HistorianOffice = load(OFFICE_SCENE).instantiate()
+	office.save_path = save
 	root.add_child(office)
 	await _frames(3)
 	return office
+
+
+## A fresh, empty, isolated save slot path for one test.
+func save_slot(name: String) -> String:
+	var directory := "%s/%s" % [TEST_SAVE_ROOT, name]
+	_remove_tree(directory)
+	DirAccess.make_dir_recursive_absolute(directory)
+	return directory + "/slot.json"
+
+
+func _remove_tree(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	for directory in DirAccess.get_directories_at(path):
+		_remove_tree(path.path_join(directory))
+	DirAccess.remove_absolute(path)
+
+
+## Existence, modification time and MD5 of the ordinary slot's files.
+func _ordinary_slot_state() -> Dictionary:
+	var state := {}
+	var store := SaveStore.new(HistorianOffice.DEFAULT_SAVE_PATH, Callable())
+	for path in [store.primary_path, store.backup_path, store.temp_path]:
+		state[path] = [FileAccess.get_modified_time(path), FileAccess.get_md5(path)] if FileAccess.file_exists(path) else null
+	return state
 
 
 func _free(office: HistorianOffice) -> void:

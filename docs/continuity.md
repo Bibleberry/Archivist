@@ -31,7 +31,7 @@ Archivist began as an exploration of how a game might teach biblical history and
 
 The key emotional experience is Aaron's phrase, “Oh, that goes with THAT!” A detail encountered early may appear insignificant for several days of play before a later discovery makes it meaningful. A real archive contains things that are interesting even when they are not immediately useful. Preserve this distinction: an archive should not simply be a disguised puzzle menu.
 
-The protagonist is a novice research assistant in an absent historian's office. The player acquires actual competence alongside the character. This is a historical research game, not a devotional application or a collection of Bible trivia with game mechanics added. The office is part of the entertainment: opening a book, moving papers and consulting maps should become enjoyable interactions in their own right.
+The playable character is a novice research assistant in an absent historian's office. The player acquires actual competence alongside the character. Private creative development has established a deeper narrative direction: the archive can tell a story through the same act of discovery as its academic investigations, rather than through separate exposition. Keep unpublished character biography, theological development, story revelations and puzzle content in Aaron's private writing corpus; request that reference when working on the story. This is a historical research game, not a devotional application or a collection of Bible trivia with game mechanics added. The office is part of the entertainment: opening a book, moving papers and consulting maps should become enjoyable interactions in their own right.
 
 Lessons from prior development:
 
@@ -41,28 +41,29 @@ Lessons from prior development:
 - Prefer a small number of durable records and coherent increments. Preserve the reasoning behind decisions, not exhaustive activity histories.
 - Favor cost-conscious AI-assisted development, local experimentation and a simple verification workflow. Do not reproduce Bibleberry's former departmental operating model.
 
-## 4. Current position — December 5, 2026
+## 4. Current position — December 6, 2026
 
 Repository: [Bibleberry/Archivist](https://github.com/Bibleberry/Archivist). Archivist is a separate project; do not import Bibleberry's application architecture or treat work here as an instruction to modify Bibleberry.
 
-**Established**
+**Accepted development baseline**
 
-- Development name: Archivist; commercial title remains open.
-- Native desktop and mobile game, not a browser game. Godot 4 and typed GDScript are the chosen direction.
-- Foundational documents reconciled and accepted in [PR #1](https://github.com/Bibleberry/Archivist/pull/1).
-- On BigMac (Arch Linux), Aaron installed and launched Godot. Reported engine version: `4.7.2.stable.arch_linux.ed1daf0bf`.
-- Godot project initialized at repository root. Desktop and mobile Compatibility renderers are configured, with canvas-items stretch and expand aspect mode.
-- [Initialization commit 90acbc4](https://github.com/Bibleberry/Archivist/commit/90acbc492cd05dd887a66bb0c5a3bddfae4632c9) was confirmed on main; Aaron reported a clean, synchronized local working tree at that checkpoint. Recheck before new work.
+- Foundational design, architecture and schema were accepted in [PR #1](https://github.com/Bibleberry/Archivist/pull/1). Godot 4, typed GDScript, native desktop/mobile, Compatibility rendering and landscape-first responsive interaction remain our direction. BigMac (Arch Linux) has Godot `4.7.2.stable.arch_linux.ed1daf0bf`; recheck local branch, toolchain and working tree as necessary.
+- Builds 001–004 are merged and human-accepted: [#5](https://github.com/Bibleberry/Archivist/pull/5) interactive book, [#7](https://github.com/Bibleberry/Archivist/pull/7) multiple books and map, [#9](https://github.com/Bibleberry/Archivist/pull/9) investigation and safe persistence, [#12](https://github.com/Bibleberry/Archivist/pull/12) overlapping inquiries, explicit day advancement, one-shot events, later correspondence and save v2 with v1 migration. [PR #10](https://github.com/Bibleberry/Archivist/pull/10) establishes fixed perspectives and a seated home view. The architecture and schema describe the accepted implementation.
+- Build 004's engineer reported 849 passing checks, fresh-clone Godot import and windowed/synthetic-touch verification. Aaron reported all manual checklist items successful, including both inquiries (solutions supplied for that final check). Do not confuse the engineer's reports with independent execution by the continuing collaborator or synthetic touch with real device verification.
+- Earlier, in Build 003, Aaron independently recognized a relationship across two sources and the map, then successfully submitted his findings. This is our first observed example of the intended recognition experience, not merely a validator test. Build 004 confirmed the mechanical loop and accumulation, not independent solution discovery for both inquiries.
 
-**Not yet established**
+**How we work now**
 
-- No playable scene, interactive book or investigation implementation has been demonstrated.
-- No test framework, CI, platform export or export-template setup has been verified. The installed Godot version is our initial development baseline, not proof of a reproducible export toolchain.
-- Art direction, exact historical setting, commercial title, mobile layouts and distribution particulars remain open. Compatibility rendering, initial landscape orientation and explicit in-game day advancement are provisional implementation choices, not irrevocable product commitments.
+Aaron commissions a bounded GitHub issue and dispatches a local engineering agent on BigMac. Each increment has its own branch, reviewable PR, local execution evidence and spoiler-free human acceptance instructions; Aaron alone merges. Keep fresh agent conversations for new assignments and use the existing conversation for targeted corrections. Review actual code and tests proportionately, especially save integrity and state transitions; use a separate reviewer when warranted. Do not mandate a new department, elaborate CI or additional paid agent for every change.
+
+The most useful product lessons have come from actual play. Returning books, storing correspondence and separating inquiry state from visitor presence became necessary once Aaron inhabited the office. Design physical interactions as coherent working practices, not as a collection of buttons. Keep a flexible desktop free of fixed navigation fixtures; separate the physical placement of objects from game logic. An authored contact can describe a means of reaching a visitor, rather than assuming everyone has a personal telephone. Arranging a return visit must not reveal answer correctness. These decisions are commissioned in #13 and will be reconciled into the appropriate design and implementation documents by that assignment.
 
 **Next useful work**
 
-Discuss and commission the first small engineering increment: a placeholder office with one book that opens, can be read, moved and closed using mouse and touch-compatible interactions. Establish only the supporting development and verification conventions needed for that increment. Test the result together on BigMac before expanding the archive. The later vertical slice in the architecture document is a direction, not a single assignment to implement wholesale.
+- [Build 005 / #13 — The Working Office](https://github.com/Bibleberry/Archivist/issues/13) is commissioned. As of this reconciliation, PR #12 is merged, #13 remains open and no Build 005 PR exists. Do not duplicate the assignment. Review its eventual PR and run Aaron's playtest before acceptance. It covers bookshelf/inbox return and retrieval, unobstructed desktop, fixed views, desk-only visitor arrival staging, functional candlestick telephone and return consultations, save compatibility and native export checkpoint. Full acceptance criteria live in the issue, not here.
+- The reachability checker in Build 004 explores resolution of currently eligible cases; received inquiries may eventually remain open after a flag changes eligibility. Current demo predicates are monotonic, so this is not a demonstrated failure in the accepted demo. #13 asks for a narrow fix if required or explicit documentation of the authoring limitation.
+- No exported native game or actual mobile-device run has yet been established. Linux export and Android toolchain verification are explicit Build 005 checkpoints; missing prerequisites should be reported separately, with no unapproved large installations or spending. iOS remains dependent on macOS/Xcode. Final art, exact setting, commercial title and distribution are open.
+- Creative work has reached the writing stage. Aaron has a separate private writing reference, `Archivist-Private-Creative-Reference.md`. It is not part of this public repository. Use it (ask Aaron to provide it if unavailable) for biography, worldbuilding, narrative and writing; do not reproduce that material in Issues, PRs or public test fixtures. The authoring corpus is not an engineering backlog. Keep story work and the active engineering increment moving independently.
 
 ## 5. Succession
 

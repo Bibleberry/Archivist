@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "library_test_no_contact",
+  "content_version": "test-1",
+  "books": [
+    {
+      "id": "book_demo_handling_old_books",
+      "path": "res://content/books/book_demo_handling_old_books.json"
+    },
+    {
+      "id": "book_demo_reading_old_maps",
+      "path": "res://content/books/book_demo_reading_old_maps.json"
+    },
+    {
+      "id": "book_demo_valley_survey_notebook",
+      "path": "res://content/books/book_demo_valley_survey_notebook.json"
+    },
+    {
+      "id": "book_demo_market_daybook",
+      "path": "res://content/books/book_demo_market_daybook.json"
+    },
+    {
+      "id": "book_demo_carrow_letter",
+      "path": "res://content/books/book_demo_carrow_letter.json"
+    },
+    {
+      "id": "book_demo_professor_letter",
+      "path": "res://content/books/book_demo_professor_letter.json"
+    }
+  ],
+  "maps": [
+    {
+      "id": "map_demo_valley",
+      "path": "res://content/maps/map_demo_valley.json"
+    }
+  ],
+  "characters": [
+    {
+      "id": "char_test_no_contact",
+      "path": "res://tests/fixtures/char_test_no_contact.json"
+    }
+  ],
+  "cases": [
+    {
+      "id": "case_test_no_contact",
+      "path": "res://tests/fixtures/case_test_no_contact.json"
+    }
+  ],
+  "events": []
+}

@@ -14,6 +14,15 @@ const PAGED_TYPES: PackedStringArray = [
 	"reference_book", "letter", "field_journal", "newspaper_clipping", "museum_catalog",
 ]
 const ASSET_PREFIX := ContentChecks.ASSET_PREFIX
+## Which home storage each document type may use; the first is the default when a
+## file does not name one. A letter is correspondence, never a shelf book.
+const STORAGE_BY_TYPE: Dictionary[String, PackedStringArray] = {
+	"reference_book": [BookData.STORAGE_BOOKSHELF],
+	"field_journal": [BookData.STORAGE_BOOKSHELF],
+	"museum_catalog": [BookData.STORAGE_BOOKSHELF],
+	"newspaper_clipping": [BookData.STORAGE_BOOKSHELF, BookData.STORAGE_CORRESPONDENCE],
+	"letter": [BookData.STORAGE_CORRESPONDENCE],
+}
 
 static var _scripture_ref_pattern := RegEx.create_from_string("^asv_[a-z0-9]+_[0-9]+_[0-9]+(-[0-9]+)?$")
 
@@ -77,6 +86,7 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 		book.shelf_location = data["shelf_location"]
 	ContentChecks.check_optional(data, "unlocked_by_default", TYPE_BOOL, errors)
 	book.unlocked_by_default = data.get("unlocked_by_default") == true
+	_parse_storage(data, book, errors)
 	ContentChecks.check_string_array(data.get("tags"), "tags", errors)
 	ContentChecks.check_asset(data.get("cover_artwork"), "cover_artwork", errors)
 
@@ -91,6 +101,31 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	var result := Result.new()
 	result.book = book
 	return result
+
+
+## Home storage and starting place. Checked combinations:
+## - `storage` must be one the document type allows (default: the type's first);
+## - correspondence has no shelf section, so its `shelf_location` may only be "desk";
+## - "desk" places a resource on the desk when a game starts, so it applies only to
+##   resources available from the start. A resource that arrives later is always
+##   delivered to its home storage.
+static func _parse_storage(data: Dictionary, book: BookData, errors: PackedStringArray) -> void:
+	var allowed: PackedStringArray = STORAGE_BY_TYPE.get(book.type, PackedStringArray())
+	var storage: Variant = data.get("storage")
+	if storage == null:
+		if not allowed.is_empty():
+			book.storage = allowed[0]
+	elif not storage is String:
+		errors.append("storage must be a string.")
+	elif not allowed.is_empty() and not allowed.has(storage):
+		errors.append("storage \"%s\" is not allowed for a %s (allowed: %s)." % [storage, book.type, ", ".join(allowed)])
+	else:
+		book.storage = storage
+	if book.is_correspondence() and not book.shelf_location.is_empty() and book.shelf_location != BookData.START_ON_DESK:
+		errors.append("shelf_location \"%s\": correspondence is kept in the correspondence tray, not on a shelf; omit shelf_location (or use \"desk\" to start on the desk)." % book.shelf_location)
+	if book.shelf_location == BookData.START_ON_DESK and not book.unlocked_by_default:
+		errors.append("shelf_location \"desk\" applies only to a resource available from the start; one that arrives later is delivered to its %s." % (
+			"correspondence tray" if book.is_correspondence() else "bookshelf"))
 
 
 static func _parse_pages(pages: Array, book: BookData, errors: PackedStringArray) -> void:

@@ -1,19 +1,40 @@
 class_name BookData
 extends RefCounted
-## A validated, read-only book parsed from authored JSON (see docs/schema.md §3).
-## Pages are held in display order (ascending page_number).
+## A validated, read-only readable resource parsed from authored JSON (see
+## docs/schema.md §3): a book, journal or letter. Pages are held in display order
+## (ascending page_number). Books and correspondence share this reading and evidence
+## structure; `storage` says where each is kept in the office.
+
+const STORAGE_BOOKSHELF := "bookshelf"
+const STORAGE_CORRESPONDENCE := "correspondence"
+## `shelf_location` value for a resource that starts the game on the desk.
+const START_ON_DESK := "desk"
 
 var id: StringName
 var type: String
 var title: String
 var author: String
-## Where the book is kept at the start of a session: "desk", or a shelf location ID.
+## The resource's home storage in the office (schema §3): STORAGE_BOOKSHELF or
+## STORAGE_CORRESPONDENCE. It is where the resource is kept whenever it is not on the
+## desk, and where it is delivered when it arrives later.
+var storage: String = STORAGE_BOOKSHELF
+## Where on its storage the resource is kept (a shelf section ID), or "desk" for a
+## resource that starts the game lying on the desk. May be empty.
 var shelf_location: String
 ## Accessible from the start (schema §8). Otherwise it becomes available only
 ## through an effect such as a resolved inquiry's `unlock_items`. Absent means false.
 var unlocked_by_default := false
 var source_path: String
 var pages: Array[BookPage] = []
+
+
+func is_correspondence() -> bool:
+	return storage == STORAGE_CORRESPONDENCE
+
+
+## True for a resource that lies on the desk when a new game starts.
+func starts_on_desk() -> bool:
+	return unlocked_by_default and shelf_location == START_ON_DESK
 
 
 func page_count() -> int:

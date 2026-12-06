@@ -9,7 +9,7 @@
     "kind": "fictional_in_world",
     "editorial_status": "synthetic_demo"
   },
-  "shelf_location": "desk",
+  "storage": "correspondence",
   "cover_artwork": null,
   "unlocked_by_default": false,
   "tags": ["demo", "correspondence", "placeholder"],

@@ -12,14 +12,22 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 2 and reads versions 1 and 2.
-## Version 1 (Build 003, before days and events) is migrated in memory by
-## `migrate_v1()`, a pure, deterministic function: day 1, no applied events, no
-## explicit case unlocks, and the earliest open inquiry selected for research (what
-## Build 003 treated as the active inquiry). Every other field, stable ID, finding
-## and desk position is kept as it was. The migrated result is then validated like
-## any version 2 save. Nothing is written while loading; the next autosave writes
-## version 2, and the version 1 file becomes the backup.
+## Save-format policy: this build writes version 3 and reads versions 1 to 3.
+## Older versions are migrated in memory, one step at a time, by pure deterministic
+## functions; the result is then validated like any version 3 save. Nothing is
+## written while loading; the next autosave writes version 3, and the older file
+## becomes the backup.
+## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
+##   no explicit case unlocks, and the earliest open inquiry selected for research
+##   (what Build 003 treated as the active inquiry).
+## - `migrate_v2()` (Build 004, before visitor presence and contacts): every open
+##   inquiry's visitor is away and their contact known, except the one Build 004
+##   showed across the desk, who stays seated (a return consultation); a visitor
+##   who had arrived with a question but had not been received was at the door in
+##   Build 004 and is still there (seated, if their view was open); every view
+##   returns to the desk. Desk entries keep their meaning: a letter on the desk
+##   stays there, any other resource is in its home storage.
+## Every other field, stable ID, finding and desk position is kept as it was.
 ##
 ## Invariants checked: resolved cases were received; received cases could have been
 ## eligible (explicitly unlocked, or their min_day and required cases are met);
@@ -28,14 +36,19 @@ extends RefCounted
 ## applied event; encounters, findings and desk entries refer to available
 ## resources; findings use only viewed pages and inspected pins and belong to
 ## received inquiries; the selected inquiry is open; each demonstrated connection is
-## explained by a resolved case.
+## explained by a resolved case; visits name visitor cases that are expected, at the
+## door or seated (at most one seated), never a resolved case, and an unreceived one
+## only if it could have been eligible; known contacts are exactly the contacts of
+## received inquiries' visitors; the open view and the view it returns to are a
+## possible combination (see GameSession.view_problem), and a visitor view shows the
+## seated visitor.
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_locations",
 	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
-	"demonstrated_connections", "story_flags", "hints_revealed",
+	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view",
@@ -89,6 +102,9 @@ static func encode(session: GameSession) -> Dictionary:
 			"evidence": _strings(record.evidence),
 			"location": {"map_id": String(record.map_id), "pin_id": String(record.pin_id)} if record.has_location() else null,
 		}
+	var visits: Array = []
+	for case_id: StringName in progress.visits:
+		visits.append({"case_id": String(case_id), "stage": String(progress.visits[case_id])})
 	var desk: Array = []
 	for entry in workspace.desk:
 		desk.append({"book_id": String(entry.book_id), "on_desk": entry.on_desk,
@@ -111,6 +127,8 @@ static func encode(session: GameSession) -> Dictionary:
 			"demonstrated_connections": _strings(progress.demonstrated_connections),
 			"story_flags": flags,
 			"hints_revealed": hints,
+			"visits": visits,
+			"known_contacts": _strings(progress.known_contacts),
 		},
 		"workspace": {
 			"reading_positions": pages,
@@ -118,7 +136,8 @@ static func encode(session: GameSession) -> Dictionary:
 			"findings": findings,
 			"selected_case": String(workspace.selected_case_id),
 			"desk": desk,
-			"open_view": {"kind": String(workspace.open_view), "id": String(workspace.open_view_id)},
+			"open_view": {"kind": String(workspace.open_view), "id": String(workspace.open_view_id),
+				"from": String(workspace.open_view_from)},
 		},
 	}
 
@@ -150,9 +169,12 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		return decoded
 	if root.get("content_version") is String:
 		decoded.saved_content_version = root["content_version"]
+	if int(version) < SAVE_VERSION:
+		decoded.migrated_from = int(version)
 	if int(version) == 1:
 		root = migrate_v1(root)
-		decoded.migrated_from = 1
+	if int(root["save_version"]) == 2:
+		root = migrate_v2(root, content)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
@@ -188,6 +210,69 @@ static func migrate_v1(root: Dictionary) -> Dictionary:
 		# Build 003 applied research to the earliest open inquiry.
 		workspace["selected_case"] = selected
 	return data
+
+
+## Converts a version 2 save (Build 004) to version 3. Pure and deterministic: the
+## input is not modified, and the same input and content always give the same
+## output. `content` supplies only authored facts (who brought each inquiry, which
+## inquiries a visitor brings and when they could arrive). Records that are not
+## objects are left for validation to reject.
+static func migrate_v2(root: Dictionary, content: LibraryLoader.Result) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 3
+	var progress: Variant = data.get("progress")
+	var workspace: Variant = data.get("workspace")
+	var view: Variant = workspace.get("open_view") if workspace is Dictionary else null
+	var seated := ""
+	if view is Dictionary and str(view.get("kind", "")) == String(WorkspaceState.VIEW_VISITOR):
+		seated = str(view.get("id", ""))
+	if progress is Dictionary:
+		var received: Array = progress.get("received_cases") if progress.get("received_cases") is Array else []
+		var resolved: Array = progress.get("resolved_cases") if progress.get("resolved_cases") is Array else []
+		var contacts: Array = []
+		var visits: Array = []
+		for case_id: Variant in received:
+			var inquiry := content.inquiry(StringName(str(case_id)))
+			var visitor := content.character(inquiry.visitor_id) if inquiry else null
+			if visitor and visitor.contact and not contacts.has(String(visitor.id)):
+				contacts.append(String(visitor.id))
+			if str(case_id) == seated and not resolved.has(case_id):
+				visits.append({"case_id": seated, "stage": String(ProgressState.VISIT_SEATED)})
+		for inquiry in content.cases:
+			var case_id := String(inquiry.id)
+			if inquiry.delivery_method != CaseData.DELIVERY_VISITOR or received.has(case_id) or resolved.has(case_id):
+				continue
+			if _was_at_door_v2(inquiry, progress):
+				var stage := ProgressState.VISIT_SEATED if case_id == seated else ProgressState.VISIT_AT_DOOR
+				visits.append({"case_id": case_id, "stage": String(stage)})
+		progress["visits"] = visits
+		progress["known_contacts"] = contacts
+		# Normalization: a visitor view whose visitor could not be seated (Build 004
+		# never wrote one) returns to the desk rather than invalidating the save.
+		var placed := visits.any(func(visit: Dictionary) -> bool: return visit["case_id"] == seated)
+		if not seated.is_empty() and not placed:
+			view["kind"] = ""
+			view["id"] = ""
+	if view is Dictionary:
+		# Build 003 and 004 also accepted {} for "no view".
+		if not view.has("kind") and not view.has("id"):
+			view["kind"] = ""
+			view["id"] = ""
+		view["from"] = ""
+	return data
+
+
+## Whether Build 004 showed this unreceived visitor case at the door: explicitly
+## unlocked, or its predicate held for the saved day, resolutions and flags.
+static func _was_at_door_v2(inquiry: CaseData, progress: Dictionary) -> bool:
+	var unlocked: Variant = progress.get("explicitly_unlocked_cases")
+	if unlocked is Array and (unlocked as Array).has(String(inquiry.id)):
+		return true
+	var day: Variant = progress.get("day")
+	var resolved: Variant = progress.get("resolved_cases")
+	var flags: Variant = progress.get("story_flags")
+	return inquiry.availability != null and ContentChecks.is_integer(day) and resolved is Array and flags is Dictionary \
+		and inquiry.availability.holds_for(int(day), resolved, flags)
 
 
 static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors: PackedStringArray) -> ProgressState:
@@ -305,7 +390,62 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 				errors.append("hints_revealed for \"%s\" must be 0..%d." % [case_id, inquiry.hints.size()])
 			else:
 				progress.hints_revealed[inquiry.id] = int(count)
+
+	_decode_contacts(data.get("known_contacts"), content, progress, errors)
+	_decode_visits(data.get("visits"), content, progress, errors)
 	return progress
+
+
+## Known contacts are exactly those learned at receipt: the contact of each received
+## inquiry's visitor, and nothing else.
+static func _decode_contacts(raw: Variant, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> void:
+	var explained: Array[StringName] = []
+	for case_id in progress.received_cases:
+		var inquiry := content.inquiry(case_id)
+		var visitor := content.character(inquiry.visitor_id) if inquiry else null
+		if visitor and visitor.contact and not explained.has(visitor.id):
+			explained.append(visitor.id)
+	for character_id in _id_list(raw, "progress.known_contacts", ["char"], errors):
+		if not explained.has(character_id):
+			errors.append("contact \"%s\" is recorded as known, but no received inquiry was brought by them." % character_id)
+		progress.known_contacts.append(character_id)
+	for character_id in explained:
+		if not progress.known_contacts.has(character_id):
+			errors.append("\"%s\" left their contact details when their inquiry was received, but the contact is not recorded." % character_id)
+
+
+## Visits: ordered {case_id, stage} records for visitor cases (see ProgressState).
+static func _decode_visits(raw: Variant, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> void:
+	if not raw is Array:
+		errors.append("progress.visits must be an array of {case_id, stage} records.")
+		return
+	var seated := 0
+	for record: Variant in raw:
+		var valid: bool = record is Dictionary and (record as Dictionary).size() == 2 \
+			and ContentChecks.is_stable_id(record.get("case_id"), "case") and record.get("stage") is String
+		if not valid:
+			errors.append("visit %s is malformed." % ContentChecks.describe(record))
+			continue
+		var case_id := StringName(record["case_id"])
+		var stage := StringName(record["stage"])
+		var inquiry := content.inquiry(case_id)
+		if inquiry == null or inquiry.delivery_method != CaseData.DELIVERY_VISITOR:
+			errors.append("visit for \"%s\", which is not a visitor's inquiry in this content." % case_id)
+		elif not ProgressState.VISIT_STAGES.has(stage):
+			errors.append("visit for \"%s\" has unknown stage \"%s\"." % [case_id, stage])
+		elif progress.visits.has(case_id):
+			errors.append("visit for \"%s\" is listed twice." % case_id)
+		elif progress.resolved_cases.has(case_id):
+			errors.append("the visitor for resolved inquiry \"%s\" cannot still be visiting." % case_id)
+		elif not progress.received_cases.has(case_id) and not progress.explicitly_unlocked_cases.has(case_id) \
+				and (inquiry.availability == null or not inquiry.availability.could_have_held(progress.day, progress.resolved_cases)):
+			errors.append("the visitor for \"%s\" could not have been expected by day %d." % [case_id, progress.day])
+		else:
+			progress.visits[case_id] = stage
+			if stage == ProgressState.VISIT_SEATED:
+				seated += 1
+	if seated > 1:
+		errors.append("%d visitors are seated across the desk; there is room for one." % seated)
 
 
 static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> WorkspaceState:
@@ -380,28 +520,24 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 				seen[book_id] = true
 				workspace.desk.append(WorkspaceState.DeskEntry.new(book_id, entry["on_desk"], at))
 
-	var view: Variant = data.get("open_view", {})
-	if view is Dictionary and not (view as Dictionary).is_empty():
-		var kind := StringName(str(view.get("kind", "")))
-		var resource_id := StringName(str(view.get("id", "")))
-		var valid := false
-		match kind:
-			WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_NOTEBOOK:
-				valid = true
-				resource_id = &""
-			WorkspaceState.VIEW_BOOK:
-				valid = content.book(resource_id) != null and progress.available_resources.has(resource_id)
-			WorkspaceState.VIEW_MAP:
-				valid = content.map(resource_id) != null and progress.available_resources.has(resource_id)
-			WorkspaceState.VIEW_VISITOR:
-				valid = content.inquiry(resource_id) != null and not progress.resolved_cases.has(resource_id)
-		if valid:
+	var view: Variant = data.get("open_view")
+	var view_valid: bool = view is Dictionary and (view as Dictionary).size() == 3 \
+		and view.get("kind") is String and view.get("id") is String and view.get("from") is String
+	if not view_valid:
+		errors.append("workspace.open_view must be an object with kind, id and from strings (found %s)." % ContentChecks.describe(view))
+	else:
+		var kind := StringName(view["kind"])
+		var resource_id := StringName(view["id"])
+		var from := StringName(view["from"])
+		var problem := GameSession.view_problem(kind, resource_id, from, content, progress)
+		if not problem.is_empty():
+			errors.append("open view %s is not possible: %s." % [ContentChecks.describe(view), problem])
+		elif kind in [WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_MAP, WorkspaceState.VIEW_VISITOR] or resource_id == &"":
 			workspace.open_view = kind
 			workspace.open_view_id = resource_id
+			workspace.open_view_from = from
 		else:
-			errors.append("open view %s is not an available book, map, visitor or the notebook." % ContentChecks.describe(view))
-	elif not view is Dictionary:
-		errors.append("workspace.open_view must be an object.")
+			errors.append("open view %s names an ID, but that view shows none." % ContentChecks.describe(view))
 	return workspace
 
 

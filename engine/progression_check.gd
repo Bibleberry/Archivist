@@ -6,9 +6,14 @@ extends RefCounted
 ## - start on day 1 with the resources that are unlocked_by_default;
 ## - apply eligible one-shot events exactly as GameSession does (repeatedly the
 ##   first eligible, unapplied event in manifest order);
+## - at each checkpoint (start, day advance, resolution), every eligible case that
+##   has not been received becomes expected, as GameSession does; an expected case
+##   stays receivable even if its predicate later stops holding (a flag changed);
 ## - from any state, either advance a day or resolve any unresolved case that is
-##   eligible and has at least one solution whose books and map are all available
-##   at that moment (a visitor case can always be received once eligible).
+##   expected and has at least one solution whose books and map are all available
+##   at that moment. A visitor case, once expected, can always be received and its
+##   visitor asked back (the loader requires every visitor to have a contact), so
+##   neither step needs separate exploration.
 ##
 ## Days beyond the largest authored min_day change nothing, so the day is capped
 ## there and the exploration is finite. Story flags and the order of resolutions are
@@ -36,6 +41,8 @@ class _State:
 	var available: Dictionary[StringName, bool] = {}
 	var unlocked_cases: Dictionary[StringName, bool] = {}
 	var applied: Array[StringName] = []
+	## Cases that became expected (eligible at a checkpoint) on this path.
+	var expected: Dictionary[StringName, bool] = {}
 
 	func copy() -> _State:
 		var other := _State.new()
@@ -45,10 +52,13 @@ class _State:
 		other.available = available.duplicate()
 		other.unlocked_cases = unlocked_cases.duplicate()
 		other.applied = applied.duplicate()
+		other.expected = expected.duplicate()
 		return other
 
 	func key() -> String:
-		var parts: Array = [day, resolved, applied]
+		var expected_ids := expected.keys()
+		expected_ids.sort()
+		var parts: Array = [day, resolved, applied, expected_ids]
 		var flag_names := flags.keys()
 		flag_names.sort()
 		for flag: Variant in flag_names:
@@ -103,7 +113,7 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 			_settle(library, later)
 			next.append(later)
 		for inquiry in library.cases:
-			if state.resolved.has(inquiry.id) or not _eligible(inquiry, state):
+			if state.resolved.has(inquiry.id) or not state.expected.has(inquiry.id):
 				continue
 			ever_eligible[inquiry.id] = true
 			if _solvable(library, inquiry, state.available):
@@ -150,7 +160,8 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 	return errors
 
 
-## Applies eligible events until none is left, in the same order as GameSession.
+## A checkpoint: applies eligible events until none is left, in the same order as
+## GameSession, then records every eligible case as expected.
 static func _settle(library: LibraryLoader.Result, state: _State) -> void:
 	var applied_one := true
 	while applied_one:
@@ -161,6 +172,9 @@ static func _settle(library: LibraryLoader.Result, state: _State) -> void:
 				state.apply(event.effects)
 				applied_one = true
 				break
+	for inquiry in library.cases:
+		if not state.resolved.has(inquiry.id) and _eligible(inquiry, state):
+			state.expected[inquiry.id] = true
 
 
 static func _eligible(inquiry: CaseData, state: _State) -> bool:

@@ -11,7 +11,7 @@
   },
   "task_summary": "Is there a record of what really happened when Henry Ashdown's grandfather was accused of giving short measure at the big fair, and where could the proof of his honesty be found today?",
   "opening_dialogue": "Good morning. I keep the mill on the northern farms, as my grandfather did before me.\n\nWhen he was young he sold grain at the valley market. One year, at the big fair, another seller accused him of giving short measure. The quarrel was settled at the market office, and my grandfather came away ashamed. He never sold there again, though he swore to the end of his days that his measure was true.\n\nI would like to know two things. Is there any record of what really happened that day? And if something ever proved him honest, where could it be found now? I should like to see it with my own eyes, so show me the place on the map.",
-  "waiting_dialogue": "No hurry. It has waited fifty years; it can wait a few more days. When you are ready, show me what was written down and where the proof is to be found.",
+  "waiting_dialogue": "The postmistress sent the boy up with your message, so here I am. It has waited fifty years; I can listen for a few minutes more. Show me what was written down and where the proof is to be found.",
   "validation": {
     "type": "evidence_and_location",
     "solutions": [

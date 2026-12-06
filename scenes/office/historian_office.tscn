@@ -11,21 +11,13 @@
 [ext_resource type="PackedScene" path="res://scenes/workspace/research_notebook.tscn" id="9_notebook"]
 [ext_resource type="Script" path="res://scenes/objects/office_calendar.gd" id="10_calendar"]
 [ext_resource type="Script" path="res://scenes/office/calendar_view.gd" id="11_calendar_view"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shelf"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 14.0
-bg_color = Color(0.25, 0.16, 0.09, 1)
-border_width_left = 8
-border_width_top = 6
-border_width_right = 8
-border_width_bottom = 14
-border_color = Color(0.36, 0.23, 0.13, 1)
-shadow_color = Color(0, 0, 0, 0.3)
-shadow_size = 5
-shadow_offset = Vector2(2, 3)
+[ext_resource type="Script" path="res://scenes/objects/office_window.gd" id="12_window"]
+[ext_resource type="Script" path="res://scenes/objects/bookcase.gd" id="13_bookcase"]
+[ext_resource type="Script" path="res://scenes/objects/correspondence_tray.gd" id="14_tray"]
+[ext_resource type="Script" path="res://scenes/objects/candlestick_telephone.gd" id="15_telephone"]
+[ext_resource type="Script" path="res://scenes/office/shelf_view.gd" id="16_shelf_view"]
+[ext_resource type="Script" path="res://scenes/office/inbox_view.gd" id="17_inbox_view"]
+[ext_resource type="Script" path="res://scenes/office/telephone_view.gd" id="18_telephone_view"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_diag"]
 content_margin_left = 24.0
@@ -176,6 +168,33 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.22, 0.27, 0.22, 1)
 
+[node name="Window" type="Control" parent="Environment"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.19
+anchor_top = 0.04
+anchor_right = 0.35
+anchor_bottom = 0.33
+mouse_filter = 2
+script = ExtResource("12_window")
+
+[node name="SideCabinet" type="ColorRect" parent="Environment"]
+layout_mode = 1
+anchor_top = 0.46
+anchor_right = 0.13
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.29, 0.18, 0.1, 1)
+
+[node name="SideTable" type="ColorRect" parent="Environment"]
+layout_mode = 1
+anchor_left = 0.87
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.29, 0.18, 0.1, 1)
+
 [node name="OfficeObjects" type="Control" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
@@ -186,41 +205,30 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Bookshelf" type="PanelContainer" parent="OfficeObjects"]
-layout_mode = 1
-anchor_left = 0.03
-anchor_top = 0.025
-anchor_right = 0.41
-anchor_bottom = 0.385
-theme_override_styles/panel = SubResource("StyleBoxFlat_shelf")
-
-[node name="Scroll" type="ScrollContainer" parent="OfficeObjects/Bookshelf"]
-layout_mode = 2
-horizontal_scroll_mode = 0
-
-[node name="Spines" type="GridContainer" parent="OfficeObjects/Bookshelf/Scroll"]
+[node name="Bookcase" type="Button" parent="OfficeObjects"]
 unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
-columns = 2
+layout_mode = 1
+anchor_left = 0.015
+anchor_top = 0.025
+anchor_right = 0.17
+anchor_bottom = 0.385
+script = ExtResource("13_bookcase")
 
 [node name="WallMap" parent="OfficeObjects" instance=ExtResource("4_wallmap")]
 unique_name_in_owner = true
 layout_mode = 1
-anchor_left = 0.44
+anchor_left = 0.37
 anchor_top = 0.04
-anchor_right = 0.63
+anchor_right = 0.56
 anchor_bottom = 0.36
 
 [node name="Calendar" type="Button" parent="OfficeObjects"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 84)
 layout_mode = 1
-anchor_left = 0.66
+anchor_left = 0.58
 anchor_top = 0.03
-anchor_right = 0.79
+anchor_right = 0.75
 anchor_bottom = 0.165
 text = "Day 1"
 script = ExtResource("10_calendar")
@@ -229,9 +237,9 @@ script = ExtResource("10_calendar")
 unique_name_in_owner = true
 custom_minimum_size = Vector2(130, 96)
 layout_mode = 1
-anchor_left = 0.66
+anchor_left = 0.58
 anchor_top = 0.18
-anchor_right = 0.79
+anchor_right = 0.75
 anchor_bottom = 0.37
 accessibility_name = "Open the research notebook"
 theme_override_colors/font_color = Color(0.95, 0.9, 0.72, 1)
@@ -249,16 +257,36 @@ autowrap_mode = 3
 [node name="Door" parent="OfficeObjects" instance=ExtResource("7_door")]
 unique_name_in_owner = true
 layout_mode = 1
-anchor_left = 0.82
+anchor_left = 0.8
 anchor_top = 0.03
 anchor_right = 0.97
 anchor_bottom = 0.4
+
+[node name="CorrespondenceTray" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.008
+anchor_top = 0.48
+anchor_right = 0.122
+anchor_bottom = 0.8
+script = ExtResource("14_tray")
+
+[node name="Telephone" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.878
+anchor_top = 0.47
+anchor_right = 0.992
+anchor_bottom = 0.8
+script = ExtResource("15_telephone")
 
 [node name="Workspace" parent="." instance=ExtResource("3_desk")]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = -1
+anchor_left = 0.135
 anchor_top = 0.4
+anchor_right = 0.865
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 0.0
@@ -300,6 +328,39 @@ layout_mode = 1
 [node name="Notebook" parent="." instance=ExtResource("9_notebook")]
 unique_name_in_owner = true
 layout_mode = 1
+
+[node name="ShelfView" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("16_shelf_view")
+
+[node name="InboxView" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("17_inbox_view")
+
+[node name="TelephoneView" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("18_telephone_view")
 
 [node name="CalendarView" type="Control" parent="."]
 unique_name_in_owner = true

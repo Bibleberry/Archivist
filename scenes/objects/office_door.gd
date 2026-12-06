@@ -1,16 +1,22 @@
 class_name OfficeDoor
 extends Button
-## The office door: where visitors arrive. It shows, and only shows, who is there:
-## a knock badge when a visitor has arrived with a question, a quieter badge while
-## visitors wait for findings, nothing otherwise. With several visitors it says how
-## many. Pressing it asks the office to open the visitor view. No audio or timing;
-## the badge is the knock.
+## The office door: where visitors knock. It shows, and only shows, whether anyone is
+## waiting outside: a knock badge (with how many, when there are several) from the
+## moment a visitor knocks until the door is answered, nothing otherwise. It never
+## says who is there or why. Pressing it asks the office to answer the door.
+##
+## When a visitor knocks, `knock()` gives a brief visible pulse as well as the sound,
+## so nobody needs to hear (or be looking at the window) to notice; the badge then
+## stays until the visitor is seen.
 
-enum State { QUIET, KNOCKING, WAITING }
+enum State { QUIET, KNOCKING }
 
 var state: State = State.QUIET
-## How many visitors are at the door (arriving or waiting).
+## How many visitors are waiting at the door.
 var visitor_count := 0
+## Visible knocks so far (for checks; the pulse itself is transient).
+var knock_count := 0
+var _pulse: Tween
 
 @onready var _badge: PanelContainer = %Badge
 @onready var _badge_label: Label = %BadgeLabel
@@ -20,30 +26,33 @@ func _ready() -> void:
 	set_state(State.QUIET)
 
 
-## `visitor_name` is the waiting visitor's name (WAITING with one visitor);
-## `count` is how many visitors are at the door in all.
-func set_state(new_state: State, visitor_name := "", count := 1) -> void:
+## `count` is how many visitors are waiting at the door.
+func set_state(new_state: State, count := 1) -> void:
 	state = new_state
 	visitor_count = 0 if state == State.QUIET else maxi(count, 1)
 	_badge.visible = state != State.QUIET
-	match state:
-		State.KNOCKING:
-			if visitor_count == 1:
-				_badge_label.text = "Knock, knock!\nSomeone is at the door."
-				accessibility_name = "Office door: someone is knocking"
-			else:
-				_badge_label.text = "Knock, knock!\n%d visitors are here." % visitor_count
-				accessibility_name = "Office door: someone is knocking; %d visitors are here" % visitor_count
-		State.WAITING:
-			if visitor_count == 1:
-				_badge_label.text = "%s is waiting." % visitor_name
-				accessibility_name = "Office door: %s is waiting for your findings" % visitor_name
-			else:
-				_badge_label.text = "%d visitors are waiting." % visitor_count
-				accessibility_name = "Office door: %d visitors are waiting for your findings" % visitor_count
-		_:
-			accessibility_name = "Office door"
+	if state == State.KNOCKING:
+		if visitor_count == 1:
+			_badge_label.text = "Knock, knock!\nSomeone is at the door."
+			accessibility_name = "Office door: someone is knocking"
+		else:
+			_badge_label.text = "Knock, knock!\n%d visitors are here." % visitor_count
+			accessibility_name = "Office door: someone is knocking; %d visitors are here" % visitor_count
+	else:
+		accessibility_name = "Office door"
 	queue_redraw()
+
+
+## A visitor has just knocked: a short shake and flash of the badge.
+func knock() -> void:
+	knock_count += 1
+	if _pulse:
+		_pulse.kill()
+	_badge.pivot_offset = _badge.size / 2.0
+	_pulse = create_tween()
+	for i in 3:
+		_pulse.tween_property(_badge, "scale", Vector2(1.08, 1.08), 0.09)
+		_pulse.tween_property(_badge, "scale", Vector2.ONE, 0.11)
 
 
 func _draw() -> void:

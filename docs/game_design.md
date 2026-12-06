@@ -112,6 +112,17 @@ Rather than building dozens of locations, we invest deeply in **one evolving env
 | **Display Cabinet** | Physical archaeological artifacts (coins, pottery shards, inscriptions). | 
 | **Calendar** | Tracks narrative progression, appointments, and incoming shipments. | 
 | **Office Door & Mail Slot** | Brings the outside world in via visitors, letters, and telegrams. | 
+| **Correspondence Tray** | Beside the desk, not on it: where letters wait, read or unread, until taken to the desk. | 
+| **Candlestick Telephone** | Beside the desk: a directory of the contacts visitors have left, used to ask them back. | 
+| **Window** | Shows the world outside; a visitor's profile passes it before they knock. | 
+
+### A Working Desk, Not a Display
+
+The desktop belongs to the player's research. Nothing fixed occupies it: no navigation hotspot, tray, telephone, lamp or decorative stationery may cover or intercept the usable surface. Fixed things (shelf, tray, telephone, calendar, window, door) stand around it, and their placement is provisional, to be rearranged with final artwork. Books and letters can be laid anywhere on the desk, stacked, moved, and put back in their home storage (the bookshelf, or the correspondence tray) with an explicit action that works with touch; dragging is an extra. Putting something away never loses what was learned from it. Whether a letter has been read is a fact about the letter, not about where it lies.
+
+### Visitors, Consultations and the Telephone
+
+A visitor comes for an **initial consultation**: their arrival is shown from the desk (a profile passes the window, then a knock), they are already seated across the desk when the door is answered, they ask their question, and, if the intern takes it on, they leave contact details and go home. They do not wait outside while the intern researches for days. When the intern is ready, the candlestick telephone asks them to come back for a **return consultation**; asking checks nothing and reveals nothing, and an empty or wrong presentation is allowed. A wrong presentation leaves the inquiry open and the visitor can be asked back again; a correct one resolves it once. Arrivals are presented only while the player is at the desk, never interrupt reading or other focused views, and wait at the door until answered; there is no deadline or real-time schedule. One visitor sits across the desk at a time. The intern stays nameless and unspeaking. A means of contact need not be a personal telephone (a school house, a post office, a porter's lodge).
 
 ### The Desk as an Archive Within the Archive
 

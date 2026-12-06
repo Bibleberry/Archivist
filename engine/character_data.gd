@@ -10,7 +10,21 @@ var bio: String
 ## Portrait name ("neutral", "pleased", ...) -> res://assets/ Texture2D path. A
 ## portrait authored as null is placeholder art and is absent here.
 var portraits: Dictionary[String, String] = {}
+## How the office can reach this person (null if no means is authored). Learned by
+## the player when the person leaves it at an initial consultation.
+var contact: Contact
 var source_path: String
+
+
+## A means of reaching a person: not necessarily their own telephone. Fictional,
+## authored text: `via` names the place or person reached (a school house, a
+## neighbour, a departmental office), `number` the fictional exchange and number to
+## ask the operator for (may be empty), and `instructions` how word is passed on.
+class Contact:
+	extends RefCounted
+	var via: String
+	var number: String
+	var instructions: String
 
 
 ## The named portrait's texture path, or "" when it is placeholder art.

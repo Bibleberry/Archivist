@@ -34,6 +34,9 @@ func _initialize() -> void:
 	# No test may touch the player's ordinary save slot: offices refuse it outright,
 	# and the slot's files are compared before and after the run.
 	HistorianOffice.ordinary_slot_allowed = false
+	# Arrivals advance only when a test says so (ArrivalDirector.advance), so timing
+	# never depends on how fast the machine runs the frames.
+	ArrivalDirector.automatic_default = false
 	_ordinary_slot_before = _ordinary_slot_state()
 	_run.call_deferred()
 
@@ -66,6 +69,8 @@ func _run() -> void:
 	await investigation.run()
 	var archive := ArchiveTests.new(self)
 	await archive.run()
+	var office := WorkingOfficeTests.new(self)
+	await office.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)
@@ -427,12 +432,22 @@ func _test_resize_keeps_book_reachable() -> void:
 				"%s stays on the desk at window size %s" % [book.content_id, window_size])
 		_check(_inside(workspace.get_global_rect(), office.get_global_rect()),
 			"desk stays on screen at window size %s" % window_size)
-		_check(_inside(office.spine_for(BOOK_A).get_global_rect(), office.get_global_rect())
-			and _inside(office.wall_map.get_global_rect(), office.get_global_rect()),
-			"shelf and wall map stay on screen at window size %s" % window_size)
+		var fixtures: Array[Control] = [office.bookcase, office.office_window, office.wall_map, office.calendar,
+			office.notebook_button, office.door, office.correspondence_tray, office.telephone]
+		var all_placed := true
+		var desk_clear := true
+		for fixture in fixtures:
+			all_placed = all_placed and fixture.visible and _inside(fixture.get_global_rect(), office.get_global_rect())
+			desk_clear = desk_clear and not fixture.get_global_rect().grow(-0.5).intersects(workspace.get_global_rect())
+		_check(all_placed, "every office fixture stays on screen at window size %s" % window_size)
+		_check(desk_clear, "no fixture lies on the desktop at window size %s" % window_size)
 	_check(a.get_global_rect().intersects(c.get_global_rect()), "the overlapping books still overlap after resizing")
-	# The covered book is still reachable through its spine.
-	_click(_centre(office.spine_for(BOOK_A)))
+	# The covered book is still reachable through the shelf close-up.
+	_click(_centre(office.bookcase))
+	await _frames(2)
+	await click_visible(office.shelf_view.spine_for(BOOK_A))
+	_check(not office.shelf_view.is_open() and a.get_index() > c.get_index(),
+		"pressing the outlined spine of a book on the desk goes back to the desk with it on top")
 	_click(_centre(a))
 	await _frames(1)
 	_check(office.reader.is_open() and office.reader.current_page().id.begins_with("page_demo_handling"),
@@ -472,10 +487,9 @@ func _test_shelf_and_multiple_books() -> void:
 		"the four books available from the start are presented in order; the letter is not")
 	_check(a.visible and not b.visible and not c.visible and not office.book_object_for(BOOK_D).visible,
 		"only the book authored for the desk starts there")
-	_check(not office.book_object_for(LETTER).visible and not office.spine_for(LETTER).visible,
-		"a book that is not unlocked_by_default is neither on the desk nor on the shelf")
-	_check(office.spine_for(BOOK_A).is_on_desk() and not office.spine_for(BOOK_B).is_on_desk(),
-		"spines show which books are on the desk")
+	_check(office.spine_for(BOOK_A) == null, "no titles are shown on the wall: spines exist only in the shelf close-up")
+	_check(office.bookcase.book_count() == 3 and office.bookcase.text.is_empty(),
+		"the bookcase on the wall shows the three shelved books without titles")
 	var cover_titles := {}
 	for book: BookObject in [a, b, c]:
 		cover_titles[(book.get_node("%TitleLabel") as Label).text] = true
@@ -483,18 +497,51 @@ func _test_shelf_and_multiple_books() -> void:
 	_check((a.get_node("%Cover") as Panel).get_theme_stylebox("panel") != (b.get_node("%Cover") as Panel).get_theme_stylebox("panel"),
 		"books have their own cover styles")
 
-	# Taking books down from the shelf (mouse, then touch).
-	var spine_presses: Array[int] = [0]  # an array, because lambdas capture ints by value
-	office.spine_for(BOOK_C).pressed.connect(func() -> void: spine_presses[0] += 1)
-	_click(_centre(office.spine_for(BOOK_B)))
-	_check(b.visible and _inside(b.get_global_rect(), workspace.get_global_rect()), "pressing a spine takes its book down to the desk")
-	_check(b.has_focus() and office.spine_for(BOOK_B).is_on_desk(), "the retrieved book has focus and its spine shows it is out")
-	_check(not office.reader.visible, "taking a book down does not open it")
-	_touch(_centre(office.spine_for(BOOK_C)), true)
-	_touch(_centre(office.spine_for(BOOK_C)), false)
-	_check(c.visible and spine_presses[0] == 1, "a touch tap on a spine retrieves its book exactly once")
+	# The shelf close-up: every shelved book, with an outline for the one on the desk.
+	_click(_centre(office.bookcase))
+	await _frames(2)
+	var shelf := office.shelf_view
+	_check(shelf.is_open() and office.session.workspace.open_view == WorkspaceState.VIEW_SHELF,
+		"pressing the bookcase opens the shelf close-up")
+	_check(shelf.shown_books() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D], "the shelf shows every available book, and no letter")
+	_check(office.spine_for(BOOK_A).is_on_desk() and not office.spine_for(BOOK_B).is_on_desk(),
+		"spines show which books are on the desk")
+	_check(shelf.spine_for(LETTER) == null and shelf.take_button(BOOK_A) == null and shelf.take_button(BOOK_B) != null,
+		"a book on the desk offers no Take; a shelved book does")
+	_check(_inside(shelf.close_button().get_global_rect(), office.get_global_rect()), "the shelf's way back is on screen")
+	_click(_centre(b))
+	_check(not b.visible and not office.reader.visible, "the desk beneath the shelf close-up does not react")
+
+	# Taking books to the desk (mouse, then touch).
+	await click_visible(shelf.take_button(BOOK_B))
+	_check(not shelf.is_open() and b.visible and _inside(b.get_global_rect(), workspace.get_global_rect()),
+		"Take to desk lays the book on the desk and returns to the desk")
+	_check(b.has_focus() and office.is_at_desk() and not office.reader.visible,
+		"the retrieved book has focus, and taking it does not open it")
+	_click(_centre(office.bookcase))
+	await _frames(2)
+	var take_presses: Array[int] = [0]  # an array, because lambdas capture ints by value
+	shelf.take_button(BOOK_C).pressed.connect(func() -> void: take_presses[0] += 1)
+	_touch(_centre(shelf.take_button(BOOK_C)), true)
+	_touch(_centre(shelf.take_button(BOOK_C)), false)
+	_check(c.visible and take_presses[0] == 1 and not shelf.is_open(), "a touch tap on Take retrieves its book exactly once")
 	_check(not a.get_global_rect().intersects(b.get_global_rect()) and not b.get_global_rect().intersects(c.get_global_rect()),
 		"books come down to their own places on the desk")
+
+	# Reading from the shelf: the reader returns to the shelf, not the desk.
+	_click(_centre(office.bookcase))
+	await _frames(2)
+	await click_visible(shelf.spine_for(BOOK_D))
+	await _frames(1)
+	_check(office.reader.is_open() and _reader_title(office) == "Market Office Daybook" and not shelf.visible,
+		"pressing a shelved spine opens the book from the shelf")
+	_check(office.reader.close_button().text == "Back to shelf" and not office.book_object_for(BOOK_D).visible,
+		"a book read from the shelf stays on the shelf, and the reader says where it returns")
+	_click(_centre(office.reader.close_button()))
+	_check(shelf.is_open() and not office.reader.visible and office.session.workspace.open_view == WorkspaceState.VIEW_SHELF,
+		"closing the reader returns to the shelf")
+	_key(KEY_ESCAPE)
+	_check(office.is_at_desk() and office.bookcase.has_focus(), "Escape leaves the shelf for the desk, focus on the bookcase")
 
 	# Moving one book never moves another.
 	var before := [a.position, b.position, c.position]
@@ -513,13 +560,16 @@ func _test_shelf_and_multiple_books() -> void:
 	await _frames(1)
 	_click(_centre(a))
 	_check(c.get_global_rect().is_equal_approx(a.get_global_rect()), "a book can be placed exactly over another")
+	_check(office.session.desk_resources().back() == BOOK_C, "a placed book lies on top of the stack")
 	_click(_centre(a))
 	await _frames(1)
 	_check(office.reader.is_open() and _reader_title(office) == "Survey Notebook: The Valley",
 		"a click on a pile opens the book on top")
 	office.reader.close()
 	var pile := [a.position, c.position]
-	_click(_centre(office.spine_for(BOOK_A)))
+	_click(_centre(office.bookcase))
+	await _frames(2)
+	await click_visible(office.spine_for(BOOK_A))
 	_check(a.has_focus() and a.get_index() > c.get_index(), "pressing the spine of a buried book brings it to the front")
 	_click(_centre(a))
 	await _frames(1)
@@ -527,6 +577,17 @@ func _test_shelf_and_multiple_books() -> void:
 		"the formerly buried book can then be opened")
 	office.reader.close()
 	_check([a.position, c.position] == pile, "retrieving from the pile does not move either book")
+
+	# Putting a book away: it leaves the desk for the shelf, and comes back where it lay.
+	var b_position := b.position
+	_click(_centre(b.put_away_button()))
+	_check(not b.visible and not office.session.is_on_desk(BOOK_B) and office.bookcase.book_count() == 2,
+		"Put away returns a book to the shelf")
+	_check(office.bookcase.has_focus() and office.is_at_desk(), "after putting a book away, focus is on the bookcase")
+	_check(a.visible and c.visible and [a.position, c.position] == pile, "putting one book away leaves the others where they lie")
+	office.retrieve_book(BOOK_B)
+	_check(b.visible and b.position == b_position and office.session.desk_resources().count(BOOK_B) == 1,
+		"a book taken out again returns to where it lay, once")
 	await _free(office)
 
 
@@ -638,14 +699,15 @@ func _test_map_view() -> void:
 	var book := office.book_object_for(BOOK_A)
 	var book_position := book.position
 	_drag(_centre(book), Vector2(150, 60))
-	_click(_centre(office.spine_for(BOOK_B)))
+	_click(_centre(office.bookcase))
+	await _frames(2)
 	_click(_centre(office.wall_map))
-	_check(book.position == book_position and not office.book_object_for(BOOK_B).visible and not office.reader.visible,
+	_check(book.position == book_position and not office.shelf_view.visible and not office.reader.visible,
 		"pointer input over the map view reaches nothing in the office")
 	print("(two expected \"can't grab focus\" warnings follow)")
-	office.spine_for(BOOK_B).grab_focus()
+	office.bookcase.grab_focus()
 	book.grab_focus()
-	_check(not office.spine_for(BOOK_B).has_focus() and not book.has_focus(), "office objects cannot take keyboard focus under the map")
+	_check(not office.bookcase.has_focus() and not book.has_focus(), "office objects cannot take keyboard focus under the map")
 	_check(not office.open_book(BOOK_A) and not office.retrieve_book(BOOK_B), "books cannot be opened or retrieved while the map is open")
 
 	# Closing: Escape, the Close button (by touch), and focus returning to the wall map.
@@ -733,6 +795,96 @@ func _new_office(save := "") -> HistorianOffice:
 	root.add_child(office)
 	await _frames(3)
 	return office
+
+
+## Rule-level shortcut for what happens through the office when a visitor is seen
+## and their inquiry taken on: they arrive, are seated, and leave their question.
+func take_on(session: GameSession, case_id: StringName) -> bool:
+	session.announce_arrival(case_id)
+	session.seat_visitor(case_id)
+	return session.receive_case(case_id)
+
+
+## Rule-level shortcut for a return consultation: the visitor is telephoned (if they
+## are at home), arrives, is seated, and is shown the findings.
+func present(session: GameSession, case_id: StringName) -> GameSession.Submission:
+	if session.is_visitor_away(case_id):
+		session.request_return(case_id)
+	session.announce_arrival(case_id)
+	session.seat_visitor(case_id)
+	return session.submit_findings(case_id)
+
+
+## Lets every expected visitor arrive (the office must be at the desk). Returns how
+## many knocked. Real time never runs in tests: arrivals advance only here.
+func arrive_all(office: HistorianOffice) -> int:
+	var count := 0
+	for i in 8:
+		if office.arrivals.advance(1000.0) != &"":
+			count += 1
+		elif office.session.next_arrival() == &"" or not office.is_at_desk():
+			break
+	await _frames(1)
+	return count
+
+
+## Takes a book or letter to the desk through its storage close-up, with real clicks
+## (converted to window coordinates): the bookcase or tray, then "Take to desk" (or,
+## if it is already on the desk, its entry there).
+func take_out(office: HistorianOffice, book_id: StringName) -> void:
+	var letter := office.session.home_storage(book_id) == BookData.STORAGE_CORRESPONDENCE
+	_click(_to_window(_centre(office.correspondence_tray if letter else office.bookcase)))
+	await _frames(1)
+	if not (office.inbox_view.is_open() if letter else office.shelf_view.is_open()):
+		_check(false, "the %s close-up opens to take out %s (open: reader %s, map %s, visitor %s, notebook %s, placing %s)" % [
+			"tray" if letter else "shelf", book_id, office.reader.is_open(), office.map_view.is_open(),
+			office.visitor_view.is_open(), office.notebook.is_open(), office.workspace.is_placing()])
+		return
+	var button: Control
+	if letter:
+		button = office.inbox_view.take_button(book_id)
+		if button == null:
+			button = office.inbox_view.letter_button(book_id)
+	else:
+		button = office.shelf_view.take_button(book_id)
+		if button == null:
+			button = office.shelf_view.spine_for(book_id)
+	await click_visible(button)
+
+
+## Asks the visitor of `case_id` back by telephone (real clicks), lets them arrive,
+## and answers the door, so they are seated for a return consultation.
+func call_back(office: HistorianOffice, case_id: StringName) -> void:
+	_click(_to_window(_centre(office.telephone)))
+	await _frames(1)
+	await click_visible(office.telephone_view.request_button(case_id))
+	_click(_to_window(_centre(office.telephone_view.close_button())))
+	await arrive_all(office)
+	_click(_to_window(_centre(office.door)))
+	await _frames(1)
+	if office.visitor_view.mode == VisitorView.Mode.CHOOSER:
+		await click_visible(office.visitor_view.choice_button(case_id))
+
+
+## Scrolls a control inside a scrolling view into sight, then clicks it.
+func click_visible(control: Control) -> void:
+	if control == null:
+		# A failed check rather than a script error, which would stall the awaiting test.
+		_check(false, "the control to press exists (see the stack of the calling test)")
+		print_stack()
+		return
+	var scroll := control.get_parent()
+	while scroll and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	if scroll:
+		await _frames(1)
+		(scroll as ScrollContainer).ensure_control_visible(control)
+	await _frames(2)
+	# A control too small to see or press is a layout fault, even if a click lands.
+	var canvas_scale := root.get_final_transform().get_scale()
+	_check(control.size.x * canvas_scale.x >= 44.0 and control.size.y * canvas_scale.y >= 30.0,
+		"%s is large enough to see and press (%s)" % [control.name, control.size])
+	_click(_to_window(_centre(control)))
 
 
 ## A fresh, empty, isolated save slot path for one test.

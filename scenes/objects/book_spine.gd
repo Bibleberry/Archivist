@@ -1,11 +1,11 @@
 class_name BookSpine
 extends Button
-## A book's spine on the wall shelf: the always-reachable way to retrieve a book.
+## A book's spine in the bookshelf close-up (ShelfView).
 ##
-## While the book is on the shelf the spine is solid; pressing it takes the book down
-## to the desk. Once the book is on the desk the spine is drawn as an empty outline
-## (the book has been taken out); pressing it again brings that book to the front of
-## the desk, even if other books have been piled on top of it. The office decides
+## While the book is on the shelf the spine is solid; pressing it reads the book.
+## Once the book is on the desk the spine is drawn as an empty outline (the book has
+## been taken out); pressing it goes back to the desk and brings that book to the
+## front, even if other things have been piled on top of it. The office decides
 ## what a press does; the spine only presents the state.
 
 var book_id: StringName
@@ -75,6 +75,6 @@ func _apply_state() -> void:
 		add_theme_stylebox_override(state, hover)
 	for colour: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		add_theme_color_override(colour, ink)
-	accessibility_name = ("Find %s on the desk" if _on_desk else "Take %s from the shelf") % _title
+	accessibility_name = ("Find %s on the desk" if _on_desk else "Read %s") % _title
 	if _new:
 		accessibility_name += " (new, not opened yet)"

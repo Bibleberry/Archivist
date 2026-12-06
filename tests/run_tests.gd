@@ -37,6 +37,8 @@ func _initialize() -> void:
 	# Arrivals advance only when a test says so (ArrivalDirector.advance), so timing
 	# never depends on how fast the machine runs the frames.
 	ArrivalDirector.automatic_default = false
+	# Fades show the result at once; the fade itself is checked by the encounter tests.
+	HistorianOffice.transition_seconds = 0.0
 	_ordinary_slot_before = _ordinary_slot_state()
 	_run.call_deferred()
 
@@ -71,6 +73,8 @@ func _run() -> void:
 	await archive.run()
 	var office := WorkingOfficeTests.new(self)
 	await office.run()
+	var encounter := HumanEncounterTests.new(self)
+	await encounter.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)
@@ -836,9 +840,9 @@ func take_out(office: HistorianOffice, book_id: StringName) -> void:
 	_click(_to_window(_centre(office.correspondence_tray if letter else office.bookcase)))
 	await _frames(1)
 	if not (office.inbox_view.is_open() if letter else office.shelf_view.is_open()):
-		_check(false, "the %s close-up opens to take out %s (open: reader %s, map %s, visitor %s, notebook %s, placing %s)" % [
+		_check(false, "the %s close-up opens to take out %s (open: reader %s, map %s, visitor %s, notebook %s, placing %s, doorway %s)" % [
 			"tray" if letter else "shelf", book_id, office.reader.is_open(), office.map_view.is_open(),
-			office.visitor_view.is_open(), office.notebook.is_open(), office.workspace.is_placing()])
+			office.visitor_view.is_open(), office.notebook.is_open(), office.workspace.is_placing(), office.doorway_view.is_open()])
 		return
 	var button: Control
 	if letter:
@@ -853,17 +857,46 @@ func take_out(office: HistorianOffice, book_id: StringName) -> void:
 
 
 ## Asks the visitor of `case_id` back by telephone (real clicks), lets them arrive,
-## and answers the door, so they are seated for a return consultation.
+## answers the door and invites them in, so they are seated for a return consultation
+## (or a first consultation, for a visitor asked to come another time).
 func call_back(office: HistorianOffice, case_id: StringName) -> void:
 	_click(_to_window(_centre(office.telephone)))
 	await _frames(1)
 	await click_visible(office.telephone_view.request_button(case_id))
 	_click(_to_window(_centre(office.telephone_view.close_button())))
 	await arrive_all(office)
+	await answer_and_invite(office, case_id)
+
+
+## Ends the day through the calendar with clicks (in window coordinates when
+## `window`), and closes the result unless `close` is false.
+func advance_calendar(office: HistorianOffice, window := false, close := true) -> void:
+	var at := func(control: Control) -> Vector2: return _to_window(_centre(control)) if window else _centre(control)
+	_click(at.call(office.calendar))
+	await _frames(2)
+	_click(at.call(office.calendar_view.advance_button()))
+	await _frames(1)
+	if close:
+		_click(at.call(office.calendar_view.close_button()))
+		await _frames(1)
+
+
+## Answers the door (real clicks), chooses `case_id` if several are waiting, and
+## leaves the doorway open on them.
+func answer_door(office: HistorianOffice, case_id: StringName) -> void:
 	_click(_to_window(_centre(office.door)))
 	await _frames(1)
-	if office.visitor_view.mode == VisitorView.Mode.CHOOSER:
-		await click_visible(office.visitor_view.choice_button(case_id))
+	if office.doorway_view.mode == DoorwayView.Mode.CHOOSER:
+		await click_visible(office.doorway_view.choice_button(case_id))
+		await _frames(1)
+
+
+## Answers the door and invites `case_id` in (real clicks): they are seated across
+## the desk with their consultation open.
+func answer_and_invite(office: HistorianOffice, case_id: StringName) -> void:
+	await answer_door(office, case_id)
+	await click_visible(office.doorway_view.invite_button())
+	await _frames(2)
 
 
 ## Scrolls a control inside a scrolling view into sight, then clicks it.

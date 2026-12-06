@@ -21,18 +21,6 @@ corner_radius_bottom_left = 6
 shadow_color = Color(0, 0, 0, 0.4)
 shadow_size = 12
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait"]
-bg_color = Color(0.48, 0.4, 0.32, 1)
-border_width_left = 5
-border_width_top = 5
-border_width_right = 5
-border_width_bottom = 5
-border_color = Color(0.3, 0.2, 0.11, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
 [node name="VisitorView" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -41,15 +29,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_visitor")
-
-[node name="Dimmer" type="ColorRect" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.05, 0.04, 0.03, 0.72)
 
 [node name="Frame" type="MarginContainer" parent="."]
 unique_name_in_owner = true
@@ -71,26 +50,6 @@ theme_override_constants/separation = 10
 [node name="Header" type="HBoxContainer" parent="Frame/Sheet/Layout"]
 layout_mode = 2
 theme_override_constants/separation = 18
-
-[node name="Portrait" type="PanelContainer" parent="Frame/Sheet/Layout/Header"]
-custom_minimum_size = Vector2(150, 116)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_portrait")
-
-[node name="PortraitImage" type="TextureRect" parent="Frame/Sheet/Layout/Header/Portrait"]
-unique_name_in_owner = true
-layout_mode = 2
-expand_mode = 1
-stretch_mode = 6
-
-[node name="Initials" type="Label" parent="Frame/Sheet/Layout/Header/Portrait"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.25, 0.14, 0.06, 1)
-theme_override_font_sizes/font_size = 26
-text = "EC"
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="Identity" type="VBoxContainer" parent="Frame/Sheet/Layout/Header"]
 layout_mode = 2
@@ -121,6 +80,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+vertical_scroll_mode = 2
 
 [node name="Body" type="VBoxContainer" parent="Frame/Sheet/Layout/Scroll"]
 layout_mode = 2
@@ -157,13 +117,14 @@ unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("2_summary")
 
-[node name="Buttons" type="HBoxContainer" parent="Frame/Sheet/Layout"]
+[node name="Buttons" type="HFlowContainer" parent="Frame/Sheet/Layout"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
 
 [node name="PrimaryButton" type="Button" parent="Frame/Sheet/Layout/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 64)
+custom_minimum_size = Vector2(220, 64)
 layout_mode = 2
 text = "Take on the inquiry"
 
@@ -172,11 +133,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 64)
 layout_mode = 2
 text = "Open notebook"
-
-[node name="Spacer" type="Control" parent="Frame/Sheet/Layout/Buttons"]
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
 
 [node name="CloseButton" type="Button" parent="Frame/Sheet/Layout/Buttons"]
 unique_name_in_owner = true

@@ -11,6 +11,7 @@ extends Node
 ##   presented again from the start when they come back. Nothing is lost or
 ##   doubled: the visitor is still expected until the knock records them at the door.
 ## - Who arrives, and in what order, is the session's (first come, first served).
+##   The window shows that visitor's own profile (their authored appearance).
 ##   After a restart an expected visitor's arrival simply starts again.
 ## - Timing is adjustable (`arrival_seconds`, from `--arrival-seconds=N`, or
 ##   `--fast-arrivals`) and never advances the day or imposes a deadline.
@@ -66,6 +67,7 @@ func advance(delta: float) -> StringName:
 		if _case_id == &"":
 			_show_passer(-1.0)
 			return &""
+		_show_profile_of(_case_id)
 		arrival_started.emit(_case_id)
 	_elapsed += maxf(delta, 0.0)
 	var passing := minf(PASSING_SECONDS, arrival_seconds * 0.6)
@@ -87,6 +89,15 @@ func _abandon() -> void:
 		_case_id = &""
 		_elapsed = 0.0
 	_show_passer(-1.0)
+
+
+## The window shows the arriving visitor's own profile.
+func _show_profile_of(case_id: StringName) -> void:
+	if window == null:
+		return
+	var inquiry := session.content.inquiry(case_id)
+	var person := session.content.character(inquiry.visitor_id) if inquiry else null
+	window.set_passer(person.appearance if person else null)
 
 
 func _show_passer(progress: float) -> void:

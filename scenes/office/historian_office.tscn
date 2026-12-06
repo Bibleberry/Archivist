@@ -18,6 +18,8 @@
 [ext_resource type="Script" path="res://scenes/office/shelf_view.gd" id="16_shelf_view"]
 [ext_resource type="Script" path="res://scenes/office/inbox_view.gd" id="17_inbox_view"]
 [ext_resource type="Script" path="res://scenes/office/telephone_view.gd" id="18_telephone_view"]
+[ext_resource type="Script" path="res://scenes/objects/visitor_chair.gd" id="19_chair"]
+[ext_resource type="Script" path="res://scenes/visitors/doorway_view.gd" id="20_doorway"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_diag"]
 content_margin_left = 24.0
@@ -178,6 +180,16 @@ anchor_bottom = 0.33
 mouse_filter = 2
 script = ExtResource("12_window")
 
+[node name="VisitorChair" type="Control" parent="Environment"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.175
+anchor_top = 0.1
+anchor_right = 0.365
+anchor_bottom = 0.4
+mouse_filter = 2
+script = ExtResource("19_chair")
+
 [node name="SideCabinet" type="ColorRect" parent="Environment"]
 layout_mode = 1
 anchor_top = 0.46
@@ -324,6 +336,17 @@ layout_mode = 1
 [node name="VisitorView" parent="." instance=ExtResource("8_visitor")]
 unique_name_in_owner = true
 layout_mode = 1
+
+[node name="DoorwayView" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("20_doorway")
 
 [node name="Notebook" parent="." instance=ExtResource("9_notebook")]
 unique_name_in_owner = true

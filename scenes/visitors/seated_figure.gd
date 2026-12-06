@@ -1,24 +1,46 @@
 class_name SeatedFigure
 extends Control
-## Placeholder art for a visitor seated across the desk: a chair back, a figure's
-## shoulders and head (the initials sit on the head), and the near edge of the desk
-## in front. Drawn, not an asset; final portraits are future work.
+## The visitor seated across the desk, as a layer of the office itself (not the desk
+## and not the consultation panel): the same bust as their portrait, drawn at the
+## size of someone sitting in the visitor's chair, head and shoulders in front of the
+## window. The desk in front hides everything below the chair's seat.
+##
+## It shows whoever the office tells it to (`show_character`) and fades with
+## `modulate`; nothing about it is saved or read by any rule.
+
+var character: CharacterData
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func show_character(person: CharacterData) -> void:
+	character = person
+	visible = person != null
+	queue_redraw()
+
+
+func clear() -> void:
+	show_character(null)
+
+
+## Whose figure is in the chair (&"" when it is empty).
+func character_id() -> StringName:
+	return character.id if character and visible else &""
 
 
 func _draw() -> void:
-	var w := size.x
-	var h := size.y
-	# The initials label is centred on this control, so the head is too.
-	var head := Vector2(w * 0.5, h * 0.5)
-	var radius := minf(w, h) * 0.25
-	# Chair back behind the figure.
-	draw_rect(Rect2(w * 0.24, h * 0.06, w * 0.52, h * 0.8), Color(0.33, 0.2, 0.11))
-	draw_rect(Rect2(w * 0.29, h * 0.11, w * 0.42, h * 0.7), Color(0.42, 0.27, 0.15))
-	# Shoulders and coat.
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(w * 0.16, h * 0.92), Vector2(w * 0.3, h * 0.7), Vector2(w * 0.7, h * 0.7), Vector2(w * 0.84, h * 0.92),
-	]), Color(0.3, 0.33, 0.4))
-	draw_circle(head, radius, Color(0.86, 0.74, 0.6))
-	# The near edge of the desk, between the intern and the visitor.
-	draw_rect(Rect2(0, h * 0.86, w, h * 0.14), Color(0.36, 0.23, 0.13))
-	draw_line(Vector2(0, h * 0.86), Vector2(w, h * 0.86), Color(0.5, 0.34, 0.2), 2.0)
+	if character == null:
+		return
+	var r := minf(size.y * 0.13, size.x * 0.16)
+	var head := Vector2(size.x * 0.5, size.y * 0.32)
+	FigurePainter.draw_bust(self, head, r, character.appearance, size.y + 4.0)
+	if not character.appearance.authored:
+		var font := ThemeDB.fallback_font
+		var text := character.initials()
+		var font_size := int(maxf(10.0, r * 0.7))
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		draw_string(font, Vector2(head.x - width / 2.0, head.y + 2.6 * r), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
+			Color(0.95, 0.92, 0.85))

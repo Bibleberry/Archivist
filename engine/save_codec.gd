@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 3 and reads versions 1 to 3.
+## Save-format policy: this build writes version 4 and reads versions 1 to 4.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 3 save. Nothing is
-## written while loading; the next autosave writes version 3, and the older file
+## functions; the result is then validated like any version 4 save. Nothing is
+## written while loading; the next autosave writes version 4, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -27,6 +27,13 @@ extends RefCounted
 ##   Build 004 and is still there (seated, if their view was open); every view
 ##   returns to the desk. Desk entries keep their meaning: a letter on the desk
 ##   stays there, any other resource is in its home storage.
+## - `migrate_v3()` (Build 005, before the doorway and deferral): nobody has been
+##   deferred (`deferred_cases` is empty). Build 005's "Not now" sent a first-time
+##   visitor back to wait at the door, so such a visitor is still at the door and
+##   will be met in the doorway when it is answered. Visitor views keep their meaning:
+##   a seated visitor (first or return consultation) had already been let in and
+##   stays seated across the desk, consultation open; an expected visitor's arrival
+##   is presented again; no Build 005 save holds a doorway view.
 ## Every other field, stable ID, finding and desk position is kept as it was.
 ##
 ## Invariants checked: resolved cases were received; received cases could have been
@@ -38,17 +45,18 @@ extends RefCounted
 ## received inquiries; the selected inquiry is open; each demonstrated connection is
 ## explained by a resolved case; visits name visitor cases that are expected, at the
 ## door or seated (at most one seated), never a resolved case, and an unreceived one
-## only if it could have been eligible; known contacts are exactly the contacts of
-## received inquiries' visitors; the open view and the view it returns to are a
-## possible combination (see GameSession.view_problem), and a visitor view shows the
-## seated visitor.
+## only if it could have been eligible; deferred cases are distinct, unreceived
+## visitor cases that could have been eligible; known contacts are exactly the
+## contacts of received and deferred inquiries' visitors; the open view and the view
+## it returns to are a possible combination (see GameSession.view_problem): a visitor
+## view shows the seated visitor, a doorway view someone at the door.
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_locations",
 	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
-	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts",
+	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view",
@@ -129,6 +137,7 @@ static func encode(session: GameSession) -> Dictionary:
 			"hints_revealed": hints,
 			"visits": visits,
 			"known_contacts": _strings(progress.known_contacts),
+			"deferred_cases": _strings(progress.deferred_cases),
 		},
 		"workspace": {
 			"reading_positions": pages,
@@ -175,6 +184,8 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v1(root)
 	if int(root["save_version"]) == 2:
 		root = migrate_v2(root, content)
+	if int(root["save_version"]) == 3:
+		root = migrate_v3(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
@@ -259,6 +270,18 @@ static func migrate_v2(root: Dictionary, content: LibraryLoader.Result) -> Dicti
 			view["kind"] = ""
 			view["id"] = ""
 		view["from"] = ""
+	return data
+
+
+## Converts a version 3 save (Build 005) to version 4. Pure and deterministic: the
+## input is not modified. Nobody had been deferred yet; everything else, including
+## visits and the open view, keeps its meaning (see the policy above).
+static func migrate_v3(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 4
+	var progress: Variant = data.get("progress")
+	if progress is Dictionary:
+		progress["deferred_cases"] = []
 	return data
 
 
@@ -391,27 +414,43 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 			else:
 				progress.hints_revealed[inquiry.id] = int(count)
 
+	_decode_deferred(data.get("deferred_cases"), content, progress, errors)
 	_decode_contacts(data.get("known_contacts"), content, progress, errors)
 	_decode_visits(data.get("visits"), content, progress, errors)
 	return progress
 
 
-## Known contacts are exactly those learned at receipt: the contact of each received
-## inquiry's visitor, and nothing else.
+## Deferred cases: unreceived visitor cases whose visitor could have come by the
+## saved day (explicitly unlocked, or the predicate could have held), each once.
+static func _decode_deferred(raw: Variant, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> void:
+	for case_id in _id_list(raw, "progress.deferred_cases", ["case"], errors):
+		var inquiry := content.inquiry(case_id)
+		if inquiry == null or inquiry.delivery_method != CaseData.DELIVERY_VISITOR:
+			errors.append("deferred case \"%s\" is not a visitor's inquiry in this content." % case_id)
+		elif progress.received_cases.has(case_id):
+			errors.append("deferred case \"%s\" has already been received." % case_id)
+		elif not progress.explicitly_unlocked_cases.has(case_id) \
+				and (inquiry.availability == null or not inquiry.availability.could_have_held(progress.day, progress.resolved_cases)):
+			errors.append("the visitor for \"%s\" could not have called by day %d." % [case_id, progress.day])
+		progress.deferred_cases.append(case_id)
+
+
+## Known contacts are exactly those left by visitors: the contact of each received or
+## deferred inquiry's visitor, and nothing else.
 static func _decode_contacts(raw: Variant, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> void:
 	var explained: Array[StringName] = []
-	for case_id in progress.received_cases:
+	for case_id in progress.received_cases + progress.deferred_cases:
 		var inquiry := content.inquiry(case_id)
 		var visitor := content.character(inquiry.visitor_id) if inquiry else null
 		if visitor and visitor.contact and not explained.has(visitor.id):
 			explained.append(visitor.id)
 	for character_id in _id_list(raw, "progress.known_contacts", ["char"], errors):
 		if not explained.has(character_id):
-			errors.append("contact \"%s\" is recorded as known, but no received inquiry was brought by them." % character_id)
+			errors.append("contact \"%s\" is recorded as known, but they brought no received or deferred inquiry." % character_id)
 		progress.known_contacts.append(character_id)
 	for character_id in explained:
 		if not progress.known_contacts.has(character_id):
-			errors.append("\"%s\" left their contact details when their inquiry was received, but the contact is not recorded." % character_id)
+			errors.append("\"%s\" left their contact details (their inquiry was received or deferred), but the contact is not recorded." % character_id)
 
 
 ## Visits: ordered {case_id, stage} records for visitor cases (see ProgressState).
@@ -532,7 +571,8 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 		var problem := GameSession.view_problem(kind, resource_id, from, content, progress)
 		if not problem.is_empty():
 			errors.append("open view %s is not possible: %s." % [ContentChecks.describe(view), problem])
-		elif kind in [WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_MAP, WorkspaceState.VIEW_VISITOR] or resource_id == &"":
+		elif kind in [WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_MAP, WorkspaceState.VIEW_VISITOR, WorkspaceState.VIEW_DOORWAY] \
+				or resource_id == &"":
 			workspace.open_view = kind
 			workspace.open_view_id = resource_id
 			workspace.open_view_from = from

@@ -22,6 +22,9 @@ const VIEW_SHELF := &"shelf"
 const VIEW_INBOX := &"inbox"
 ## The telephone and its directory of contacts.
 const VIEW_TELEPHONE := &"telephone"
+## The office door, answered: a visitor still standing at it (the view's ID is their
+## case), before they are invited in or asked to come another time.
+const VIEW_DOORWAY := &"doorway"
 
 
 ## Where one available book is: on the desk (at a normalized position) or on the shelf.

@@ -1,51 +1,49 @@
 class_name VisitorView
 extends Control
-## A visitor seated across the desk: a placeholder seated figure, their name and
-## role, their dialogue, and the actions that fit the moment. Modal like BookReader:
-## it covers the office and consumes all pointer input. One visitor sits across the
-## desk at a time.
+## The consultation with the visitor seated across the desk: what they say and the
+## actions that fit the moment, in a panel beside them. It is not a separate scene:
+## the visitor sits in the office's own chair (VisitorChair, SeatedFigure) in the
+## home perspective, and this view only lays a panel over the far side of the room
+## and dims the rest, leaving the person (`spotlight`) in full light. It consumes all
+## pointer input while open (modal), so the desk beneath is untouched: nothing on it
+## moves or changes, and closing the view leaves it exactly as it was.
 ##
-## The office tells it what to show (`show_chooser`, `show_arrival`, `show_open`,
-## `show_departing`, `show_resolved`, `show_empty`) and handles the requests it
-## emits. It never changes game state; closing it emits `closed`, and the office
-## decides what that means for a seated visitor.
-## - Chooser: several visitors are at the door; the player picks whom to see. No
-##   one is forced to go first.
-## - Arrival (initial consultation): the opening question; take on the inquiry, or
-##   "Not now" (the visitor steps out and waits at the door). "See someone else"
-##   appears when others are waiting.
-## - Departing: the visitor is leaving (after the inquiry was taken on, or after
-##   findings that did not settle it); a note says what happens next.
+## The office tells it what to show (`show_arrival`, `show_open`, `show_departing`,
+## `show_resolved`) and handles the requests it emits. It never changes game state;
+## closing it emits `closed`, and the office decides what that means for a seated
+## visitor. One visitor sits across the desk at a time.
+## - Arrival (initial consultation): the visitor sets out their question in full.
+##   "Take on the inquiry" receives it; "Not now" lets them go home, leaving word of
+##   how to reach them.
+## - Departing: the visitor is leaving (after the inquiry was taken on or deferred, or
+##   after findings that did not settle it); a note says what happens next.
 ## - Open (return consultation): the visitor's greeting, a read-only summary of this
 ##   inquiry's findings, and "Present findings". Presenting is a deliberate press,
-##   never automatic, and always for this visitor's inquiry. "Not yet" sees them out
-##   without presenting anything.
-## - Resolved / empty: dialogue and a way back to the desk.
+##   never automatic, and always for this visitor's inquiry. "Open notebook" consults
+##   the notebook and comes back; "Not yet" sees them out without presenting anything.
+## - Resolved: their reply and a way back to the desk.
 
 signal receive_requested(case_id: StringName)
+## "Not now" at an initial consultation: the visitor should leave word and go home.
+signal defer_requested(case_id: StringName)
 signal submit_requested(case_id: StringName)
 signal notebook_requested
 signal closed
-## The player chose whom to see from the chooser.
-signal visitor_chosen(case_id: StringName)
-## The player asked to see another visitor at the door.
-signal chooser_requested
 
-enum Mode { EMPTY, ARRIVAL, OPEN, RESOLVED, CHOOSER, DEPARTING }
+enum Mode { ARRIVAL, OPEN, RESOLVED, DEPARTING }
 
-const MAX_SHEET_WIDTH := 1100.0
+## Where the panel starts, as a fraction of the width: right of the visitor's chair.
+const PANEL_LEFT := 0.375
+const MAX_PANEL_WIDTH := 820.0
 const EDGE_MARGIN := 16
+const DIM := Color(0.05, 0.04, 0.03, 0.55)
 
-var mode: Mode = Mode.EMPTY
+var mode: Mode = Mode.ARRIVAL
+## The control left undimmed: the visitor's chair, with them in it.
+var spotlight: Control
 var _case_id: StringName = &""
-var _choices: VBoxContainer
-var _choice_buttons: Dictionary[StringName, Button] = {}
-var _others_button: Button
-var _seat: SeatedFigure
 
 @onready var _frame: MarginContainer = %Frame
-@onready var _portrait: TextureRect = %PortraitImage
-@onready var _initials: Label = %Initials
 @onready var _name: Label = %VisitorName
 @onready var _role: Label = %VisitorRole
 @onready var _scroll: ScrollContainer = %Scroll
@@ -60,76 +58,20 @@ var _seat: SeatedFigure
 
 func _ready() -> void:
 	hide()
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	_primary.pressed.connect(_on_primary)
 	_secondary.pressed.connect(_on_secondary)
-	_close_button.pressed.connect(close)
-	resized.connect(_update_frame_margins)
-	_update_frame_margins()
-	_choices = VBoxContainer.new()
-	_choices.name = "Choices"
-	_choices.add_theme_constant_override("separation", 10)
-	_dialogue.add_sibling(_choices)
-	_others_button = Button.new()
-	_others_button.name = "OthersButton"
-	_others_button.text = "See someone else"
-	_others_button.custom_minimum_size = Vector2(200, 64)
-	_others_button.pressed.connect(func() -> void: chooser_requested.emit())
-	_secondary.add_sibling(_others_button)
-	_seat = SeatedFigure.new()
-	_seat.name = "SeatedFigure"
-	_seat.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait.get_parent().add_child(_seat)
-	_portrait.get_parent().move_child(_seat, 0)
+	_close_button.pressed.connect(_on_close_pressed)
+	resized.connect(_on_resized)
+	_on_resized()
 
 
-## The seated figure drawn behind the visitor's initials.
-func seated_figure() -> Control:
-	return _seat
-
-
-## Several visitors are at the door. Each entry: {case_id, name, role, arriving, title},
-## where `arriving` means they bring a new question (otherwise they have come back).
-func show_chooser(entries: Array[Dictionary]) -> void:
-	_present(Mode.CHOOSER, null, null, "Who would you like to see? The others will wait.", "")
-	_name.text = "Visitors at the door"
-	_role.text = "%d people are waiting outside." % entries.size()
-	_initials.text = ""
-	_seat.visible = false
-	_choice_buttons.clear()
-	for entry in entries:
-		var label: String = entry.name
-		if entry.arriving:
-			label += ": has a question" + (" (%s)" % (entry.role as String).to_lower() if not (entry.role as String).is_empty() else "")
-		else:
-			label += ": has come back about %s" % entry.title
-		var button := Button.new()
-		button.text = label
-		button.accessibility_name = "See %s" % entry.name
-		button.custom_minimum_size = Vector2(0, 64)
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.pressed.connect(visitor_chosen.emit.bind(entry.case_id))
-		_choices.add_child(button)
-		_choice_buttons[entry.case_id] = button
-	_close_button.text = "Back to the desk"
-	_close_button.accessibility_name = "Back to the desk; everyone will wait"
-	if not entries.is_empty():
-		_focus(_choice_buttons[entries[0].case_id])
-
-
-func choice_button(case_id: StringName) -> Button:
-	return _choice_buttons.get(case_id)
-
-
-func others_button() -> Button:
-	return _others_button
-
-
-func show_arrival(inquiry: CaseData, visitor: CharacterData, others := 0) -> void:
-	_present(Mode.ARRIVAL, inquiry, visitor, inquiry.opening_dialogue, "", others)
+func show_arrival(inquiry: CaseData, visitor: CharacterData) -> void:
+	_present(Mode.ARRIVAL, inquiry, visitor, inquiry.opening_dialogue, "")
 	_primary.text = "Take on the inquiry"
 	_primary.accessibility_name = "Take on %s's inquiry" % visitor.name
 	_close_button.text = "Not now"
-	_close_button.accessibility_name = "Not now: %s will step out and wait at the door" % visitor.name
+	_close_button.accessibility_name = "Not now: %s will leave word of how to reach them and go home" % visitor.name
 	_focus(_primary)
 
 
@@ -141,7 +83,7 @@ func show_open(session: GameSession, inquiry: CaseData, visitor: CharacterData, 
 	_primary.text = "Present findings"
 	_primary.accessibility_name = "Present these findings to %s" % visitor.name
 	_secondary.text = "Open notebook"
-	_close_button.text = "Not yet: see them out"
+	_close_button.text = "Not yet"
 	_close_button.accessibility_name = "Not yet: %s goes home until you telephone again" % visitor.name
 	_focus(_primary)
 
@@ -158,18 +100,6 @@ func show_resolved(inquiry: CaseData, visitor: CharacterData, dialogue: String, 
 	_present(Mode.RESOLVED, inquiry, visitor, dialogue, note)
 	_close_button.text = "See them out"
 	_close_button.accessibility_name = "See %s out and go back to the desk" % visitor.name
-	_focus(_close_button)
-
-
-func show_empty() -> void:
-	_present(Mode.EMPTY, null, null, "", "")
-	_name.text = "No one is at the door"
-	_role.text = ""
-	_initials.text = ""
-	_seat.visible = false
-	_dialogue.text = "The corridor outside is quiet."
-	_close_button.text = "Back to the desk"
-	_close_button.accessibility_name = "Back to the desk"
 	_focus(_close_button)
 
 
@@ -206,6 +136,11 @@ func summary() -> FindingsSummary:
 	return _summary
 
 
+## The consultation panel (for layout checks: it must leave the visitor in view).
+func panel() -> Control:
+	return _frame.get_child(0) as Control
+
+
 func primary_button() -> Button:
 	return _primary
 
@@ -218,22 +153,12 @@ func close_button() -> Button:
 	return _close_button
 
 
-func _present(new_mode: Mode, inquiry: CaseData, visitor: CharacterData, dialogue: String, note: String, others := 0) -> void:
+func _present(new_mode: Mode, inquiry: CaseData, visitor: CharacterData, dialogue: String, note: String) -> void:
 	mode = new_mode
-	_case_id = inquiry.id if inquiry else &""
-	for child in _choices.get_children():
-		_choices.remove_child(child)
-		child.queue_free()
-	_choice_buttons.clear()
-	_choices.visible = new_mode == Mode.CHOOSER
-	_others_button.visible = others > 0 and new_mode == Mode.ARRIVAL
-	_seat.visible = visitor != null
-	if visitor:
-		_name.text = visitor.name
-		_role.text = visitor.role
-		var portrait_path := visitor.portrait()
-		_portrait.texture = load(portrait_path) as Texture2D if not portrait_path.is_empty() else null
-		_initials.text = visitor.initials() if _portrait.texture == null else ""
+	_case_id = inquiry.id
+	_name.text = visitor.name
+	_role.text = visitor.role
+	_role.visible = not visitor.role.is_empty()
 	_dialogue.text = dialogue
 	_note.text = note
 	_note.visible = not note.is_empty()
@@ -244,6 +169,7 @@ func _present(new_mode: Mode, inquiry: CaseData, visitor: CharacterData, dialogu
 	_secondary.visible = new_mode == Mode.OPEN
 	_scroll.scroll_vertical = 0
 	show()
+	queue_redraw()
 
 
 func _focus(button: Button) -> void:
@@ -264,15 +190,40 @@ func _on_secondary() -> void:
 		notebook_requested.emit()
 
 
+## The way out of the panel: "Not now" (a first consultation, deferred), otherwise
+## closing it (the office then sees a seated visitor out).
+func _on_close_pressed() -> void:
+	if mode == Mode.ARRIVAL:
+		defer_requested.emit(_case_id)
+	else:
+		close()
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if is_open() and event.is_action_pressed("ui_cancel"):
-		close()
+		_on_close_pressed()
 		get_viewport().set_input_as_handled()
 
 
-func _update_frame_margins() -> void:
-	var side := maxi(EDGE_MARGIN, int((size.x - MAX_SHEET_WIDTH) / 2.0))
-	_frame.add_theme_constant_override("margin_left", side)
-	_frame.add_theme_constant_override("margin_right", side)
+## Dims the room around the visitor's chair, which stays in full light.
+func _draw() -> void:
+	var hole := Rect2()
+	if spotlight and spotlight.is_inside_tree():
+		hole = Rect2(spotlight.global_position - global_position, spotlight.size).intersection(Rect2(Vector2.ZERO, size))
+	if hole.has_area():
+		draw_rect(Rect2(0, 0, size.x, hole.position.y), DIM)
+		draw_rect(Rect2(0, hole.end.y, size.x, size.y - hole.end.y), DIM)
+		draw_rect(Rect2(0, hole.position.y, hole.position.x, hole.size.y), DIM)
+		draw_rect(Rect2(hole.end.x, hole.position.y, size.x - hole.end.x, hole.size.y), DIM)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), DIM)
+
+
+func _on_resized() -> void:
+	var left := int(size.x * PANEL_LEFT) + EDGE_MARGIN
+	var width := size.x - left - EDGE_MARGIN
+	_frame.add_theme_constant_override("margin_left", left)
+	_frame.add_theme_constant_override("margin_right", EDGE_MARGIN + maxi(0, int(width - MAX_PANEL_WIDTH)))
 	_frame.add_theme_constant_override("margin_top", EDGE_MARGIN)
 	_frame.add_theme_constant_override("margin_bottom", EDGE_MARGIN)
+	queue_redraw()

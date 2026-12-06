@@ -1,0 +1,59 @@
+{
+  "content_version": "demo-3",
+  "library_id": "library_demo_office",
+  "progress": {
+    "applied_events": [],
+    "available_resources": [
+      "book_demo_handling_old_books",
+      "book_demo_market_daybook",
+      "book_demo_reading_old_maps",
+      "book_demo_valley_survey_notebook",
+      "map_demo_valley"
+    ],
+    "day": 2,
+    "demonstrated_connections": [],
+    "encountered_evidence": [],
+    "encountered_locations": {},
+    "encountered_resources": [],
+    "explicitly_unlocked_cases": [],
+    "hints_revealed": {},
+    "known_contacts": [
+      "char_demo_edith_carrow"
+    ],
+    "received_cases": [
+      "case_demo_kells_crossing"
+    ],
+    "resolved_cases": [],
+    "story_flags": {},
+    "visits": [
+      {
+        "case_id": "case_demo_honest_measure",
+        "stage": "seated"
+      },
+      {
+        "case_id": "case_demo_kells_crossing",
+        "stage": "at_door"
+      }
+    ]
+  },
+  "save_version": 3,
+  "workspace": {
+    "desk": [
+      {
+        "book_id": "book_demo_handling_old_books",
+        "on_desk": true,
+        "x": 0.02,
+        "y": 0.45
+      }
+    ],
+    "findings": {},
+    "map_selections": {},
+    "open_view": {
+      "from": "",
+      "id": "case_demo_honest_measure",
+      "kind": "visitor"
+    },
+    "reading_positions": {},
+    "selected_case": "case_demo_kells_crossing"
+  }
+}

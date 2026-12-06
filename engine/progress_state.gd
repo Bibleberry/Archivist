@@ -34,10 +34,20 @@ var hints_revealed: Dictionary[StringName, int] = {}
 ## Visitor presence, separate from inquiry state: case ID -> VISIT_ARRIVING,
 ## VISIT_AT_DOOR or VISIT_SEATED. Ordered: a new visit is appended, so arrivals are
 ## presented first come, first served. A received, unresolved case with no entry is
-## an inquiry whose visitor is away; a resolved case never has one.
+## an inquiry whose visitor is away; a deferred unreceived case with no entry is a
+## visitor away who has not yet been heard; a resolved case never has one. Answering
+## the door is not a stage: the doorway shows a visitor who is still at the door.
 var visits: Dictionary[StringName, StringName] = {}
-## Characters whose contact details the player has been given, in that order.
+## Characters whose contact details the player has been given, in that order: at
+## receipt, or when a visitor was asked to come another time before their inquiry
+## was received. Knowing a contact is not receiving an inquiry.
 var known_contacts: Array[StringName] = []
+## Visitor cases not yet received whose visitor was politely deferred (at the door or
+## in the chair), left their contact and went home, in the order they were deferred.
+## A case stays listed until it is received, including while its visitor is on the
+## way back for a first consultation arranged by telephone; it is never expected
+## again on its own. Deferred and away = listed here with no visit record.
+var deferred_cases: Array[StringName] = []
 
 ## Expected at the office: the visitor will come (an initial consultation when the
 ## case is not yet received, a requested return when it is open). Their arrival is

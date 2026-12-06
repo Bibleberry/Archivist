@@ -1,26 +1,33 @@
 class_name TelephoneView
 extends OfficeSheet
 ## The telephone's directory: the people who have left word of how to reach them,
-## and how. It grows only as visitors leave their details at a first consultation;
-## nobody is listed before the player has met them.
+## and how, each with their portrait. It grows only as visitors leave their details:
+## when their inquiry is taken on, or when they are asked to come another time before
+## it is; nobody is listed before the player has met them.
 ##
-## For each open inquiry whose visitor has gone home, "Ask … to come back about …"
-## requests a return consultation for that inquiry. The request is not a check: it
-## says nothing about the findings, and the visitor will come whatever they contain.
-## The visitor then arrives at the office like anyone else, once the player is back
-## at the desk. No dialling, operator or conversation is simulated.
+## Each person's inquiries are listed by title, and two kinds of call are kept apart:
+## - an open inquiry whose visitor has gone home: "Ask … to come back about …"
+##   requests a return consultation for that inquiry;
+## - a question not yet heard (the visitor was asked to come another time): "Ask … to
+##   come and tell you about it" arranges a first consultation. That is an
+##   appointment, not receipt: the inquiry is received only if it is taken on.
+## A request is not a check: it says nothing about the findings, and the visitor will
+## come whatever they contain. They then arrive at the office like anyone else, once
+## the player is back at the desk. No dialling, operator or conversation is simulated.
 
 signal return_requested(case_id: StringName)
 
-const EMPTY_TEXT := "No one has left word of how to reach them yet. Visitors leave their details when you take on their inquiries."
+const EMPTY_TEXT := "No one has left word of how to reach them yet. Visitors leave their details when you take on their inquiries, or when you ask them to come another time."
 
 var _request_buttons: Dictionary[StringName, Button] = {}
+var _portraits: Dictionary[StringName, CharacterPortrait] = {}
 var _confirmation: Label
 
 
 func show_directory(session: GameSession, confirmation := "") -> void:
-	_present("Telephone", "Ask a visitor to come back to the office.")
+	_present("Telephone", "Ask someone who left word to come to the office.")
 	_request_buttons.clear()
+	_portraits.clear()
 	_confirmation = null
 	if not confirmation.is_empty():
 		_confirmation = _label(body, confirmation, 21, Color(0.12, 0.3, 0.18))
@@ -38,13 +45,22 @@ func show_directory(session: GameSession, confirmation := "") -> void:
 		var person := session.content.character(character_id)
 		if person == null or person.contact == null:
 			continue
+		var entry := _row()
+		entry.add_theme_constant_override("separation", 14)
+		var portrait := CharacterPortrait.new(person, Vector2(80, 96))
+		portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		entry.add_child(portrait)
+		_portraits[character_id] = portrait
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		entry.add_child(details)
 		var heading := person.name + (" (%s)" % person.role.to_lower() if not person.role.is_empty() else "")
-		_label(body, heading, 26, Color(0.35, 0.22, 0.12))
+		_label(details, heading, 26, Color(0.35, 0.22, 0.12))
 		var reach := person.contact.via
 		if not person.contact.number.is_empty():
 			reach += ". Ask the operator for %s." % person.contact.number
-		_label(body, reach, 21)
-		_label(body, person.contact.instructions, 20, MUTED_INK)
+		_label(details, reach, 21)
+		_label(details, person.contact.instructions, 20, MUTED_INK)
 		for inquiry in session.cases_of_contact(character_id):
 			var button := _request_line(session, person, inquiry)
 			if button and first == null:
@@ -57,6 +73,11 @@ func request_button(case_id: StringName) -> Button:
 	return _request_buttons.get(case_id) if is_open() else null
 
 
+## The portrait shown beside a contact, while the directory is open.
+func portrait_for(character_id: StringName) -> CharacterPortrait:
+	return _portraits.get(character_id) if is_open() else null
+
+
 func confirmation_text() -> String:
 	return _confirmation.text if is_open() and _confirmation else ""
 
@@ -64,6 +85,8 @@ func confirmation_text() -> String:
 ## One inquiry's line: a request button while its visitor is away, otherwise where
 ## they are. Returns the button, if any.
 func _request_line(session: GameSession, person: CharacterData, inquiry: CaseData) -> Button:
+	if not session.is_received(inquiry.id):
+		return _first_consultation_line(session, person, inquiry)
 	var about := "“%s”" % inquiry.title
 	if session.is_resolved(inquiry.id):
 		_label(body, "%s: resolved." % about, 19, MUTED_INK)
@@ -80,6 +103,30 @@ func _request_line(session: GameSession, person: CharacterData, inquiry: CaseDat
 	match session.visit_stage(inquiry.id):
 		ProgressState.VISIT_ARRIVING:
 			status = "%s: expected at the office." % about
+		ProgressState.VISIT_AT_DOOR:
+			status = "%s: waiting at the office door." % about
+		ProgressState.VISIT_SEATED:
+			status = "%s: seated across the desk." % about
+	if not status.is_empty():
+		_label(body, status, 20, Color(0.12, 0.3, 0.18))
+	return null
+
+
+## A question not yet heard: the visitor was asked to come another time.
+func _first_consultation_line(session: GameSession, person: CharacterData, inquiry: CaseData) -> Button:
+	var about := "“%s”" % inquiry.title
+	_label(body, "%s: not yet taken on. You asked %s to come another time." % [about, person.name], 20, MUTED_INK)
+	if session.can_request_initial_consultation(inquiry.id):
+		var button := _button(body, "Ask %s to come and tell you about it" % person.name,
+			"Ask %s to come to the office for a first consultation about %s" % [person.name, inquiry.title], 0)
+		button.size_flags_horizontal = Control.SIZE_FILL
+		button.pressed.connect(return_requested.emit.bind(inquiry.id))
+		_request_buttons[inquiry.id] = button
+		return button
+	var status := ""
+	match session.visit_stage(inquiry.id):
+		ProgressState.VISIT_ARRIVING:
+			status = "%s: expected at the office for a first consultation." % about
 		ProgressState.VISIT_AT_DOOR:
 			status = "%s: waiting at the office door." % about
 		ProgressState.VISIT_SEATED:

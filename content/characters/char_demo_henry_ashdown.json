@@ -4,6 +4,11 @@
   "name": "Henry Ashdown",
   "role": "Miller from the northern farms",
   "portraits": {"neutral": null},
+  "appearance": {
+    "skin": "#c7966e", "hair": "#9a948c", "hair_style": "short", "facial_hair": "moustache",
+    "headwear": "flat_cap", "hat": "#5a4b3c",
+    "coat": "#7a5a34", "collar": "#d9cdb4", "build": "broad"
+  },
   "bio": "Keeps the mill on the northern farms, as his grandfather did before him.",
   "contact": {
     "via": "The post office at Northfold, below the mill",

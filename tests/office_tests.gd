@@ -190,22 +190,35 @@ func _test_visit_lifecycle_rules() -> void:
 	t._check(session.announce_arrival(EDITH) and session.is_at_door(EDITH) and not session.announce_arrival(EDITH) and session.next_arrival() == &"",
 		"announced: she knocks once and waits at the door")
 	t._check(session.seat_visitor(EDITH) and session.seated_case_id() == EDITH and session.seat_visitor(EDITH) and session.visitors_at_door().is_empty(),
-		"seated for the initial consultation (seating again is harmless)")
-	t._check(not session.knows_contact(EDITH_VISITOR) and session.known_contacts().is_empty(), "seeing her does not yet give her contact")
-	t._check(session.defer_consultation(EDITH) and session.is_at_door(EDITH) and not session.is_received(EDITH),
-		"deferring an initial consultation sends her back to wait at the door, unreceived")
+		"invited in for the initial consultation (inviting again is harmless)")
+	t._check(not session.knows_contact(EDITH_VISITOR) and session.known_contacts().is_empty() and not session.is_received(EDITH),
+		"being seated is not receipt, and does not yet give her contact")
+	t._check(session.defer_consultation(EDITH) and not session.is_at_door(EDITH) and not session.is_received(EDITH)
+		and session.is_deferred_away(EDITH) and session.knows_contact(EDITH_VISITOR) and session.visit_stage(EDITH) == &"",
+		"deferring an initial consultation: she leaves her contact and goes home, her question unreceived")
 	session.advance_day(1)
-	t._check(session.is_at_door(EDITH) and _ids(session.visitors_at_door()) == [EDITH] and session.expected_arrivals() == [HENRY],
-		"a day later she still waits at the door; Henry is now expected")
-	t._check(session.announce_arrival(HENRY) and _ids(session.visitors_at_door()) == [EDITH, HENRY], "they wait in the order they came")
+	t._check(session.visit_stage(EDITH) == &"" and session.expected_arrivals() == [HENRY] and session.is_deferred_away(EDITH),
+		"a day later she does not come back on her own; Henry is now expected")
+	t._check(session.announce_arrival(HENRY) and session.defer_at_door(HENRY) and session.is_deferred_away(HENRY)
+		and session.knows_contact(HENRY_VISITOR) and not session.is_received(HENRY) and session.visitors_at_door().is_empty(),
+		"asked at the door to come another time, Henry leaves his contact and goes home, unreceived")
+	t._check(session.progress.received_cases.is_empty() and session.open_case_ids().is_empty() and session.deferred_away_cases() == [EDITH, HENRY],
+		"knowing their contacts receives nothing: both questions are deferred, none open")
+	t._check(session.request_initial_consultation(HENRY) == GameSession.ReturnRequest.REQUESTED
+		and session.request_initial_consultation(HENRY) == GameSession.ReturnRequest.ALREADY_EXPECTED
+		and session.request_return(HENRY) == GameSession.ReturnRequest.NOT_OPEN and session.expected_arrivals() == [HENRY]
+		and not session.is_received(HENRY) and session.is_deferred(HENRY), "a call arranges one first consultation, and receives nothing")
+	session.request_visit(EDITH)
+	t._check(session.announce_arrival(HENRY) and session.announce_arrival(EDITH) and _ids(session.visitors_at_door()) == [HENRY, EDITH],
+		"they come back and wait in the order called")
 	t._check(session.seat_visitor(HENRY) and not session.seat_visitor(EDITH) and session.seated_case_id() == HENRY,
 		"one visitor sits across the desk at a time, whoever the player chooses")
 	t._check(not session.dismiss_visitor(HENRY) and session.seated_case_id() == HENRY, "an initial consultation cannot be dismissed as a return visit")
-	t._check(session.receive_case(HENRY) and session.is_visitor_away(HENRY) and session.seated_case_id() == &"" and session.knows_contact(HENRY_VISITOR),
-		"receipt: Henry leaves his contact and goes home")
+	t._check(session.receive_case(HENRY) and session.is_visitor_away(HENRY) and session.seated_case_id() == &"" and not session.is_deferred(HENRY)
+		and session.progress.deferred_cases == [EDITH], "receipt: Henry's inquiry is open, no longer deferred, and he goes home")
 	t._check(not session.receive_case(HENRY) and session.progress.received_cases == [HENRY], "an inquiry is received once")
-	t._check(session.seat_visitor(EDITH) and session.receive_case(EDITH) and session.known_contacts() == [HENRY_VISITOR, EDITH_VISITOR],
-		"Edith is seen and received in her turn; contacts are kept in the order they were given")
+	t._check(session.seat_visitor(EDITH) and session.receive_case(EDITH) and session.known_contacts() == [EDITH_VISITOR, HENRY_VISITOR]
+		and session.progress.deferred_cases.is_empty(), "Edith is seen and received in her turn; contacts are kept in the order they were given")
 	for day in [2, 3, 4]:
 		session.advance_day(day)
 	t._check(session.is_visitor_away(EDITH) and session.is_visitor_away(HENRY) and session.expected_arrivals().is_empty()
@@ -518,8 +531,7 @@ func _test_put_away_keeps_research() -> void:
 	var office: HistorianOffice = await t._new_office(path)
 	var session := office.session
 	await t.arrive_all(office)
-	office.open_visitor()
-	await t._frames(2)
+	await t.answer_and_invite(office, EDITH)
 	t._click(t._centre(office.visitor_view.primary_button()))
 	office.visitor_view.close()
 	t._check(session.is_open(EDITH), "the inquiry is taken on before research")
@@ -630,7 +642,8 @@ func _test_view_return_context() -> void:
 	await t._free(office)
 
 
-## Arrivals begin only at the desk; leaving it abandons the presentation, never the visitor.
+## Arrivals begin only at the desk; leaving it suspends the presentation (one profile
+## per visit, never replayed), never the visitor.
 func _test_arrivals_wait_for_the_desk() -> void:
 	var office: HistorianOffice = await t._new_office()
 	var session := office.session
@@ -649,21 +662,31 @@ func _test_arrivals_wait_for_the_desk() -> void:
 		"the tray": office.inbox_view.close, "the telephone": office.telephone_view.close,
 		"the notebook": office.notebook.close, "the calendar": office.calendar_view.close,
 	}
+	var started: Array[StringName] = []
+	arrivals.arrival_started.connect(func(case_id: StringName) -> void: started.append(case_id))
+	var first := true
 	for label: String in openers:
 		t._check((openers[label] as Callable).call(), "%s opens" % label)
-		t._check(arrivals.advance(1000.0) == &"" and not arrivals.is_presenting() and not office.office_window.is_passer_visible()
-			and session.visit_stage(EDITH) == ProgressState.VISIT_ARRIVING, "no arrival begins while %s is open" % label)
+		t._check(arrivals.advance(1000.0) == &"" and not office.office_window.is_passer_visible()
+			and session.visit_stage(EDITH) == ProgressState.VISIT_ARRIVING and office.door.state == OfficeDoor.State.QUIET,
+			"no profile and no knock while %s is open" % label)
+		if first:
+			t._check(not arrivals.is_presenting(), "nothing begins while %s is open" % label)
 		(closers[label] as Callable).call()
 		await t._frames(1)
-		arrivals.advance(1.0)
-		t._check(office.office_window.is_passer_visible() and arrivals.current_arrival() == EDITH, "back at the desk, a profile passes the window (after %s)" % label)
-		(openers[label] as Callable).call()
-		arrivals.advance(1000.0)
-		t._check(not arrivals.is_presenting() and not office.office_window.is_passer_visible() and session.visit_stage(EDITH) == ProgressState.VISIT_ARRIVING
-			and office.door.state == OfficeDoor.State.QUIET, "opening %s mid-arrival defers it: no knock, nobody lost" % label)
-		(closers[label] as Callable).call()
-		await t._frames(1)
-	var started: Array[StringName] = []
+		arrivals.advance(0.5)
+		t._check(office.office_window.is_passer_visible() == first and arrivals.current_arrival() == EDITH,
+			("back at the desk, the profile passes the window (after %s)" if first
+				else "back at the desk (after %s), the profile already seen does not pass again") % label)
+		first = false
+	t._check(started == [EDITH] and arrivals.profile_presented() and arrivals.seconds_to_knock() > 0.0,
+		"one arrival started across all those interruptions, its profile shown once")
+	await t._free(office)
+
+	office = await t._new_office()
+	session = office.session
+	arrivals = office.arrivals
+	started.clear()
 	arrivals.arrival_started.connect(func(case_id: StringName) -> void: started.append(case_id))
 	arrivals.arrival_seconds = ArrivalDirector.FAST_ARRIVAL_SECONDS
 	arrivals.advance(1.0)
@@ -682,8 +705,9 @@ func _test_arrivals_wait_for_the_desk() -> void:
 	t._check(arrivals.advance(1000.0) == HENRY and _ids(session.visitors_at_door()) == [EDITH, HENRY]
 		and office.door.visitor_count == 2, "the next visitor arrives while the first still waits")
 	await t._free(office)
-	t._check(ArrivalDirector.DEFAULT_ARRIVAL_SECONDS == 10.0 and ArrivalDirector.FAST_ARRIVAL_SECONDS < ArrivalDirector.DEFAULT_ARRIVAL_SECONDS,
-		"the default delay is about ten seconds, with a faster setting for playtests")
+	t._check(ArrivalDirector.DEFAULT_ARRIVAL_SECONDS == 7.5 and ArrivalDirector.PASSING_SECONDS == 3.5 and ArrivalDirector.POST_PASS_SECONDS == 4.0
+		and ArrivalDirector.FAST_ARRIVAL_SECONDS < ArrivalDirector.DEFAULT_ARRIVAL_SECONDS,
+		"the default arrival is a pass of 3.5 seconds then 4 seconds to the knock, with a faster setting for playtests")
 
 
 ## Repeated presses (double click, touch plus emulated mouse) act once.
@@ -694,8 +718,15 @@ func _test_duplicate_input_in_consultations() -> void:
 	t._click(t._centre(office.door))
 	t._click(t._centre(office.door))
 	await t._frames(1)
-	t._check(office.visitor_view.is_open() and session.seated_case_id() == EDITH and session.visitors_at_door().is_empty(),
-		"a double press on the door seats her once")
+	t._check(office.doorway_view.is_open() and office.doorway_view.mode == DoorwayView.Mode.DOORWAY and session.seated_case_id() == &""
+		and session.is_at_door(EDITH), "a double press on the door answers it once, seating nobody")
+	var invite_spot: Vector2 = t._centre(office.doorway_view.invite_button())
+	t._touch(invite_spot, true)
+	t._touch(invite_spot, false)
+	t._click(invite_spot)
+	await t._frames(1)
+	t._check(office.visitor_view.is_open() and session.seated_case_id() == EDITH and session.visitors_at_door().is_empty()
+		and not office.doorway_view.is_open() and not session.is_received(EDITH), "a touch and a click on Invite seat her once, receiving nothing")
 	var take := office.visitor_view.primary_button()
 	var spot: Vector2 = t._centre(take)
 	t._touch(spot, true)
@@ -715,8 +746,7 @@ func _test_duplicate_input_in_consultations() -> void:
 		"a double press on the call queues one return")
 	office.telephone_view.close()
 	await t.arrive_all(office)
-	t._click(t._centre(office.door))
-	await t._frames(1)
+	await t.answer_and_invite(office, EDITH)
 	var present_spot: Vector2 = t._centre(office.visitor_view.primary_button())
 	t._click(present_spot)
 	t._click(present_spot)
@@ -747,8 +777,16 @@ func _test_restarts_in_office() -> void:
 	await t._frames(1)
 	await t._free(office)
 	office = await t._new_office(path)
-	t._check(office.visitor_view.is_open() and office.visitor_view.mode == VisitorView.Mode.ARRIVAL and office.session.seated_case_id() == EDITH,
-		"restarted during her first consultation: she is seated, with her question")
+	t._check(office.doorway_view.is_open() and office.doorway_view.case_id() == EDITH and office.session.is_at_door(EDITH)
+		and office.session.seated_case_id() == &"" and office.door.knock_count == 0 and office.visitor_chair.is_empty(),
+		"restarted with the door answered: she is still at the door, in the doorway, not seated")
+	t._click(t._centre(office.doorway_view.invite_button()))
+	await t._frames(1)
+	await t._free(office)
+	office = await t._new_office(path)
+	t._check(office.visitor_view.is_open() and office.visitor_view.mode == VisitorView.Mode.ARRIVAL and office.session.seated_case_id() == EDITH
+		and office.seated_figure_id() == EDITH_VISITOR and not office.doorway_view.is_open() and not office.session.is_received(EDITH),
+		"restarted during her first consultation: she is seated in the chair, with her question, not yet received")
 	t._click(t._centre(office.visitor_view.primary_button()))
 	await t._frames(1)
 	await t._free(office)
@@ -766,8 +804,7 @@ func _test_restarts_in_office() -> void:
 		and office.telephone_view.request_button(EDITH) == null, "restarted after the call: she is expected, once, at the telephone")
 	office.telephone_view.close()
 	await t.arrive_all(office)
-	office.open_visitor()
-	await t._frames(1)
+	await t.answer_and_invite(office, EDITH)
 	t._click(t._centre(office.visitor_view.secondary_button()))
 	await t._frames(1)
 	await t._free(office)

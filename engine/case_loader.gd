@@ -21,7 +21,7 @@ const SUPPORTED_DELIVERY: PackedStringArray = [CaseData.DELIVERY_VISITOR]
 const SUPPORTED_VALIDATION: PackedStringArray = [CaseData.EVIDENCE_AND_LOCATION]
 const TOP_LEVEL_KEYS: PackedStringArray = [
 	"schema_version", "id", "title", "visitor_id", "delivery_method", "availability",
-	"task_summary", "opening_dialogue", "waiting_dialogue", "validation", "hints",
+	"task_summary", "opening_dialogue", "doorway_dialogue", "waiting_dialogue", "validation", "hints",
 	"on_success", "on_failure", "provenance", "tags",
 ]
 const SOLUTION_KEYS: PackedStringArray = ["required_evidence", "location", "establish_connections"]
@@ -59,9 +59,10 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			inquiry.set(key, data[key])
 		else:
 			errors.append("%s must be a non-empty string." % key)
-	ContentChecks.check_optional(data, "waiting_dialogue", TYPE_STRING, errors)
-	if data.get("waiting_dialogue") is String:
-		inquiry.waiting_dialogue = data["waiting_dialogue"]
+	for key: String in ["doorway_dialogue", "waiting_dialogue"]:
+		ContentChecks.check_optional(data, key, TYPE_STRING, errors)
+		if data.get(key) is String:
+			inquiry.set(key, data[key])
 	ContentChecks.check_optional(data, "provenance", TYPE_DICTIONARY, errors)
 	ContentChecks.check_string_array(data.get("tags"), "tags", errors)
 

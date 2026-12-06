@@ -1,0 +1,84 @@
+{
+  "content_version": "demo-3",
+  "library_id": "library_demo_office",
+  "progress": {
+    "applied_events": [],
+    "available_resources": [
+      "book_demo_handling_old_books",
+      "book_demo_market_daybook",
+      "book_demo_reading_old_maps",
+      "book_demo_valley_survey_notebook",
+      "map_demo_valley"
+    ],
+    "day": 2,
+    "demonstrated_connections": [],
+    "encountered_evidence": [
+      "page_demo_daybook_spring_rains"
+    ],
+    "encountered_locations": {
+      "map_demo_valley": [
+        "loc_demo_north_ford"
+      ]
+    },
+    "encountered_resources": [
+      "book_demo_market_daybook",
+      "map_demo_valley"
+    ],
+    "explicitly_unlocked_cases": [],
+    "hints_revealed": {},
+    "known_contacts": [
+      "char_demo_edith_carrow"
+    ],
+    "received_cases": [
+      "case_demo_kells_crossing"
+    ],
+    "resolved_cases": [],
+    "story_flags": {},
+    "visits": [
+      {
+        "case_id": "case_demo_honest_measure",
+        "stage": "at_door"
+      }
+    ]
+  },
+  "save_version": 3,
+  "workspace": {
+    "desk": [
+      {
+        "book_id": "book_demo_handling_old_books",
+        "on_desk": true,
+        "x": 0.02,
+        "y": 0.45
+      },
+      {
+        "book_id": "book_demo_reading_old_maps",
+        "on_desk": true,
+        "x": 0.3,
+        "y": 0.6
+      }
+    ],
+    "findings": {
+      "case_demo_kells_crossing": {
+        "evidence": [
+          "page_demo_daybook_spring_rains"
+        ],
+        "location": {
+          "map_id": "map_demo_valley",
+          "pin_id": "loc_demo_north_ford"
+        }
+      }
+    },
+    "map_selections": {
+      "map_demo_valley": "loc_demo_north_ford"
+    },
+    "open_view": {
+      "from": "shelf",
+      "id": "book_demo_market_daybook",
+      "kind": "book"
+    },
+    "reading_positions": {
+      "book_demo_market_daybook": "page_demo_daybook_spring_rains"
+    },
+    "selected_case": "case_demo_kells_crossing"
+  }
+}

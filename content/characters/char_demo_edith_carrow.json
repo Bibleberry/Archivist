@@ -4,6 +4,11 @@
   "name": "Edith Carrow",
   "role": "Schoolteacher from the lake shore",
   "portraits": {"neutral": null},
+  "appearance": {
+    "skin": "#ecc9a8", "hair": "#7a4a2a", "hair_style": "bun",
+    "headwear": "cloche", "hat": "#6e3346",
+    "coat": "#4d6b5c", "collar": "#f3ecdc", "spectacles": true, "build": "slight"
+  },
   "bio": "Teaches at the small school by the lake and is writing a short history of the valley for her pupils.",
   "contact": {
     "via": "The school house by the lake",

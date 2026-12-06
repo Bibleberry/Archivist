@@ -15,6 +15,10 @@ extends Control
 ## Each open inquiry also says where its visitor is: gone home (ask them back by
 ## telephone), expected, at the door, or seated across the desk. The notebook never
 ## summons anyone; opened during a return consultation, closing it goes back there.
+## Each inquiry shows its visitor's portrait. Visitors asked to come another time
+## before their question was taken on are listed apart, under "Not yet heard", with
+## how to reach them: their inquiries are not received, so nothing of the question,
+## findings or hints appears for them.
 ##
 ## It renders from the session and emits requests; the office applies them and
 ## calls `refresh()`.
@@ -36,6 +40,7 @@ var _summaries: Dictionary[StringName, FindingsSummary] = {}
 var _hint_buttons: Dictionary[StringName, Button] = {}
 var _presence_labels: Dictionary[StringName, Label] = {}
 var _select_buttons: Dictionary[StringName, Button] = {}
+var _portraits: Dictionary[StringName, CharacterPortrait] = {}
 var _selected_style: StyleBoxFlat
 
 @onready var _frame: MarginContainer = %Frame
@@ -90,6 +95,11 @@ func select_button(case_id: StringName) -> Button:
 	return _select_buttons.get(case_id)
 
 
+## The visitor's portrait shown with an inquiry (received or not yet heard).
+func portrait_for(case_id: StringName) -> CharacterPortrait:
+	return _portraits.get(case_id)
+
+
 func close_button() -> Button:
 	return _close_button
 
@@ -111,7 +121,12 @@ func refresh(session: GameSession) -> void:
 	_hint_buttons.clear()
 	_presence_labels.clear()
 	_select_buttons.clear()
-	if session.progress.received_cases.is_empty():
+	_portraits.clear()
+	var unheard: Array[StringName] = []
+	for case_id in session.progress.deferred_cases:
+		if session.is_deferred(case_id):
+			unheard.append(case_id)
+	if session.progress.received_cases.is_empty() and unheard.is_empty():
 		_label(_entries, EMPTY_TEXT, 22, MUTED_INK)
 	elif session.open_case_ids().size() > 1:
 		var selected := session.content.inquiry(session.selected_case_id())
@@ -121,6 +136,10 @@ func refresh(session: GameSession) -> void:
 		var inquiry := session.content.inquiry(case_id)
 		if inquiry:
 			_add_inquiry(session, inquiry)
+	if not unheard.is_empty():
+		_label(_entries, "Not yet heard", 28, Color(0.35, 0.22, 0.12))
+		for case_id in unheard:
+			_add_unheard(session, case_id)
 	if had_focus:
 		_close_button.grab_focus(true)
 
@@ -129,7 +148,8 @@ func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:
 	var open := session.is_open(inquiry.id)
 	var visitor := session.content.character(inquiry.visitor_id)
 	var visitor_name := visitor.name if visitor else "A visitor"
-	_label(_entries, "%s (%s)" % [inquiry.title, "open" if open else "resolved"], 28, Color(0.35, 0.22, 0.12))
+	var heading := _with_portrait(visitor, inquiry.id)
+	_label(heading, "%s (%s)" % [inquiry.title, "open" if open else "resolved"], 28, Color(0.35, 0.22, 0.12))
 	if open and session.selected_case_id() == inquiry.id:
 		var marker := _label(_entries, SELECTED_TEXT, 20, Color(0.1, 0.25, 0.15))
 		if _selected_style == null:
@@ -147,7 +167,7 @@ func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:
 	var asked := "Asked by %s" % visitor_name
 	if visitor and not visitor.role.is_empty():
 		asked += ", %s" % visitor.role.to_lower()
-	_label(_entries, asked + ".", 20, MUTED_INK)
+	_label(heading, asked + ".", 20, MUTED_INK)
 	_label(_entries, inquiry.task_summary, 23, INK)
 	if open:
 		var presence := _presence(session, inquiry.id, visitor_name)
@@ -181,6 +201,46 @@ func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:
 		_hint_buttons[inquiry.id] = hint_button
 	else:
 		_label(row, "No more hints.", 20, MUTED_INK).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_entries.add_child(HSeparator.new())
+
+
+## A row with the visitor's portrait; returns the column beside it for text.
+func _with_portrait(visitor: CharacterData, case_id: StringName) -> VBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	_entries.add_child(row)
+	if visitor:
+		var portrait := CharacterPortrait.new(visitor, Vector2(72, 86))
+		portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(portrait)
+		_portraits[case_id] = portrait
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(column)
+	return column
+
+
+## A visitor asked to come another time before their question was taken on.
+func _add_unheard(session: GameSession, case_id: StringName) -> void:
+	var inquiry := session.content.inquiry(case_id)
+	var visitor := session.content.character(inquiry.visitor_id) if inquiry else null
+	if visitor == null:
+		return
+	var column := _with_portrait(visitor, case_id)
+	var who := visitor.name + (", %s" % visitor.role.to_lower() if not visitor.role.is_empty() else "")
+	_label(column, "%s called with a question. You asked them to come another time." % who, 21, INK)
+	var where := ""
+	match session.visit_stage(case_id):
+		ProgressState.VISIT_ARRIVING:
+			where = "%s is expected at the office." % visitor.name
+		ProgressState.VISIT_AT_DOOR:
+			where = "%s is waiting at the door." % visitor.name
+		ProgressState.VISIT_SEATED:
+			where = "%s is seated across the desk." % visitor.name
+		_:
+			where = "When you have time to hear it, ask %s to come with the telephone beside the desk." % visitor.name
+	_presence_labels[case_id] = _label(column, where, 20, Color(0.12, 0.25, 0.5))
 	_entries.add_child(HSeparator.new())
 
 

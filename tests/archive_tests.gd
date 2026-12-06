@@ -10,6 +10,7 @@ extends RefCounted
 const EDITH := &"case_demo_kells_crossing"
 const HENRY := &"case_demo_honest_measure"
 const HENRY_VISITOR := &"char_demo_henry_ashdown"
+const EDITH_VISITOR := &"char_demo_edith_carrow"
 const POST := &"event_demo_day_3_post"
 const DAYBOOK := &"book_demo_market_daybook"
 const SURVEY := &"book_demo_valley_survey_notebook"
@@ -639,46 +640,71 @@ func _test_two_visitors_in_office() -> void:
 		"at the desk both expected visitors arrive, one at a time, first come first served")
 	t._check(office.door.visitor_count == 2 and (office.door.get_node("%BadgeLabel") as Label).text.contains("2 visitors"), "the door shows two visitors")
 	var view := office.visitor_view
+	var doorway := office.doorway_view
 	t._click(t._centre(office.door))
 	await t._frames(2)
-	t._check(view.is_open() and view.mode == VisitorView.Mode.CHOOSER and view.choice_button(EDITH) != null and view.choice_button(HENRY) != null
-		and session.seated_case_id() == &"", "with two visitors the door asks whom to see; nobody is seated yet")
-	t._check(view.choice_button(HENRY).text.contains("Henry Ashdown") and view.choice_button(HENRY).text.contains("has a question"),
-		"each visitor is named, with what they are there for")
-	await _press_visible(view.choice_button(HENRY), true)
+	t._check(doorway.is_open() and doorway.mode == DoorwayView.Mode.CHOOSER and doorway.choice_button(EDITH) != null
+		and doorway.choice_button(HENRY) != null and session.seated_case_id() == &"" and not view.is_open(),
+		"with two visitors the door asks whom to see; nobody is seated yet")
+	t._check(doorway.choice_button(HENRY).text.contains("Henry Ashdown") and doorway.choice_button(HENRY).text.contains("has a question")
+		and doorway.choice_portrait(HENRY).character_id() == HENRY_VISITOR and doorway.choice_portrait(EDITH).character_id() == EDITH_VISITOR,
+		"each visitor is named, with their portrait and what they are there for")
+	await _press_visible(doorway.choice_button(HENRY), true)
 	await t._frames(1)
-	t._check(view.mode == VisitorView.Mode.ARRIVAL and view.case_id() == HENRY and view.dialogue_text() == _library.inquiry(HENRY).opening_dialogue
-		and (view.get_node("%Initials") as Label).text == "HA" and session.seated_case_id() == HENRY,
-		"a touch tap seats Henry Ashdown across the desk with his question")
-	t._check(view.seated_figure().is_visible_in_tree() and view.others_button().visible,
-		"he is drawn seated, and someone else can be seen instead")
-	t._check(not office.open_visitor_for(EDITH) and session.seated_case_id() == HENRY, "only one visitor sits across the desk at a time")
+	t._check(doorway.mode == DoorwayView.Mode.DOORWAY and doorway.case_id() == HENRY and doorway.portrait().character_id() == HENRY_VISITOR
+		and doorway.speech_text() == _library.inquiry(HENRY).doorway_dialogue and session.is_at_door(HENRY) and session.seated_case_id() == &"",
+		"a touch tap opens the door to Henry Ashdown: his portrait and brief request, not yet seated")
+	t._check(doorway.others_button() != null and doorway.invite_button() != null and doorway.defer_button() != null,
+		"he can be invited in or asked to come another time, and someone else can be seen instead")
+	await _press_visible(doorway.others_button())
+	t._check(doorway.mode == DoorwayView.Mode.CHOOSER and _door(session) == [EDITH, HENRY], "\"Someone else\" returns to the choice; both wait")
+	await _press_visible(doorway.choice_button(HENRY))
+	await _press_visible(doorway.invite_button())
+	await t._frames(2)
+	t._check(view.is_open() and view.mode == VisitorView.Mode.ARRIVAL and view.case_id() == HENRY and session.seated_case_id() == HENRY
+		and office.seated_figure_id() == HENRY_VISITOR and view.dialogue_text() == _library.inquiry(HENRY).opening_dialogue
+		and not session.is_received(HENRY), "invited in, Henry sits across the desk and sets out his question; nothing is received")
+	t._check(not office.answer_door_for(EDITH) and session.seated_case_id() == HENRY, "only one visitor sits across the desk at a time")
 	t._click(t._centre(view.close_button()))
-	t._check(not view.is_open() and not session.is_received(HENRY) and office.door.state == OfficeDoor.State.KNOCKING
-		and _door(session) == [EDITH, HENRY], "\"Not now\" sends him back to wait at the door, unreceived and in his place")
+	await t._frames(1)
+	t._check(view.mode == VisitorView.Mode.DEPARTING and not session.is_received(HENRY) and session.is_deferred_away(HENRY)
+		and session.knows_contact(HENRY_VISITOR) and view.dialogue_text().contains(_library.character(HENRY_VISITOR).contact.via)
+		and view.note_text().contains("telephone"), "\"Not now\": he leaves word of how to reach him and goes home, unreceived")
+	t._click(t._centre(view.close_button()))
+	t._check(not view.is_open() and office.visitor_chair.is_empty() and office.door.state == OfficeDoor.State.KNOCKING
+		and _door(session) == [EDITH], "the chair is empty again; Edith still waits at the door")
 	t._click(t._centre(office.door))
 	await t._frames(2)
-	await _press_visible(view.choice_button(HENRY))
-	t._click(t._centre(view.others_button()))
+	t._check(doorway.mode == DoorwayView.Mode.DOORWAY and doorway.case_id() == EDITH, "with one visitor left, the door opens on her")
+	await _press_visible(doorway.invite_button())
 	await t._frames(2)
-	t._check(view.mode == VisitorView.Mode.CHOOSER and session.seated_case_id() == &"" and _door(session) == [EDITH, HENRY],
-		"\"See someone else\" sends him out to wait and returns to the choice")
-	await _press_visible(view.choice_button(EDITH))
 	t._click(t._centre(view.primary_button()))
 	await t._frames(1)
 	t._check(session.is_received(EDITH) and not session.is_received(HENRY) and view.mode == VisitorView.Mode.DEPARTING,
 		"Edith's inquiry is received on its own, and she leaves")
 	t._click(t._centre(view.close_button()))
-	t._click(t._centre(office.door))
-	await t._frames(2)
-	t._check(view.mode == VisitorView.Mode.ARRIVAL and view.case_id() == HENRY, "with one visitor left, the door seats him directly")
+
+	# Henry was never received, but left a way to reach him: a first consultation.
+	t._click(t._centre(office.telephone))
+	await t._frames(1)
+	var phone := office.telephone_view
+	t._check(phone.request_button(HENRY) != null and phone.request_button(HENRY).text.contains("tell you about it")
+		and phone.request_button(EDITH) != null and phone.request_button(EDITH).text.contains("come back about")
+		and phone.displayed_text().contains("not yet taken on"), "the telephone tells a first consultation from a return visit")
+	await t.click_visible(phone.request_button(HENRY))
+	t._check(session.visit_stage(HENRY) == ProgressState.VISIT_ARRIVING and not session.is_received(HENRY)
+		and session.request_visit(HENRY) == GameSession.ReturnRequest.ALREADY_EXPECTED, "the call makes an appointment, once; nothing is received")
+	t._click(t._centre(phone.close_button()))
+	await t.arrive_all(office)
+	await t.answer_and_invite(office, HENRY)
 	t._click(t._centre(view.primary_button()))
 	await t._frames(1)
 	t._check(session.is_received(HENRY) and session.selected_case_id() == EDITH and view.note_text().contains("still going to Kell's Crossing"),
 		"taking on the second inquiry says research still goes to the first")
 	view.close()
 	t._check(office.door.state == OfficeDoor.State.QUIET and session.is_visitor_away(EDITH) and session.is_visitor_away(HENRY)
-		and session.known_contacts() == [_library.inquiry(EDITH).visitor_id, HENRY_VISITOR], "both have gone home, leaving their contacts")
+		and session.progress.deferred_cases.is_empty() and session.known_contacts() == [HENRY_VISITOR, EDITH_VISITOR],
+		"both have gone home, leaving their contacts")
 
 	office.open_notebook()
 	await t._frames(1)
@@ -697,7 +723,6 @@ func _test_two_visitors_in_office() -> void:
 	# The telephone: asking Henry back (twice: once is enough), then Edith.
 	t._click(t._centre(office.telephone))
 	await t._frames(1)
-	var phone := office.telephone_view
 	t._check(phone.is_open() and phone.request_button(EDITH) != null and phone.request_button(HENRY) != null,
 		"the telephone lists both contacts, each with their open inquiry")
 	await t.click_visible(phone.request_button(HENRY))
@@ -712,9 +737,11 @@ func _test_two_visitors_in_office() -> void:
 	await t.arrive_all(office)
 	t._click(t._centre(office.door))
 	await t._frames(2)
-	t._check(view.mode == VisitorView.Mode.CHOOSER and view.choice_button(HENRY).text.contains("has come back about"),
+	t._check(doorway.mode == DoorwayView.Mode.CHOOSER and doorway.choice_button(HENRY).text.contains("has come back about"),
 		"returning visitors are offered by what they came back about")
-	await _press_visible(view.choice_button(HENRY))
+	await _press_visible(doorway.choice_button(HENRY))
+	t._check(doorway.speech_text().contains("An Honest Measure") and session.is_at_door(HENRY), "at the door, Henry says what he has come back about")
+	await _press_visible(doorway.invite_button())
 	await t._frames(1)
 	t._check(view.is_open() and view.mode == VisitorView.Mode.OPEN and view.case_id() == HENRY and session.seated_case_id() == HENRY,
 		"choosing Henry seats Henry, for his own inquiry, not whoever is first at the door")
@@ -954,14 +981,27 @@ func _test_two_inquiry_loop_at_size(window_size: Vector2i) -> void:
 	for case_id: StringName in [HENRY, EDITH]:
 		t._click(t._to_window(t._centre(office.door)))
 		await t._frames(2)
-		var chose := office.visitor_view.mode == VisitorView.Mode.CHOOSER
+		var doorway := office.doorway_view
+		var chose := doorway.mode == DoorwayView.Mode.CHOOSER
 		if chose:
-			await _press_visible(office.visitor_view.choice_button(case_id), false, true)
+			await _press_visible(doorway.choice_button(case_id), false, true)
 			await t._frames(1)
+		var invite := doorway.invite_button()
+		t._check(doorway.case_id() == case_id and invite != null and t._inside(invite.get_global_rect(), screen)
+			and t._inside(doorway.defer_button().get_global_rect(), screen) and t._inside(doorway.close_button().get_global_rect(), screen)
+			and t._inside(doorway.portrait().get_global_rect(), screen)
+			and (not chose or t._inside(doorway.others_button().get_global_rect(), screen)),
+			"the doorway's portrait and choices are on screen at %s" % window_size)
+		if invite == null:
+			return
+		t._click(t._to_window(t._centre(invite)))
+		await t._frames(2)
 		var take := office.visitor_view.primary_button()
+		var chair := office.visitor_chair.get_global_rect()
 		t._check(office.visitor_view.case_id() == case_id and t._inside(take.get_global_rect(), screen)
-			and (not chose or t._inside(office.visitor_view.others_button().get_global_rect(), screen)),
-			"the visitor's buttons are on screen at %s" % window_size)
+			and t._inside(office.visitor_view.close_button().get_global_rect(), screen) and t._inside(chair, screen)
+			and not office.visitor_view.panel().get_global_rect().intersects(chair) and office.seated_figure_id() != &"",
+			"seated, the visitor stays in view beside the consultation, whose buttons are on screen at %s" % window_size)
 		t._click(t._to_window(t._centre(take)))
 		await t._frames(1)
 		t._click(t._to_window(t._centre(office.visitor_view.close_button())))
@@ -1112,11 +1152,7 @@ func _two_received(office: HistorianOffice) -> void:
 	await _advance(office)
 	await t.arrive_all(office)
 	for case_id: StringName in [EDITH, HENRY]:
-		office.open_visitor()
-		await t._frames(2)
-		if office.visitor_view.mode == VisitorView.Mode.CHOOSER:
-			await _press_visible(office.visitor_view.choice_button(case_id))
-			await t._frames(2)
+		await t.answer_and_invite(office, case_id)
 		t._click(t._centre(office.visitor_view.primary_button()))
 		await t._frames(1)
 		office.visitor_view.close()

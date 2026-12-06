@@ -11,6 +11,7 @@
   },
   "task_summary": "Where was \"Kell's Crossing\", and why did it keep the children from across the water away from school for a whole week one spring?",
   "opening_dialogue": "Good afternoon. I teach at the little school by the lake, and I'm writing a short history of the valley for my pupils.\n\nOur old school logbook says that one spring the children from across the water missed a whole week of lessons \"on account of Kell's Crossing\". No map I can find shows a Kell's Crossing. My family always said it must have been the lake ferry.\n\nCould you find out where Kell's Crossing was, and why it kept those children away for so long? I'd like to see what the records say, and the place on the map.",
+  "doorway_dialogue": "Good afternoon. Is this the professor's office? I teach at the school down by the lake, and I have a question about an old place name that nobody can explain to me.",
   "waiting_dialogue": "I came up as soon as I had your message. I'd rather have the right answer than a quick one, so show me the pages you've found and the place on the map, and we'll see.",
   "validation": {
     "type": "evidence_and_location",

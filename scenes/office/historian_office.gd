@@ -15,7 +15,9 @@ extends Control
 ##   the tray) or take it to the desk.
 ## - Telephone -> TelephoneView: known contacts; ask an open inquiry's visitor back.
 ## - Wall map -> MapView, calendar -> CalendarView, notebook -> ResearchNotebook,
-##   door -> VisitorView (one seated visitor at a time).
+##   door -> DoorwayView (whoever is at the door; a chooser when several are).
+## - An invited visitor sits in the visitor's chair across the desk, in this home
+##   view; VisitorView lays the consultation beside them (one at a time).
 ## - A book or letter on the desk -> its reader, which returns to the desk.
 ## One view is open at a time; everything beneath it is inert (pointer and focus).
 ## Which view is open, and what it returns to, is saved and restored.
@@ -25,11 +27,19 @@ extends Control
 ## storage with "Put away". Stacking order and positions are saved.
 ##
 ## Visitors. An expected visitor's arrival is presented only at the desk (see
-## ArrivalDirector): a profile passes the window, then a knock; the door shows it
-## until answered. Answering seats them across the desk. A first visitor brings a
-## question: take it on (they leave their contact and go home) or "Not now" (they
-## wait at the door). An open inquiry's visitor comes back only when telephoned; at
-## that return consultation the player presents findings (or not), and they leave.
+## ArrivalDirector): their own profile passes the window, then a knock; the door shows
+## it until answered. Answering the door shows them on the threshold (portrait, name,
+## a brief greeting); it changes nothing. "Invite … in" seats them: the doorway fades,
+## and the home view returns with them already in the chair across the desk (no
+## walking, no camera move). "Another time" sends them home; a first-time visitor
+## leaves word of how to reach them, unreceived. Seated, a first visitor sets out
+## their question: take it on (received; they leave their contact and go home) or
+## "Not now" (they leave word and go home). Visitors not yet heard and open inquiries'
+## visitors come back only when telephoned, through the same window, knock and
+## doorway; at a return consultation the player presents findings (or not), and they
+## leave. When a visitor leaves, the chair is empty again and the desk is as it was.
+## Fades are presentation only: every state change happens at once, before them, so a
+## restart mid-fade simply shows the result.
 ##
 ## Placement of fixtures is scene data (anchors in historian_office.tscn), so it can
 ## be rearranged around future artwork; no rule depends on where anything is drawn.
@@ -45,8 +55,9 @@ extends Control
 ##   --save=user://name.json                use this save slot instead of the
 ##                                          ordinary one (also saves overrides)
 ##   --no-save                              play without reading or writing a save
-##   --arrival-seconds=N                    seconds from a visitor passing the
-##                                          window to the knock (default 10)
+##   --arrival-seconds=N                    a visitor's whole arrival, from their
+##                                          profile appearing at the window to the
+##                                          knock (default 7.5: pass, then 4 s)
 ##   --fast-arrivals                        the same, 2 seconds (for playtesting)
 
 ## Emitted when the player inspects a map location. This is not a findings answer.
@@ -59,7 +70,12 @@ const VIEW_NONE := WorkspaceState.VIEW_NONE
 const VIEW_SHELF := WorkspaceState.VIEW_SHELF
 const VIEW_INBOX := WorkspaceState.VIEW_INBOX
 const VIEW_VISITOR := WorkspaceState.VIEW_VISITOR
+const VIEW_DOORWAY := WorkspaceState.VIEW_DOORWAY
 
+## Seconds for the gentle fade from the doorway to the visitor seated across the desk
+## (and for the chair emptying when they leave). 0 shows the result at once; the test
+## runner sets that, and checks the fade itself separately.
+static var transition_seconds := 0.6
 ## False makes every office refuse the ordinary slot, whatever its settings: the
 ## test runner clears it first thing, so no test can read or write player progress.
 ## Isolated slots (any other path) still work.
@@ -94,6 +110,13 @@ var _pending_notice: Callable
 var _notice_actions: Array[Callable] = [Callable(), Callable()]
 ## Old save files that "Start over" has moved to a set-aside path in this session.
 var _reset_kept: PackedStringArray = []
+## A fade between the doorway, the seated visitor and the empty chair is running.
+var _transition: Tween
+## The clean-up of the fade under way (called even if another fade replaces it).
+var _transition_done := Callable()
+## The visitor whose figure stays in the chair while they say goodbye (they have
+## already left as far as the rules are concerned), or null.
+var _departing: CharacterData
 
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var reader: BookReader = %Reader
@@ -102,6 +125,8 @@ var _reset_kept: PackedStringArray = []
 @onready var door: OfficeDoor = %Door
 @onready var notebook_button: Button = %NotebookButton
 @onready var visitor_view: VisitorView = %VisitorView
+@onready var doorway_view: DoorwayView = %DoorwayView
+@onready var visitor_chair: VisitorChair = %VisitorChair
 @onready var notebook: ResearchNotebook = %Notebook
 @onready var calendar: OfficeCalendar = %Calendar
 @onready var calendar_view: CalendarView = %CalendarView
@@ -154,12 +179,17 @@ func _ready() -> void:
 	inbox_view.closed.connect(_on_close_up_closed.bind(correspondence_tray))
 	telephone_view.return_requested.connect(_on_return_requested)
 	telephone_view.closed.connect(_on_close_up_closed.bind(telephone))
+	visitor_view.spotlight = visitor_chair
 	visitor_view.receive_requested.connect(_on_receive_requested)
+	visitor_view.defer_requested.connect(_on_consultation_deferred)
 	visitor_view.submit_requested.connect(_on_submit_requested)
 	visitor_view.notebook_requested.connect(_open_notebook_from_visitor)
 	visitor_view.closed.connect(_on_visitor_closed)
-	visitor_view.visitor_chosen.connect(open_visitor_for)
-	visitor_view.chooser_requested.connect(_on_see_someone_else)
+	doorway_view.visitor_chosen.connect(answer_door_for)
+	doorway_view.chooser_requested.connect(_show_visitor_chooser)
+	doorway_view.invite_requested.connect(invite_in)
+	doorway_view.defer_requested.connect(_on_doorway_deferred)
+	doorway_view.closed.connect(_on_doorway_closed)
 	calendar.pressed.connect(open_calendar)
 	calendar_view.advance_requested.connect(_on_advance_requested)
 	calendar_view.closed.connect(_on_close_up_closed.bind(calendar))
@@ -236,7 +266,17 @@ func selected_location() -> Dictionary:
 func is_modal_open() -> bool:
 	return reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
-		or _diagnostics.visible or _save_notice.visible
+		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible
+
+
+## A fade between the doorway, the seated visitor and the empty chair is under way.
+func is_transitioning() -> bool:
+	return _transition != null and _transition.is_valid() and _transition.is_running()
+
+
+## Whose figure is in the visitor's chair across the desk (&"" when it is empty).
+func seated_figure_id() -> StringName:
+	return visitor_chair.seated().character_id()
 
 
 ## The home view: the desk, with no other view or notice open.
@@ -386,35 +426,71 @@ func open_notebook() -> bool:
 
 # --- Actions: visitors --------------------------------------------------------------
 
-## Answers the door: the seated visitor if there is one, the one visitor waiting, a
-## choice of whom to see when several are waiting, or an empty corridor.
+## Answers the door: the one visitor waiting, a choice of whom to see when several
+## are waiting, or an empty corridor. Answering changes nothing about anyone. (With a
+## visitor seated, their consultation is shown instead; it is normally already open.)
 func open_visitor() -> bool:
 	if is_modal_open():
 		return false
 	if session.seated_case_id() != &"":
-		return open_visitor_for(session.seated_case_id())
+		return show_seated_visitor()
 	var visitors := session.visitors_at_door()
 	if visitors.size() == 1:
-		return open_visitor_for(visitors[0].id)
+		return answer_door_for(visitors[0].id)
 	_set_office_interactive(false)
 	if visitors.is_empty():
-		visitor_view.show_empty()
+		doorway_view.show_empty()
 	else:
 		_show_visitor_chooser()
 	return true
 
 
-## Seats a visitor waiting at the door across the desk (from the door, the chooser
-## or a restart), or shows the visitor already seated. Refuses anyone else, and
-## anyone while another visitor is seated.
-func open_visitor_for(case_id: StringName) -> bool:
-	if session.content.inquiry(case_id) == null:
+## Opens the door to one visitor waiting there (from the door, the chooser or a
+## restart): their portrait, name and greeting, and the choice to invite them in or
+## ask them to come another time. Refuses anyone not at the door, and while someone
+## is seated.
+func answer_door_for(case_id: StringName) -> bool:
+	var inquiry := session.content.inquiry(case_id)
+	if inquiry == null or not session.is_at_door(case_id) or session.seated_case_id() != &"":
 		return false
-	if is_modal_open() and not visitor_view.is_open():
-		return false
-	if not session.seat_visitor(case_id):
+	if is_modal_open() and not (doorway_view.is_open() and not is_transitioning()):
 		return false
 	_set_office_interactive(false)
+	var person := session.content.character(inquiry.visitor_id)
+	doorway_view.show_doorway(inquiry, person, _doorway_speech(inquiry), session.is_received(case_id), _others_at_door(case_id))
+	session.set_open_view(VIEW_DOORWAY, case_id)
+	return true
+
+
+## "Invite … in" at the doorway: the visitor is seated at once (the only state change),
+## then the doorway fades and the home view returns with them already in the chair
+## across the desk, and their consultation opens beside them. Repeating it changes
+## nothing.
+func invite_in(case_id: StringName) -> bool:
+	if not doorway_view.is_open() or doorway_view.case_id() != case_id or is_transitioning():
+		return false
+	if not session.invite_in(case_id):
+		return false
+	doorway_view.set_busy(true)
+	# The consultation appears partway through the fade; it takes no input until the
+	# fade has finished (pointer, touch, keyboard and Escape alike).
+	visitor_view.set_busy(true)
+	var inquiry := session.content.inquiry(case_id)
+	var person := session.content.character(inquiry.visitor_id)
+	_refresh_inquiry_ui()
+	_departing = null
+	visitor_chair.seated().show_character(person)
+	_fade(_invitation_step, _finish_invitation)
+	return true
+
+
+## Shows the consultation with the visitor already seated (after a restart, or a
+## notice), with them in the chair. Refuses when nobody is seated.
+func show_seated_visitor() -> bool:
+	if session.seated_case_id() == &"" or (is_modal_open() and not visitor_view.is_open()):
+		return false
+	_set_office_interactive(false)
+	_render_chair()
 	_show_seated()
 	_refresh_inquiry_ui()
 	return true
@@ -561,7 +637,8 @@ func _reset_failure_text(reset: SaveStore.ResetResult) -> String:
 
 
 ## Reopens the saved view, and the view it returns to. A seated visitor is always
-## shown: they sit across the desk until the consultation ends.
+## shown: they sit across the desk until the consultation ends. Nothing is faded on a
+## restart: the room simply is as it was.
 func _restore_open_view() -> void:
 	var view := session.workspace.open_view
 	var resource_id := session.workspace.open_view_id
@@ -581,12 +658,14 @@ func _restore_open_view() -> void:
 			open_map()
 		WorkspaceState.VIEW_NOTEBOOK:
 			if from == VIEW_VISITOR and seated != &"":
-				open_visitor_for(seated)
+				show_seated_visitor()
 				_open_notebook_from_visitor()
 			else:
 				open_notebook()
 		WorkspaceState.VIEW_VISITOR:
-			open_visitor_for(resource_id)
+			show_seated_visitor()
+		VIEW_DOORWAY:
+			answer_door_for(resource_id)
 		VIEW_SHELF:
 			open_shelf()
 		VIEW_INBOX:
@@ -599,7 +678,8 @@ func _restore_open_view() -> void:
 		shelf_view.close()
 		inbox_view.close()
 		telephone_view.close()
-		open_visitor_for(seated)
+		doorway_view.hide()
+		show_seated_visitor()
 
 
 func _populate(library: LibraryLoader.Result) -> void:
@@ -643,6 +723,7 @@ func _start_arrivals() -> void:
 ## Renders everything in the room from the session.
 func _render_room() -> void:
 	_render_desk()
+	_render_chair()
 	_render_markers()
 	if _map:
 		wall_map.visible = session.is_available(_map.id)
@@ -829,7 +910,19 @@ func _on_knocked(_case_id: StringName) -> void:
 		_knock_player.play()
 
 
-## Shows the seated visitor: an initial consultation, or a return consultation.
+## What a visitor says on the threshold: their authored greeting on a first visit, or
+## that they have come back (asked by telephone).
+func _doorway_speech(inquiry: CaseData) -> String:
+	if session.is_received(inquiry.id):
+		return "Good day again. I had your message about “%s”, so here I am." % inquiry.title
+	if session.is_deferred(inquiry.id):
+		return "Good day again. I had your message, so I've come back. Have you time to hear my question now?"
+	if not inquiry.doorway_dialogue.is_empty():
+		return inquiry.doorway_dialogue
+	return "Good day. I have a question I hoped someone here might help me with."
+
+
+## Shows the consultation with the seated visitor: an initial or a return consultation.
 func _show_seated(note := "") -> void:
 	var case_id := session.seated_case_id()
 	var inquiry := session.content.inquiry(case_id)
@@ -838,8 +931,82 @@ func _show_seated(note := "") -> void:
 		var greeting := inquiry.waiting_dialogue if not inquiry.waiting_dialogue.is_empty() else inquiry.task_summary
 		visitor_view.show_open(session, inquiry, visitor, greeting, note)
 	else:
-		visitor_view.show_arrival(inquiry, visitor, _others_at_door(case_id))
+		visitor_view.show_arrival(inquiry, visitor)
 	session.set_open_view(VIEW_VISITOR, case_id)
+
+
+func _invitation_step(weight: float) -> void:
+	doorway_view.modulate.a = clampf(1.0 - weight * 2.0, 0.0, 1.0)
+	visitor_chair.seated().modulate.a = clampf(weight * 1.6 - 0.3, 0.0, 1.0)
+	visitor_view.modulate.a = clampf(weight * 2.5 - 1.5, 0.0, 1.0)
+	if weight >= 0.5 and doorway_view.visible:
+		doorway_view.hide()
+		if session.seated_case_id() != &"":
+			_show_seated()
+
+
+func _finish_invitation() -> void:
+	_transition = null
+	_transition_done = Callable()
+	doorway_view.modulate.a = 1.0
+	visitor_view.modulate.a = 1.0
+	visitor_chair.seated().modulate.a = 1.0
+	if doorway_view.visible:
+		doorway_view.hide()
+	if session.seated_case_id() != &"" and not visitor_view.is_open() and not notebook.is_open():
+		_show_seated()
+	visitor_view.set_busy(false)
+
+
+## Runs `step` from 0 to 1 over the transition time, then `done`; at once when the
+## time is 0. Presentation only: the state has already changed. A fade still running
+## is finished at once first, so its clean-up (re-enabling input) always happens.
+func _fade(step: Callable, done: Callable) -> void:
+	if _transition and _transition.is_valid():
+		_transition.kill()
+		_transition = null
+		if _transition_done.is_valid():
+			var unfinished := _transition_done
+			_transition_done = Callable()
+			unfinished.call()
+	_transition_done = done
+	if transition_seconds <= 0.0 or not is_inside_tree():
+		_transition_done = Callable()
+		step.call(1.0)
+		done.call()
+		return
+	_transition = create_tween()
+	_transition.tween_method(step, 0.0, 1.0, transition_seconds)
+	_transition.tween_callback(done)
+
+
+## The chair shows whoever is seated, or the visitor still saying goodbye; otherwise
+## it is empty.
+func _render_chair() -> void:
+	var seated := session.seated_case_id()
+	if seated != &"":
+		visitor_chair.seated().show_character(session.content.character(session.content.inquiry(seated).visitor_id))
+	elif _departing:
+		visitor_chair.seated().show_character(_departing)
+	else:
+		visitor_chair.seated().clear()
+	visitor_chair.seated().modulate.a = 1.0
+
+
+## The visitor has gone (or the consultation closed): the figure fades from the chair
+## and the desk is the player's again, exactly as it was.
+func _empty_chair() -> void:
+	_departing = null
+	_fade(func(weight: float) -> void: visitor_chair.seated().modulate.a = 1.0 - weight, _finish_departure)
+
+
+func _finish_departure() -> void:
+	_transition = null
+	_transition_done = Callable()
+	_render_chair()
+	if not is_modal_open():
+		_set_office_interactive(true)
+		door.grab_focus(true)
 
 
 ## How many other visitors are at the door besides this one.
@@ -850,53 +1017,99 @@ func _others_at_door(case_id: StringName) -> int:
 func _show_visitor_chooser() -> void:
 	var entries: Array[Dictionary] = []
 	for inquiry in session.visitors_at_door():
-		var visitor := session.content.character(inquiry.visitor_id)
+		var person := session.content.character(inquiry.visitor_id)
+		if person == null:
+			continue
 		entries.append({
 			"case_id": inquiry.id,
-			"name": visitor.name if visitor else "A visitor",
-			"role": visitor.role if visitor else "",
+			"character": person,
 			"arriving": not session.is_received(inquiry.id),
 			"title": inquiry.title,
 		})
-	visitor_view.show_chooser(entries)
+	_set_office_interactive(false)
+	doorway_view.show_chooser(entries)
 	session.set_open_view(VIEW_NONE)
 
 
-## "See someone else" at an initial consultation: this visitor steps out to wait,
-## and the player chooses whom to see.
-func _on_see_someone_else() -> void:
-	var seated := session.seated_case_id()
-	if seated != &"" and not session.defer_consultation(seated):
-		return
-	_refresh_inquiry_ui()
-	_show_visitor_chooser()
-
-
-func _on_receive_requested(case_id: StringName) -> void:
-	var inquiry := session.content.inquiry(case_id)
-	var visitor := session.content.character(inquiry.visitor_id)
-	if not session.receive_case(case_id):
-		return
-	_refresh_inquiry_ui()
+## How the office can send word to this person, as they write it down.
+func _contact_lines(visitor: CharacterData) -> PackedStringArray:
 	var lines: PackedStringArray = ["Before leaving, %s writes down how the office can send word:" % visitor.name, ""]
 	if visitor.contact:
 		lines.append(visitor.contact.via + (". Ask the operator for %s." % visitor.contact.number if not visitor.contact.number.is_empty() else "."))
 		lines.append(visitor.contact.instructions)
+	return lines
+
+
+func _deferred_note(visitor: CharacterData) -> String:
+	return "Their question has not been taken on, and nothing is lost. When you have time to hear it, use the telephone beside the desk to ask %s to come back for a first consultation." % visitor.name
+
+
+## "Another time" at the doorway: the visitor goes home. A first-time visitor leaves
+## word of how to reach them; a returning visitor's inquiry stays open.
+func _on_doorway_deferred(case_id: StringName) -> void:
+	var inquiry := session.content.inquiry(case_id)
+	var returning := session.is_received(case_id)
+	if inquiry == null or not session.defer_at_door(case_id):
+		return
+	_refresh_inquiry_ui()
+	var visitor := session.content.character(inquiry.visitor_id)
+	if returning:
+		doorway_view.show_departing(inquiry, visitor, "Of course. Send word again whenever you're ready.",
+			"%s goes home. The inquiry is still open and your findings are unchanged; telephone when you are ready." % visitor.name)
+	else:
+		doorway_view.show_departing(inquiry, visitor, "\n".join(_contact_lines(visitor)), _deferred_note(visitor))
+
+
+## The doorway was closed: whoever is still at the door keeps waiting.
+func _on_doorway_closed() -> void:
+	if is_transitioning() or visitor_view.is_open():
+		return
+	session.set_open_view(VIEW_NONE)
+	_set_office_interactive(true)
+	_refresh_inquiry_ui()
+	door.grab_focus(true)
+
+
+func _on_receive_requested(case_id: StringName) -> void:
+	if is_transitioning():
+		return
+	var inquiry := session.content.inquiry(case_id)
+	var visitor := session.content.character(inquiry.visitor_id)
+	if not session.receive_case(case_id):
+		return
+	_departing = visitor
+	_refresh_inquiry_ui()
 	var note := "Recorded in your research notebook. Take as long as you need: when you are ready to show your findings, use the telephone beside the desk to ask %s to come back." % visitor.name
 	var selected := session.selected_case_id()
 	if selected != case_id and selected != &"":
 		note += " Your research is still going to %s; to work on this inquiry instead, select it in the notebook, or press \"Switch inquiry\" in a book or on the map." % _case_title(selected)
-	visitor_view.show_departing(inquiry, visitor, "\n".join(lines), note)
+	visitor_view.show_departing(inquiry, visitor, "\n".join(_contact_lines(visitor)), note)
+
+
+## "Not now" at a first consultation: the visitor leaves word and goes home, unreceived.
+func _on_consultation_deferred(case_id: StringName) -> void:
+	if is_transitioning():
+		return
+	var inquiry := session.content.inquiry(case_id)
+	if inquiry == null or not session.defer_consultation(case_id):
+		return
+	var visitor := session.content.character(inquiry.visitor_id)
+	_departing = visitor
+	_refresh_inquiry_ui()
+	visitor_view.show_departing(inquiry, visitor, "\n".join(_contact_lines(visitor)), _deferred_note(visitor))
 
 
 func _on_submit_requested(case_id: StringName) -> void:
+	if is_transitioning():
+		return
 	var inquiry := session.content.inquiry(case_id)
+	var visitor := session.content.character(inquiry.visitor_id)
 	var result := session.submit_findings(case_id)
 	if result.outcome == GameSession.SubmitOutcome.NOT_OPEN or result.outcome == GameSession.SubmitOutcome.NOT_SEATED:
 		return
+	_departing = visitor
 	_refresh_inquiry_ui()
 	_render_markers()
-	var visitor := session.content.character(inquiry.visitor_id)
 	match result.outcome:
 		GameSession.SubmitOutcome.RESOLVED:
 			var items: Array[StringName] = inquiry.effects.unlock_items.duplicate()
@@ -920,9 +1133,9 @@ func _on_submit_requested(case_id: StringName) -> void:
 				"The inquiry is still open, and your findings are unchanged. Telephone %s when you are ready to try again." % visitor.name)
 
 
-## The consultation view closed. A visitor still seated leaves the chair: a first
-## visitor ("Not now") steps out and waits at the door; a returning visitor ("Not
-## yet") goes home until telephoned again.
+## The consultation view closed. A visitor still seated leaves the chair: a returning
+## visitor ("Not yet") goes home until telephoned again; a first visitor (closed
+## without choosing) leaves word and goes home. Then the chair empties.
 func _on_visitor_closed() -> void:
 	var seated := session.seated_case_id()
 	if seated != &"":
@@ -931,16 +1144,15 @@ func _on_visitor_closed() -> void:
 		else:
 			session.defer_consultation(seated)
 	session.set_open_view(VIEW_NONE)
-	_set_office_interactive(true)
 	_refresh_inquiry_ui()
-	door.grab_focus(true)
+	_empty_chair()
 
 
 ## "Open notebook" during a return consultation: the visitor stays seated, and
 ## closing the notebook comes back to them.
 func _open_notebook_from_visitor() -> void:
 	var seated := session.seated_case_id()
-	if seated == &"":
+	if seated == &"" or is_transitioning():
 		return
 	visitor_view.step_away()
 	_notebook_from = VIEW_VISITOR
@@ -949,16 +1161,22 @@ func _open_notebook_from_visitor() -> void:
 	session.set_open_view(WorkspaceState.VIEW_NOTEBOOK, &"", VIEW_VISITOR)
 
 
+## A call from the telephone: a return consultation about an open inquiry, or a
+## first consultation with someone asked to come another time.
 func _on_return_requested(case_id: StringName) -> void:
 	var inquiry := session.content.inquiry(case_id)
 	var visitor := session.content.character(inquiry.visitor_id) if inquiry else null
+	var first := not session.is_received(case_id)
 	var confirmation := ""
-	match session.request_return(case_id):
+	match session.request_visit(case_id):
 		GameSession.ReturnRequest.REQUESTED:
-			confirmation = "Message left: %s. %s will come to the office about “%s”." % [
-				visitor.contact.via, visitor.name, inquiry.title]
+			if first:
+				confirmation = "Message left: %s. %s will come to the office to tell you about their question." % [visitor.contact.via, visitor.name]
+			else:
+				confirmation = "Message left: %s. %s will come to the office about “%s”." % [
+					visitor.contact.via, visitor.name, inquiry.title]
 		GameSession.ReturnRequest.ALREADY_EXPECTED:
-			confirmation = "%s is already coming about “%s”." % [visitor.name, inquiry.title]
+			confirmation = "%s is already coming%s." % [visitor.name, "" if first else " about “%s”" % inquiry.title]
 	telephone_view.show_directory(session, confirmation)
 
 
@@ -1015,6 +1233,10 @@ func _on_advance_requested(from_day: int) -> void:
 	if lines.is_empty():
 		lines.append("Nothing new arrived today.")
 	lines.append("Your inquiries, findings and books are as you left them.")
+	var unheard := session.deferred_away_cases().size()
+	if unheard > 0:
+		lines.append(("Someone you asked to come another time is" if unheard == 1 else "%d people you asked to come another time are" % unheard)
+			+ " waiting to hear from you. The telephone beside the desk can ask them to come.")
 	calendar_view.show_result(session.progress.day, lines)
 
 
@@ -1096,7 +1318,7 @@ func _on_save_notice_pressed(index: int) -> void:
 		action.call()
 	# A visitor seated in the restored game sits across the desk until seen out.
 	if not is_modal_open() and session.seated_case_id() != &"":
-		open_visitor_for(session.seated_case_id())
+		show_seated_visitor()
 
 
 static func _command_line_value(prefix: String, fallback: String) -> String:

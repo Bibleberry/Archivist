@@ -69,7 +69,7 @@ func run() -> void:
 
 func _test_inquiry_content() -> void:
 	t._check(_library.is_ok(), "the demo library with its visitor and inquiry loads cleanly: %s" % "; ".join(_library.errors))
-	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-3",
+	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-4",
 		"the library declares its ID and content version")
 	var visitor := _library.character(VISITOR_ID)
 	t._check(_library.characters.size() == 2 and visitor != null, "the library lists Edith Carrow among its two visitors")
@@ -415,7 +415,7 @@ func _test_session_rules() -> void:
 func _test_save_codec() -> void:
 	var session := _session_in_progress()
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-3",
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-4",
 		"a save records its version, content ID and content version")
 	t._check(encoded.has("progress") and encoded.has("workspace") and not JSON.stringify(encoded).contains("/root"),
 		"progress and workspace are separate records with no node paths")
@@ -673,8 +673,9 @@ func _test_door_and_receipt() -> void:
 	t._check(not office.office_window.is_passer_visible() and session.visit_stage(CASE_ID) == ProgressState.VISIT_ARRIVING
 		and door.state == OfficeDoor.State.QUIET, "away from the desk, the arrival waits: no knock while the notebook is open")
 	office.notebook.close()
-	office.arrivals.advance(ArrivalDirector.DEFAULT_ARRIVAL_SECONDS - 0.5)
-	t._check(door.state == OfficeDoor.State.QUIET, "back at the desk the arrival starts again from the window")
+	office.arrivals.advance(ArrivalDirector.POST_PASS_SECONDS - 0.5)
+	t._check(door.state == OfficeDoor.State.QUIET and not office.office_window.is_passer_visible() and office.arrivals.current_arrival() == CASE_ID,
+		"back at the desk the profile does not pass again; the wait after it resumes")
 	office.arrivals.advance(1.0)
 	await t._frames(1)
 	t._check(door.state == OfficeDoor.State.KNOCKING and (door.get_node("%Badge") as Control).visible and door.knock_count == 1
@@ -697,20 +698,29 @@ func _test_door_and_receipt() -> void:
 	t._key(KEY_ESCAPE)
 	t._check(not office.notebook.is_open() and office.notebook_button.has_focus(), "Escape closes the notebook and returns focus")
 
-	# The visitor: seated at once; not now, then take the inquiry.
+	# The visitor: met at the door, asked to wait, then invited in; take the inquiry.
 	t._click(t._centre(door))
 	await t._frames(1)
+	var doorway := office.doorway_view
 	var view := office.visitor_view
-	t._check(view.is_open() and view.mode == VisitorView.Mode.ARRIVAL and view.seated_figure().visible
-		and session.seated_case_id() == CASE_ID, "answering the door shows the visitor already seated across the desk")
-	t._check(view.dialogue_text() == _library.inquiry(CASE_ID).opening_dialogue
-		and (view.get_node("%VisitorName") as Label).text == "Edith Carrow" and (view.get_node("%Initials") as Label).text == "EC",
-		"the visitor introduces herself and asks her question, with a placeholder portrait")
-	t._click(t._centre(view.close_button()))
-	t._check(not view.is_open() and door.state == OfficeDoor.State.KNOCKING and not session.is_received(CASE_ID) and door.has_focus()
-		and session.visit_stage(CASE_ID) == ProgressState.VISIT_AT_DOOR, "\"Not now\" sends the visitor back to wait at the door, receiving nothing")
+	t._check(doorway.is_open() and doorway.mode == DoorwayView.Mode.DOORWAY and not view.is_open()
+		and session.is_at_door(CASE_ID) and session.seated_case_id() == &"" and office.visitor_chair.is_empty(),
+		"answering the door opens the doorway; the visitor is not yet seated")
+	t._check(doorway.speech_text() == _library.inquiry(CASE_ID).doorway_dialogue and doorway.portrait().character_id() == VISITOR_ID
+		and doorway.displayed_text().contains("Edith Carrow"), "the doorway shows her portrait, name and brief request")
+	t._click(t._centre(doorway.close_button()))
+	t._check(not doorway.is_open() and door.state == OfficeDoor.State.KNOCKING and not session.is_received(CASE_ID) and door.has_focus()
+		and session.visit_stage(CASE_ID) == ProgressState.VISIT_AT_DOOR, "\"Ask them to wait\" leaves the visitor at the door, receiving nothing")
 	t._click(t._centre(door))
 	await t._frames(1)
+	t._click(t._centre(doorway.invite_button()))
+	await t._frames(1)
+	t._check(view.is_open() and view.mode == VisitorView.Mode.ARRIVAL and office.seated_figure_id() == VISITOR_ID
+		and session.seated_case_id() == CASE_ID and not session.is_received(CASE_ID) and not doorway.is_open(),
+		"inviting her in seats her across the desk, without receiving her inquiry")
+	t._check(view.dialogue_text() == _library.inquiry(CASE_ID).opening_dialogue
+		and (view.get_node("%VisitorName") as Label).text == "Edith Carrow",
+		"seated, she introduces herself and sets out her question")
 	t._click(t._centre(view.primary_button()))
 	await t._frames(1)
 	var contact := _library.character(VISITOR_ID).contact
@@ -946,8 +956,9 @@ func _test_submission_flow() -> void:
 	office.map_view.close()
 	t._click(t._centre(office.door))
 	await t._frames(1)
-	t._check(view.mode == VisitorView.Mode.EMPTY and not view.primary_button().visible, "the door now opens on an empty corridor")
-	view.close()
+	t._check(office.doorway_view.mode == DoorwayView.Mode.EMPTY and office.doorway_view.invite_button() == null and not view.is_open(),
+		"the door now opens on an empty corridor")
+	office.doorway_view.close()
 	office.open_notebook()
 	var text := office.notebook.displayed_text()
 	t._check(text.contains("Kell's Crossing (resolved)") and text.contains("The findings you presented")
@@ -971,11 +982,11 @@ func _test_modal_isolation() -> void:
 	for opener: Callable in [office.open_visitor, office.open_notebook]:
 		opener.call()
 		await t._frames(1)
-		var which := "visitor view" if office.visitor_view.is_open() else "notebook"
+		var which := "doorway" if office.doorway_view.is_open() else "notebook"
 		t._drag(t._centre(book), Vector2(120, 40))
 		t._click(t._centre(office.bookcase))
 		t._click(t._centre(office.wall_map))
-		var open_count := int(office.visitor_view.is_open()) + int(office.notebook.is_open())
+		var open_count := int(office.doorway_view.is_open()) + int(office.notebook.is_open()) + int(office.visitor_view.is_open())
 		t._check(book.position == spot and not office.shelf_view.is_open() and not office.map_view.is_open() and not office.reader.is_open()
 			and open_count == 1, "pointer input over the %s reaches nothing in the office" % which)
 		t._check(not office.open_book(HANDLING) and not office.open_map() and not office.open_visitor() and not office.open_notebook()
@@ -1003,7 +1014,7 @@ func _test_modal_isolation() -> void:
 	t._click(t._centre(office.door))
 	t._click(t._centre(office.notebook_button))
 	t._click(t._centre(office.telephone))
-	t._check(not office.visitor_view.is_open() and not office.notebook.is_open() and not office.telephone_view.is_open(),
+	t._check(not office.doorway_view.is_open() and not office.notebook.is_open() and not office.telephone_view.is_open(),
 		"the door, notebook and telephone do not react under the reader")
 	office.reader.close()
 	await t._free(office)
@@ -1252,9 +1263,20 @@ func _test_loop_at_size(window_size: Vector2i) -> void:
 	t._touch(t._to_window(t._centre(office.door)), true)
 	t._touch(t._to_window(t._centre(office.door)), false)
 	await t._frames(2)
+	var doorway := office.doorway_view
+	t._check(doorway.is_open() and doorway.invite_button() != null and t._inside(doorway.invite_button().get_global_rect(), screen)
+		and t._inside(doorway.defer_button().get_global_rect(), screen) and t._inside(doorway.portrait().get_global_rect(), screen),
+		"the door opens by touch, with her portrait and both choices on screen at %s" % window_size)
+	if doorway.invite_button() == null:
+		await t._free(office)
+		return
+	t._touch(t._to_window(t._centre(doorway.invite_button())), true)
+	t._touch(t._to_window(t._centre(doorway.invite_button())), false)
+	await t._frames(2)
 	var view := office.visitor_view
-	t._check(view.is_open() and t._inside(view.primary_button().get_global_rect(), screen) and t._inside(view.close_button().get_global_rect(), screen),
-		"the visitor's buttons are on screen at %s" % window_size)
+	t._check(view.is_open() and t._inside(view.primary_button().get_global_rect(), screen) and t._inside(view.close_button().get_global_rect(), screen)
+		and office.seated_figure_id() == VISITOR_ID and not view.panel().get_global_rect().intersects(office.visitor_chair.get_global_rect()),
+		"invited in by touch, she sits in view beside the consultation, whose buttons are on screen at %s" % window_size)
 	t._click(t._to_window(t._centre(view.primary_button())))
 	await t._frames(2)
 	t._check(office.session.is_received(CASE_ID) and t._inside(view.close_button().get_global_rect(), screen), "the inquiry is taken by touch at %s" % window_size)
@@ -1361,10 +1383,7 @@ func _session_in_progress() -> GameSession:
 ## Lets the visitor arrive, answers the door, takes on the inquiry and sees her out.
 func _receive_through_door(office: HistorianOffice) -> void:
 	await t.arrive_all(office)
-	t._click(t._centre(office.door))
-	await t._frames(1)
-	if office.visitor_view.mode == VisitorView.Mode.CHOOSER:
-		await t.click_visible(office.visitor_view.choice_button(CASE_ID))
+	await t.answer_and_invite(office, CASE_ID)
 	t._click(t._centre(office.visitor_view.primary_button()))
 	await t._frames(1)
 	t._click(t._centre(office.visitor_view.close_button()))

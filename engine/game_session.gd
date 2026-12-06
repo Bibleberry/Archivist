@@ -32,17 +32,26 @@ extends RefCounted
 ##   event IDs are recorded with the effects in the same transition, so a restart
 ##   never repeats them.
 ## - Visitor presence is separate from inquiry state (ProgressState.visits). At the
-##   same checkpoints, each eligible visitor case that has not been received and is
-##   not yet expected becomes expected (in manifest order), so it is never lost even
-##   if its predicate later stops holding. An expected visitor is announced (knocks)
-##   only when the office presents the arrival; they then wait at the door until the
-##   player answers. One visitor is seated at a time. An initial consultation ends
-##   with receipt (the visitor leaves their contact details and goes home) or a
-##   deferral (they step out and wait at the door). An open inquiry's visitor is away
-##   until the player telephones a known contact to ask them back, which neither
-##   checks nor reveals anything about the findings; they then arrive like anyone
-##   else. A seated returning visitor leaves after the findings are presented
-##   (whatever the outcome) or when the player sees them out.
+##   same checkpoints, each eligible visitor case that has not been received, is not
+##   deferred and is not yet expected becomes expected (in manifest order), so it is
+##   never lost even if its predicate later stops holding. An expected visitor is
+##   announced (knocks) only when the office presents the arrival; they then wait at
+##   the door until the player answers.
+## - Answering the door changes nothing: the doorway shows a visitor still at the
+##   door. From there the player invites them in (they are seated; one at a time) or
+##   asks them to come another time (they go home). Seating is not receipt: at an
+##   initial consultation the player takes on the inquiry (it is received, the
+##   visitor's contact becomes known, and they go home) or defers it (they go home).
+##   A visitor deferred before receipt, at the door or in the chair, leaves their
+##   contact: the case is deferred, unreceived, and never expected again on its own;
+##   the telephone can arrange a first consultation, which brings them back to the
+##   door like anyone else. Knowing a contact never receives an inquiry.
+## - An open inquiry's visitor is away until the player telephones a known contact
+##   to ask them back, which neither checks nor reveals anything about the findings;
+##   they then arrive like anyone else. Deferred at the door, they go home again with
+##   the inquiry still open. A seated returning visitor leaves after the findings are
+##   presented (whatever the outcome) or when the player sees them out. Calls are
+##   idempotent: a visitor already coming, waiting or seated stays as they are.
 ## - Findings belong to one received, unresolved inquiry each. Research actions
 ##   name their inquiry explicitly; the office passes the inquiry the player has
 ##   selected. Selection changes only by the player's choice, or automatically when
@@ -61,9 +70,11 @@ signal changed
 signal availability_changed
 
 enum SubmitOutcome { RESOLVED, INCORRECT, REJECTED, NOT_OPEN, NOT_SEATED }
-## What a telephone request for a return consultation did. It never depends on, or
-## says anything about, the findings.
-enum ReturnRequest { REQUESTED, ALREADY_EXPECTED, NOT_OPEN, NO_CONTACT }
+## What a telephone request for a visit did: a return consultation about an open
+## inquiry, or a first consultation with a deferred visitor. It never depends on, or
+## says anything about, the findings. NOT_OPEN: no open inquiry to return about;
+## NOT_DEFERRED: no deferred, unreceived question to hear.
+enum ReturnRequest { REQUESTED, ALREADY_EXPECTED, NOT_OPEN, NO_CONTACT, NOT_DEFERRED }
 
 
 ## What advancing a day did.
@@ -339,6 +350,26 @@ func is_awaiting_receipt(case_id: StringName) -> bool:
 	return not is_received(case_id) and progress.visits.has(case_id)
 
 
+## The visitor was asked to come another time before their inquiry was received, and
+## it still has not been (they may be on their way back for a first consultation).
+func is_deferred(case_id: StringName) -> bool:
+	return progress.deferred_cases.has(case_id) and not is_received(case_id)
+
+
+## A deferred visitor at home: their question is unheard and they can be telephoned.
+func is_deferred_away(case_id: StringName) -> bool:
+	return is_deferred(case_id) and not progress.visits.has(case_id)
+
+
+## Deferred, unreceived cases whose visitors are at home, in the order deferred.
+func deferred_away_cases() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for case_id in progress.deferred_cases:
+		if is_deferred_away(case_id):
+			ids.append(case_id)
+	return ids
+
+
 ## Receives the inquiry of the visitor seated across the desk. The visitor leaves
 ## their contact details and goes home: the inquiry is open and they are away. If no
 ## open inquiry is selected for research, this one is; an existing selection is
@@ -347,6 +378,7 @@ func receive_case(case_id: StringName) -> bool:
 	if not is_awaiting_receipt(case_id) or visit_stage(case_id) != VISIT_SEATED:
 		return false
 	progress.received_cases.append(case_id)
+	progress.deferred_cases.erase(case_id)
 	_learn_contact(content.inquiry(case_id).visitor_id)
 	_end_visit(case_id)
 	if selected_case_id() == &"":
@@ -468,27 +500,56 @@ func seated_case_id() -> StringName:
 	return seated[0] if not seated.is_empty() else &""
 
 
-## The player answered the door to this visitor: they are seated across the desk.
-## Refused while someone else is seated; repeating it for the seated visitor is a no-op.
+## The player invited this visitor in from the door: they are seated across the desk.
+## Nothing else changes (no receipt, no encounter, no findings). Refused while someone
+## else is seated; repeating it for the seated visitor is a no-op. An open doorway view
+## of them becomes their consultation, so the saved view is always possible.
 func seat_visitor(case_id: StringName) -> bool:
 	if visit_stage(case_id) == VISIT_SEATED:
 		return true
 	if visit_stage(case_id) != VISIT_AT_DOOR or seated_case_id() != &"":
 		return false
 	progress.visits[case_id] = VISIT_SEATED
+	if workspace.open_view == WorkspaceState.VIEW_DOORWAY and workspace.open_view_id == case_id:
+		workspace.open_view = WorkspaceState.VIEW_VISITOR
 	changed.emit()
 	return true
 
 
-## "Not now" at an initial consultation: the visitor steps out and waits at the door
-## again, with the question still unreceived.
+## Inviting a visitor in is seating them.
+func invite_in(case_id: StringName) -> bool:
+	return seat_visitor(case_id)
+
+
+## "Another time" at the door: the visitor goes home. A first-time visitor leaves
+## their contact and their question stays unreceived (deferred); a returning visitor
+## goes home with their inquiry still open, to be telephoned again.
+func defer_at_door(case_id: StringName) -> bool:
+	if visit_stage(case_id) != VISIT_AT_DOOR:
+		return false
+	if is_received(case_id):
+		_end_visit(case_id)
+	else:
+		_defer_unreceived(case_id)
+	changed.emit()
+	return true
+
+
+## "Not now" at an initial consultation: the visitor gets up, leaves their contact and
+## goes home, with the question still unreceived (deferred).
 func defer_consultation(case_id: StringName) -> bool:
 	if not is_awaiting_receipt(case_id) or visit_stage(case_id) != VISIT_SEATED:
 		return false
-	progress.visits[case_id] = VISIT_AT_DOOR
-	_leave_visitor_view(case_id)
+	_defer_unreceived(case_id)
 	changed.emit()
 	return true
+
+
+func _defer_unreceived(case_id: StringName) -> void:
+	if not progress.deferred_cases.has(case_id):
+		progress.deferred_cases.append(case_id)
+	_learn_contact(content.inquiry(case_id).visitor_id)
+	_end_visit(case_id)
 
 
 ## The player sees a returning visitor out without presenting anything: they go home
@@ -510,12 +571,13 @@ func knows_contact(character_id: StringName) -> bool:
 	return progress.known_contacts.has(character_id)
 
 
-## Received inquiries brought by this character, in the order they were received.
+## Inquiries this character has brought: those received, in the order they were
+## received, then deferred ones not yet received, in the order deferred.
 func cases_of_contact(character_id: StringName) -> Array[CaseData]:
 	var found: Array[CaseData] = []
-	for case_id in progress.received_cases:
+	for case_id in progress.received_cases + progress.deferred_cases:
 		var inquiry := content.inquiry(case_id)
-		if inquiry and inquiry.visitor_id == character_id:
+		if inquiry and inquiry.visitor_id == character_id and not found.has(inquiry):
 			found.append(inquiry)
 	return found
 
@@ -543,6 +605,34 @@ func request_return(case_id: StringName) -> ReturnRequest:
 	return ReturnRequest.REQUESTED
 
 
+## Whether the telephone can arrange a first consultation with this deferred visitor.
+func can_request_initial_consultation(case_id: StringName) -> bool:
+	var inquiry := content.inquiry(case_id)
+	return inquiry != null and is_deferred_away(case_id) and knows_contact(inquiry.visitor_id)
+
+
+## The player telephoned a deferred visitor to come and be heard: they become expected
+## and will knock like anyone else. Nothing is received, and no eligibility, finding or
+## resolution is touched. Repeated requests are harmless.
+func request_initial_consultation(case_id: StringName) -> ReturnRequest:
+	var inquiry := content.inquiry(case_id)
+	if inquiry == null or inquiry.delivery_method != CaseData.DELIVERY_VISITOR or not is_deferred(case_id):
+		return ReturnRequest.NOT_DEFERRED
+	if progress.visits.has(case_id):
+		return ReturnRequest.ALREADY_EXPECTED
+	if not knows_contact(inquiry.visitor_id):
+		return ReturnRequest.NO_CONTACT
+	progress.visits[case_id] = VISIT_ARRIVING
+	changed.emit()
+	return ReturnRequest.REQUESTED
+
+
+## A telephone call about this case: a return consultation for an open inquiry, a
+## first consultation for a deferred one.
+func request_visit(case_id: StringName) -> ReturnRequest:
+	return request_return(case_id) if is_received(case_id) else request_initial_consultation(case_id)
+
+
 func _visits_at(stage: StringName) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for case_id: StringName in progress.visits:
@@ -551,13 +641,14 @@ func _visits_at(stage: StringName) -> Array[StringName]:
 	return ids
 
 
-## Every eligible visitor case that is neither received nor already expected becomes
-## expected, in manifest order. Returns the cases that did.
+## Every eligible visitor case that is neither received, deferred nor already expected
+## becomes expected, in manifest order. Returns the cases that did. A deferred visitor
+## comes back only when telephoned (no automatic reoffer in this build).
 func _expect_eligible_visitors() -> Array[CaseData]:
 	var expected: Array[CaseData] = []
 	for inquiry in content.cases:
 		if inquiry.delivery_method == CaseData.DELIVERY_VISITOR and not is_received(inquiry.id) \
-				and not progress.visits.has(inquiry.id) and is_eligible(inquiry):
+				and not progress.deferred_cases.has(inquiry.id) and not progress.visits.has(inquiry.id) and is_eligible(inquiry):
 			progress.visits[inquiry.id] = VISIT_ARRIVING
 			expected.append(inquiry)
 	return expected
@@ -575,9 +666,10 @@ func _end_visit(case_id: StringName) -> void:
 	_leave_visitor_view(case_id)
 
 
-## A visitor who is no longer seated is not shown across the desk after a restart.
+## A visitor who is no longer seated (or at the door) is not shown across the desk
+## (or in the doorway) after a restart.
 func _leave_visitor_view(case_id: StringName) -> void:
-	if workspace.open_view == WorkspaceState.VIEW_VISITOR and workspace.open_view_id == case_id:
+	if workspace.open_view in [WorkspaceState.VIEW_VISITOR, WorkspaceState.VIEW_DOORWAY] and workspace.open_view_id == case_id:
 		workspace.open_view = WorkspaceState.VIEW_NONE
 		workspace.open_view_id = &""
 		workspace.open_view_from = WorkspaceState.VIEW_NONE
@@ -787,6 +879,7 @@ func reveal_next_hint(case_id: StringName) -> String:
 ## unknown, unavailable or impossible combinations:
 ## - a book read from its storage returns to that storage (bookshelf or tray);
 ## - the notebook may return to the seated visitor's consultation;
+## - the doorway shows a visitor at the door while nobody is seated;
 ## - every other view returns to the desk.
 func set_open_view(kind: StringName, resource_id: StringName = &"", from: StringName = WorkspaceState.VIEW_NONE) -> bool:
 	if not is_valid_view(kind, resource_id, from):
@@ -839,6 +932,12 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 			if resource_id == &"" or resource_id != seated:
 				return "no visitor with that inquiry is seated across the desk"
 			return "" if from == WorkspaceState.VIEW_NONE else "the consultation returns to the desk"
+		WorkspaceState.VIEW_DOORWAY:
+			if resource_id == &"" or facts.visits.get(resource_id, &"") != VISIT_AT_DOOR:
+				return "no visitor with that inquiry is at the door"
+			if seated != &"":
+				return "the door is not answered while a visitor is seated"
+			return "" if from == WorkspaceState.VIEW_NONE else "the doorway returns to the desk"
 	return "unknown view"
 
 

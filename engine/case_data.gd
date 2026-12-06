@@ -27,6 +27,9 @@ var delivery_method: String
 var availability: Availability
 var task_summary: String
 var opening_dialogue: String
+## What the visitor says at the office door on their first visit: a brief greeting
+## and request, before they are invited in. May be empty (a plain greeting is used).
+var doorway_dialogue: String
 ## Said when the player returns to the visitor before resolving. May be empty.
 var waiting_dialogue: String
 var validation_type: String

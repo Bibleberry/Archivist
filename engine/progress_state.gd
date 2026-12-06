@@ -31,6 +31,23 @@ var demonstrated_connections: Array[StringName] = []
 var story_flags: Dictionary = {}
 ## Case ID -> number of hints the player has asked for.
 var hints_revealed: Dictionary[StringName, int] = {}
+## Visitor presence, separate from inquiry state: case ID -> VISIT_ARRIVING,
+## VISIT_AT_DOOR or VISIT_SEATED. Ordered: a new visit is appended, so arrivals are
+## presented first come, first served. A received, unresolved case with no entry is
+## an inquiry whose visitor is away; a resolved case never has one.
+var visits: Dictionary[StringName, StringName] = {}
+## Characters whose contact details the player has been given, in that order.
+var known_contacts: Array[StringName] = []
+
+## Expected at the office: the visitor will come (an initial consultation when the
+## case is not yet received, a requested return when it is open). Their arrival is
+## presented only at the desk.
+const VISIT_ARRIVING := &"arriving"
+## Has knocked and waits at the door until the player answers.
+const VISIT_AT_DOOR := &"at_door"
+## Seated across the desk. At most one visitor at a time.
+const VISIT_SEATED := &"seated"
+const VISIT_STAGES: Array[StringName] = [VISIT_ARRIVING, VISIT_AT_DOOR, VISIT_SEATED]
 
 
 func is_location_encountered(map_id: StringName, pin_id: StringName) -> bool:

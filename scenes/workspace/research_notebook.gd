@@ -12,13 +12,16 @@ extends Control
 ## inquiry" button. Selecting changes only where new research goes; every inquiry
 ## keeps its own findings, hints and status.
 ##
+## Each open inquiry also says where its visitor is: gone home (ask them back by
+## telephone), expected, at the door, or seated across the desk. The notebook never
+## summons anyone; opened during a return consultation, closing it goes back there.
+##
 ## It renders from the session and emits requests; the office applies them and
 ## calls `refresh()`.
 
 signal remove_evidence_requested(case_id: StringName, page_id: StringName)
 signal clear_location_requested(case_id: StringName)
 signal hint_requested(case_id: StringName)
-signal visitor_requested(case_id: StringName)
 signal select_requested(case_id: StringName)
 signal closed
 
@@ -31,7 +34,7 @@ const SELECTED_TEXT := "Selected for research: pages you add and places you choo
 
 var _summaries: Dictionary[StringName, FindingsSummary] = {}
 var _hint_buttons: Dictionary[StringName, Button] = {}
-var _visitor_buttons: Dictionary[StringName, Button] = {}
+var _presence_labels: Dictionary[StringName, Label] = {}
 var _select_buttons: Dictionary[StringName, Button] = {}
 var _selected_style: StyleBoxFlat
 
@@ -48,7 +51,10 @@ func _ready() -> void:
 	_update_frame_margins()
 
 
-func open_notebook(session: GameSession) -> void:
+## `back_label` names where closing leads, e.g. back to a seated visitor.
+func open_notebook(session: GameSession, back_label := "Close") -> void:
+	_close_button.text = back_label
+	_close_button.accessibility_name = "Close the notebook" if back_label == "Close" else back_label
 	show()
 	refresh(session)
 	_scroll.scroll_vertical = 0
@@ -74,8 +80,10 @@ func hint_button(case_id: StringName) -> Button:
 	return _hint_buttons.get(case_id)
 
 
-func visitor_button(case_id: StringName) -> Button:
-	return _visitor_buttons.get(case_id)
+## What the notebook says about where this inquiry's visitor is ("" if nothing).
+func presence_text(case_id: StringName) -> String:
+	var label: Label = _presence_labels.get(case_id)
+	return label.text if label else ""
 
 
 func select_button(case_id: StringName) -> Button:
@@ -101,7 +109,7 @@ func refresh(session: GameSession) -> void:
 		child.queue_free()
 	_summaries.clear()
 	_hint_buttons.clear()
-	_visitor_buttons.clear()
+	_presence_labels.clear()
 	_select_buttons.clear()
 	if session.progress.received_cases.is_empty():
 		_label(_entries, EMPTY_TEXT, 22, MUTED_INK)
@@ -141,6 +149,10 @@ func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:
 		asked += ", %s" % visitor.role.to_lower()
 	_label(_entries, asked + ".", 20, MUTED_INK)
 	_label(_entries, inquiry.task_summary, 23, INK)
+	if open:
+		var presence := _presence(session, inquiry.id, visitor_name)
+		if not presence.is_empty():
+			_presence_labels[inquiry.id] = _label(_entries, presence, 20, Color(0.12, 0.25, 0.5))
 	if not open:
 		_label(_entries, "%s said: \"%s\"" % [visitor_name, inquiry.success_dialogue.replace("\n\n", " ")], 20, MUTED_INK)
 
@@ -169,10 +181,20 @@ func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:
 		_hint_buttons[inquiry.id] = hint_button
 	else:
 		_label(row, "No more hints.", 20, MUTED_INK).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var visitor_button := _button(row, "Present findings to %s" % visitor_name, "")
-	visitor_button.pressed.connect(visitor_requested.emit.bind(inquiry.id))
-	_visitor_buttons[inquiry.id] = visitor_button
 	_entries.add_child(HSeparator.new())
+
+
+static func _presence(session: GameSession, case_id: StringName, visitor_name: String) -> String:
+	match session.visit_stage(case_id):
+		ProgressState.VISIT_ARRIVING:
+			return "%s is expected at the office." % visitor_name
+		ProgressState.VISIT_AT_DOOR:
+			return "%s is waiting at the door." % visitor_name
+		ProgressState.VISIT_SEATED:
+			return "%s is seated across the desk." % visitor_name
+	if session.is_visitor_away(case_id):
+		return "%s has gone home. When you are ready to show your findings, ask them back with the telephone beside the desk." % visitor_name
+	return ""
 
 
 func _label(parent: Control, text: String, font_size: int, colour: Color) -> Label:

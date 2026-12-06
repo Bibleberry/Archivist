@@ -81,15 +81,24 @@ func _ready() -> void:
 
 
 ## Shows the book at the page with the given ID, or its first page if the ID is
-## empty or unknown.
-func open_book(book: BookData, page_id: StringName = &"") -> void:
+## empty or unknown. `back_label` is the close button's short text and `back_to`
+## names where closing leads ("the desk", "the bookshelf"...); the reader only
+## labels the way back, the office decides it.
+func open_book(book: BookData, page_id: StringName = &"", back_label := "Back to desk", back_to := "the desk") -> void:
 	_book = book
+	_close_button.text = back_label
+	_close_button.tooltip_text = "Close and go back to %s" % back_to
+	_close_button.accessibility_name = "Close %s and go back to %s" % [book.title, back_to]
 	_page_index = maxi(book.index_of_page(page_id), 0)
 	_book_title.text = book.title
 	show()
 	_refresh()
 	# Hidden focus: keyboard users can act on it at once; the ring appears when they navigate.
 	(_next_button if not _next_button.disabled else _close_button).grab_focus(true)
+
+
+func close_button() -> Button:
+	return _close_button
 
 
 func close() -> void:

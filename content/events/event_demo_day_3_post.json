@@ -7,7 +7,7 @@
     "unlock_cases": [],
     "set_flags": {"demo_professor_letter_arrived": true}
   },
-  "arrival_notice": "The morning post brought a letter from the professor. It is on your desk.",
+  "arrival_notice": "The morning post brought a letter from the professor.",
   "provenance": {
     "kind": "fictional_in_world",
     "editorial_status": "synthetic_demo"

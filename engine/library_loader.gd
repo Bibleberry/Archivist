@@ -13,7 +13,8 @@ extends RefCounted
 ## Cross-file checks (all reported together):
 ## - page IDs are unique across books, because inquiry evidence cites pages by ID;
 ##   a later book reusing a page ID is not loaded;
-## - a case's visitor, evidence pages, map and pin, unlocked items and cases, and
+## - a case's visitor (with a contact, because a visitor is asked back by telephone),
+##   evidence pages, map and pin, unlocked items and cases, and
 ##   required cases exist; a case with a broken reference is not loaded, so it can
 ##   never be received. The same goes for an event's unlocked items and cases and
 ##   required cases;
@@ -76,6 +77,22 @@ class Result:
 	func page(page_id: StringName) -> BookPage:
 		var holder := book(book_of_page(page_id))
 		return holder.pages[holder.index_of_page(page_id)] if holder else null
+
+	## Available-or-not book IDs whose home storage is `storage`, in manifest order.
+	func books_in_storage(storage: String) -> Array[StringName]:
+		var ids: Array[StringName] = []
+		for candidate in books:
+			if candidate.storage == storage:
+				ids.append(candidate.id)
+		return ids
+
+	## Cases delivered by a visitor who is this character, in manifest order.
+	func cases_of_visitor(character_id: StringName) -> Array[CaseData]:
+		var found: Array[CaseData] = []
+		for candidate in cases:
+			if candidate.visitor_id == character_id:
+				found.append(candidate)
+		return found
 
 	func has_resource(resource_id: StringName) -> bool:
 		return book(resource_id) != null or map(resource_id) != null
@@ -253,8 +270,11 @@ static func _check_cases(result: Result, parsed: Array[CaseData], entries: Array
 		listed[entry.id] = true
 	for inquiry in parsed:
 		var problems: PackedStringArray = []
-		if result.character(inquiry.visitor_id) == null:
+		var visitor := result.character(inquiry.visitor_id)
+		if visitor == null:
 			problems.append("visitor_id \"%s\" is not a character in this library." % inquiry.visitor_id)
+		elif inquiry.delivery_method == CaseData.DELIVERY_VISITOR and visitor.contact == null:
+			problems.append("visitor \"%s\" has no contact: a visitor leaves after the first consultation and comes back only when asked by telephone, so the character needs a contact." % inquiry.visitor_id)
 		for i in inquiry.solutions.size():
 			var solution := inquiry.solutions[i]
 			var where := "validation.solutions[%d]" % i

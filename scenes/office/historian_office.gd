@@ -1,34 +1,43 @@
 class_name HistorianOffice
 extends Control
-## Placeholder historian's office, seen from the professor's desk: a bookshelf, a wall
-## map, a calendar, a research notebook, the office door, the desk, and the focused
-## reader, map, visitor, notebook and calendar views.
+## The historian's office, seen from the professor's desk (the home view): the
+## desktop in front, the room beyond it, and focused views of its parts.
 ##
 ## Loads the library manifest and starts a GameSession (restored from the save slot
 ## when there is a usable one). The session owns every rule and fact; the office
-## translates input into session actions and renders the result:
-## - Books: one movable BookObject on the desk and one spine on the shelf per
-##   available book. Books whose `shelf_location` is "desk" start on the desk.
-##   Pressing a spine takes its book down, or brings it to the front if it is
-##   already there. A book that is not available yet has neither.
-## - Research: opening a book or map records what was examined. While an inquiry is
-##   open, the reader can add the current page to the findings and the map can
-##   propose the inspected place; both are explicit and reversible.
-## - Research goes to the inquiry selected for research. The notebook, the reader and
-##   the map all name it and let the player switch; nothing is ever moved between
-##   inquiries.
-## - The calendar shows the day. Ending the day is a deliberate, confirmed action;
-##   the result says what arrived (visitors, post) without saying why it matters.
-##   Books that arrived later are marked "New" until first opened.
-## - The door shows a knock while a visitor waits to ask a question, or who is
-##   waiting for findings. With several visitors the player chooses whom to see;
-##   one visitor sits across the desk at a time. The visitor view receives the
-##   inquiry and accepts a deliberate submission for that visitor's inquiry only.
-## - Persistence: an Autosaver writes after every durable change, and the save is
-##   validated against the content before it is used. A recovered or unusable save
-##   is explained to the player; nothing is overwritten without their choice.
-## If content cannot be loaded, the office runs with whatever did load and explains
-## what did not.
+## translates input into session actions and renders the result.
+##
+## Fixed views. The desk is the home view. Selecting a fixture opens its fixed
+## close-up, and each close-up returns to where it was opened from:
+## - Bookcase -> ShelfView: titles; read a book there (the reader returns to the
+##   shelf) or take it to the desk.
+## - Correspondence tray -> InboxView: letters; read one there (the reader returns to
+##   the tray) or take it to the desk.
+## - Telephone -> TelephoneView: known contacts; ask an open inquiry's visitor back.
+## - Wall map -> MapView, calendar -> CalendarView, notebook -> ResearchNotebook,
+##   door -> VisitorView (one seated visitor at a time).
+## - A book or letter on the desk -> its reader, which returns to the desk.
+## One view is open at a time; everything beneath it is inert (pointer and focus).
+## Which view is open, and what it returns to, is saved and restored.
+##
+## The desk is the player's: nothing fixed lies on it. Books and letters on it can
+## be dragged, moved with Move then a tap, opened, and put back in their home
+## storage with "Put away". Stacking order and positions are saved.
+##
+## Visitors. An expected visitor's arrival is presented only at the desk (see
+## ArrivalDirector): a profile passes the window, then a knock; the door shows it
+## until answered. Answering seats them across the desk. A first visitor brings a
+## question: take it on (they leave their contact and go home) or "Not now" (they
+## wait at the door). An open inquiry's visitor comes back only when telephoned; at
+## that return consultation the player presents findings (or not), and they leave.
+##
+## Placement of fixtures is scene data (anchors in historian_office.tscn), so it can
+## be rearranged around future artwork; no rule depends on where anything is drawn.
+##
+## Persistence: an Autosaver writes after every durable change, and the save is
+## validated against the content before it is used. A recovered or unusable save is
+## explained to the player; nothing is overwritten without their choice. If content
+## cannot be loaded, the office runs with whatever did load and explains what did not.
 ##
 ## Command line (after `--`):
 ##   --library=res://path/to/library.json   other content (not saved by default)
@@ -36,21 +45,20 @@ extends Control
 ##   --save=user://name.json                use this save slot instead of the
 ##                                          ordinary one (also saves overrides)
 ##   --no-save                              play without reading or writing a save
+##   --arrival-seconds=N                    seconds from a visitor passing the
+##                                          window to the knock (default 10)
+##   --fast-arrivals                        the same, 2 seconds (for playtesting)
 
 ## Emitted when the player inspects a map location. This is not a findings answer.
 signal location_selected(map_id: StringName, pin_id: StringName)
 
 const DEFAULT_LIBRARY_PATH := "res://content/library.json"
 const DEFAULT_SAVE_PATH := "user://save_slot_1.json"
-const DESK := "desk"
 const BOOK_OBJECT_SCENE := preload("res://scenes/objects/book_object.tscn")
-const BOOK_SPINE_SCENE := preload("res://scenes/objects/book_spine.tscn")
-## Vertical position of books on the desk (0 top .. 1 bottom of their travel).
-const DESK_ROW := 0.45
-## Books that arrive later (letters, post) are laid along the same row, between the
-## starting books' spots, from the right, clear of the notices along the bottom edge.
-const FIRST_ARRIVAL_X := 0.78
-const ARRIVAL_STEP := 0.28
+const VIEW_NONE := WorkspaceState.VIEW_NONE
+const VIEW_SHELF := WorkspaceState.VIEW_SHELF
+const VIEW_INBOX := WorkspaceState.VIEW_INBOX
+const VIEW_VISITOR := WorkspaceState.VIEW_VISITOR
 
 ## False makes every office refuse the ordinary slot, whatever its settings: the
 ## test runner clears it first thing, so no test can read or write player progress.
@@ -68,14 +76,20 @@ var session: GameSession
 var autosaver: Autosaver
 ## Null when this session is not saved.
 var save_store: SaveStore
+## Presents expected visitors' arrivals at the desk.
+var arrivals: ArrivalDirector
 var _library: LibraryLoader.Result
 var _books: Dictionary[StringName, BookData] = {}
 var _book_objects: Dictionary[StringName, BookObject] = {}
-var _spines: Dictionary[StringName, BookSpine] = {}
+## Each book's cover style, shared by its desk object and its shelf spine.
+var _style_index: Dictionary[StringName, int] = {}
 var _map: MapData
 var _map_artwork: Texture2D
-## The visitor's latest reply per inquiry, shown when the player returns (session only).
-var _visitor_replies: Dictionary[StringName, String] = {}
+## Where the open reader returns to (VIEW_NONE, VIEW_SHELF or VIEW_INBOX).
+var _reader_from: StringName = VIEW_NONE
+## Where the open notebook returns to (VIEW_NONE or VIEW_VISITOR).
+var _notebook_from: StringName = VIEW_NONE
+var _knock_player: AudioStreamPlayer
 var _pending_notice: Callable
 var _notice_actions: Array[Callable] = [Callable(), Callable()]
 ## Old save files that "Start over" has moved to a set-aside path in this session.
@@ -91,8 +105,14 @@ var _reset_kept: PackedStringArray = []
 @onready var notebook: ResearchNotebook = %Notebook
 @onready var calendar: OfficeCalendar = %Calendar
 @onready var calendar_view: CalendarView = %CalendarView
+@onready var bookcase: Bookcase = %Bookcase
+@onready var correspondence_tray: CorrespondenceTray = %CorrespondenceTray
+@onready var telephone: CandlestickTelephone = %Telephone
+@onready var office_window: OfficeWindow = %Window
+@onready var shelf_view: ShelfView = %ShelfView
+@onready var inbox_view: InboxView = %InboxView
+@onready var telephone_view: TelephoneView = %TelephoneView
 @onready var _office_objects: Control = %OfficeObjects
-@onready var _spine_list: GridContainer = %Spines
 @onready var _diagnostics: Control = %Diagnostics
 @onready var _diagnostics_text: Label = %DiagnosticsText
 @onready var _dismiss_button: Button = %DismissDiagnosticsButton
@@ -121,31 +141,47 @@ func _ready() -> void:
 	wall_map.pressed.connect(open_map)
 	door.pressed.connect(open_visitor)
 	notebook_button.pressed.connect(open_notebook)
+	bookcase.pressed.connect(open_shelf)
+	correspondence_tray.pressed.connect(open_inbox)
+	telephone.pressed.connect(open_telephone)
+	shelf_view.read_requested.connect(open_book.bind(VIEW_SHELF))
+	shelf_view.take_requested.connect(retrieve_book)
+	shelf_view.find_requested.connect(retrieve_book)
+	shelf_view.closed.connect(_on_close_up_closed.bind(bookcase))
+	inbox_view.read_requested.connect(open_book.bind(VIEW_INBOX))
+	inbox_view.take_requested.connect(retrieve_book)
+	inbox_view.find_requested.connect(retrieve_book)
+	inbox_view.closed.connect(_on_close_up_closed.bind(correspondence_tray))
+	telephone_view.return_requested.connect(_on_return_requested)
+	telephone_view.closed.connect(_on_close_up_closed.bind(telephone))
 	visitor_view.receive_requested.connect(_on_receive_requested)
 	visitor_view.submit_requested.connect(_on_submit_requested)
-	visitor_view.notebook_requested.connect(_on_visitor_notebook_requested)
+	visitor_view.notebook_requested.connect(_open_notebook_from_visitor)
 	visitor_view.closed.connect(_on_visitor_closed)
 	visitor_view.visitor_chosen.connect(open_visitor_for)
-	visitor_view.chooser_requested.connect(_show_visitor_chooser)
+	visitor_view.chooser_requested.connect(_on_see_someone_else)
 	calendar.pressed.connect(open_calendar)
 	calendar_view.advance_requested.connect(_on_advance_requested)
-	calendar_view.closed.connect(_on_calendar_closed)
+	calendar_view.closed.connect(_on_close_up_closed.bind(calendar))
 	notebook.remove_evidence_requested.connect(_on_remove_evidence)
 	notebook.clear_location_requested.connect(_on_clear_location)
 	notebook.hint_requested.connect(_on_hint_requested)
-	notebook.visitor_requested.connect(_on_notebook_visitor_requested)
 	notebook.select_requested.connect(_on_notebook_select_requested)
 	notebook.closed.connect(_on_notebook_closed)
 	_dismiss_button.pressed.connect(_dismiss_diagnostics)
 	for i in _save_notice_buttons.size():
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
+	_knock_player = AudioStreamPlayer.new()
+	_knock_player.name = "KnockSound"
+	_knock_player.stream = KnockSound.stream()
+	_knock_player.volume_db = -4.0
+	add_child(_knock_player)
 
 	_library = _load_library()
 	var clean_start := _start_session(_library)
 	_populate(_library)
-	_apply_desk_layout()
-	_refresh_inquiry_ui()
-	_refresh_new_markers()
+	_render_room()
+	_start_arrivals()
 	if not _library.is_ok():
 		_show_diagnostics(_library.errors)
 	elif _pending_notice.is_valid():
@@ -156,7 +192,7 @@ func _ready() -> void:
 
 # --- Queries ------------------------------------------------------------------
 
-## Library books in manifest order, available or not.
+## Library books and letters in manifest order, available or not.
 func book_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for book_id: StringName in _books:
@@ -164,7 +200,7 @@ func book_ids() -> Array[StringName]:
 	return ids
 
 
-## Books currently in the office (shelf or desk), in manifest order.
+## Books and letters currently in the office (desk or storage), in manifest order.
 func available_book_ids() -> Array[StringName]:
 	return book_ids().filter(func(book_id: StringName) -> bool: return session.is_available(book_id))
 
@@ -173,13 +209,14 @@ func book_object_for(book_id: StringName) -> BookObject:
 	return _book_objects.get(book_id)
 
 
+## The book's spine in the shelf close-up, while it is open (null otherwise).
 func spine_for(book_id: StringName) -> BookSpine:
-	return _spines.get(book_id)
+	return shelf_view.spine_for(book_id)
 
 
 func is_on_desk(book_id: StringName) -> bool:
 	var object := book_object_for(book_id)
-	return object != null and object.visible
+	return object != null and object.visible and session.is_on_desk(book_id)
 
 
 func current_map() -> MapData:
@@ -198,7 +235,13 @@ func selected_location() -> Dictionary:
 
 func is_modal_open() -> bool:
 	return reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
-		or calendar_view.is_open() or _diagnostics.visible or _save_notice.visible
+		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
+		or _diagnostics.visible or _save_notice.visible
+
+
+## The home view: the desk, with no other view or notice open.
+func is_at_desk() -> bool:
+	return session != null and not is_modal_open()
 
 
 func save_status_text() -> String:
@@ -213,35 +256,101 @@ func save_notice_button(index: int) -> Button:
 	return _save_notice_buttons[index]
 
 
-# --- Actions ------------------------------------------------------------------
+## Whether the book or letter is shown as new/unread on the desk and in its storage.
+func is_marked_new(book_id: StringName) -> bool:
+	var object := book_object_for(book_id)
+	return object != null and object.is_new()
 
-## Takes a book from the shelf to the desk, or brings it to the front of the desk if
-## it is already there. Either way it ends up on top, with focus.
+
+# --- Actions: the desk and storage ----------------------------------------------
+
+## Lays a book or letter on the desk, or brings it to the front if it is already
+## there, and returns to the desk with it focused. Works from the desk and from the
+## shelf or tray close-up (whose "Take to desk" and "find it" use it).
 func retrieve_book(book_id: StringName) -> bool:
 	var object := book_object_for(book_id)
-	if object == null or is_modal_open() or not session.is_available(book_id):
+	if object == null or not session.is_available(book_id):
 		return false
+	if is_modal_open() and not (shelf_view.is_open() or inbox_view.is_open()):
+		return false
+	shelf_view.close()
+	inbox_view.close()
 	workspace.cancel_placement()
-	object.show()
-	object.move_to_front()
-	_spines[book_id].set_on_desk(true)
-	# Visible focus marks which book just came forward; Enter opens it.
+	session.retrieve_to_desk(book_id)
+	_render_room()
+	# Visible focus marks what just came forward; Enter opens it.
 	object.grab_focus()
-	_record_desk_layout()
 	return true
 
 
-func open_book(book_id: StringName) -> bool:
+## Returns a book or letter on the desk to its home storage.
+func put_away(book_id: StringName) -> bool:
+	if is_modal_open() or not session.is_on_desk(book_id):
+		return false
+	workspace.cancel_placement()
+	session.return_to_storage(book_id)
+	_render_room()
+	(correspondence_tray if _books[book_id].is_correspondence() else bookcase).grab_focus(true)
+	return true
+
+
+## Opens a book or letter in the reader. From the desk (`from` VIEW_NONE) nothing
+## else may be open; from the shelf or the tray, that close-up must be open and hold
+## the resource, and closing the reader goes back to it.
+func open_book(book_id: StringName, from: StringName = VIEW_NONE) -> bool:
 	var book: BookData = _books.get(book_id)
-	if book == null or is_modal_open() or not session.is_available(book_id):
+	if book == null or not session.is_available(book_id):
+		return false
+	match from:
+		VIEW_NONE:
+			if is_modal_open():
+				return false
+		VIEW_SHELF:
+			if not shelf_view.is_open() or book.storage != BookData.STORAGE_BOOKSHELF:
+				return false
+			shelf_view.hide()
+		VIEW_INBOX:
+			if not inbox_view.is_open() or book.storage != BookData.STORAGE_CORRESPONDENCE:
+				return false
+			inbox_view.hide()
+		_:
+			return false
+	_set_office_interactive(false)
+	_reader_from = from
+	var back: Array = {VIEW_NONE: ["Back to desk", "the desk"], VIEW_SHELF: ["Back to shelf", "the bookshelf"],
+		VIEW_INBOX: ["Back to tray", "the correspondence tray"]}[from]
+	reader.open_book(book, session.workspace.page_for(book_id), back[0], back[1])
+	session.record_page_viewed(book_id, reader.current_page().id)
+	session.set_open_view(WorkspaceState.VIEW_BOOK, book_id, from)
+	_refresh_collect()
+	_render_markers()
+	return true
+
+
+func open_shelf() -> bool:
+	if is_modal_open():
 		return false
 	_set_office_interactive(false)
-	var page_id := session.workspace.page_for(book_id)
-	reader.open_book(book, page_id)
-	session.record_page_viewed(book_id, reader.current_page().id)
-	session.set_open_view(WorkspaceState.VIEW_BOOK, book_id)
-	_refresh_collect()
-	_refresh_new_markers()
+	shelf_view.show_shelf(session, _style_index)
+	session.set_open_view(VIEW_SHELF)
+	return true
+
+
+func open_inbox() -> bool:
+	if is_modal_open():
+		return false
+	_set_office_interactive(false)
+	inbox_view.show_inbox(session)
+	session.set_open_view(VIEW_INBOX)
+	return true
+
+
+func open_telephone() -> bool:
+	if is_modal_open():
+		return false
+	_set_office_interactive(false)
+	telephone_view.show_directory(session)
+	session.set_open_view(WorkspaceState.VIEW_TELEPHONE)
 	return true
 
 
@@ -253,40 +362,6 @@ func open_map() -> bool:
 	map_view.open_map(_map, _map_artwork, session.workspace.pin_for(_map.id))
 	session.set_open_view(WorkspaceState.VIEW_MAP, _map.id)
 	_refresh_map_findings()
-	return true
-
-
-## Opens the door: an empty corridor, the one visitor who is there, or a choice of
-## whom to see when there are several.
-func open_visitor() -> bool:
-	if is_modal_open():
-		return false
-	var visitors := session.visitors_at_door()
-	if visitors.size() == 1:
-		return open_visitor_for(visitors[0].id)
-	_set_office_interactive(false)
-	if visitors.is_empty():
-		visitor_view.show_empty()
-	else:
-		_show_visitor_chooser()
-	return true
-
-
-## Seats a particular visitor across the desk: one arriving with a question, or one
-## waiting for findings on their open inquiry. Works from the door's choice, the
-## notebook, or a restart; refuses a visitor who is not at the door.
-func open_visitor_for(case_id: StringName) -> bool:
-	var inquiry := session.content.inquiry(case_id)
-	if inquiry == null or not session.is_at_door(case_id):
-		return false
-	if is_modal_open() and not visitor_view.is_open():
-		return false
-	_set_office_interactive(false)
-	if session.is_awaiting_receipt(case_id):
-		visitor_view.show_arrival(inquiry, session.content.character(inquiry.visitor_id), _others_at_door(case_id))
-	else:
-		_show_open_visitor(inquiry, "")
-	session.set_open_view(WorkspaceState.VIEW_VISITOR, case_id)
 	return true
 
 
@@ -303,8 +378,45 @@ func open_notebook() -> bool:
 	if is_modal_open():
 		return false
 	_set_office_interactive(false)
+	_notebook_from = VIEW_NONE
 	notebook.open_notebook(session)
 	session.set_open_view(WorkspaceState.VIEW_NOTEBOOK)
+	return true
+
+
+# --- Actions: visitors --------------------------------------------------------------
+
+## Answers the door: the seated visitor if there is one, the one visitor waiting, a
+## choice of whom to see when several are waiting, or an empty corridor.
+func open_visitor() -> bool:
+	if is_modal_open():
+		return false
+	if session.seated_case_id() != &"":
+		return open_visitor_for(session.seated_case_id())
+	var visitors := session.visitors_at_door()
+	if visitors.size() == 1:
+		return open_visitor_for(visitors[0].id)
+	_set_office_interactive(false)
+	if visitors.is_empty():
+		visitor_view.show_empty()
+	else:
+		_show_visitor_chooser()
+	return true
+
+
+## Seats a visitor waiting at the door across the desk (from the door, the chooser
+## or a restart), or shows the visitor already seated. Refuses anyone else, and
+## anyone while another visitor is seated.
+func open_visitor_for(case_id: StringName) -> bool:
+	if session.content.inquiry(case_id) == null:
+		return false
+	if is_modal_open() and not visitor_view.is_open():
+		return false
+	if not session.seat_visitor(case_id):
+		return false
+	_set_office_interactive(false)
+	_show_seated()
+	_refresh_inquiry_ui()
 	return true
 
 
@@ -448,58 +560,62 @@ func _reset_failure_text(reset: SaveStore.ResetResult) -> String:
 	return text
 
 
+## Reopens the saved view, and the view it returns to. A seated visitor is always
+## shown: they sit across the desk until the consultation ends.
 func _restore_open_view() -> void:
 	var view := session.workspace.open_view
 	var resource_id := session.workspace.open_view_id
+	var from := session.workspace.open_view_from
+	var seated := session.seated_case_id()
 	match view:
 		WorkspaceState.VIEW_BOOK:
-			open_book(resource_id)
+			if from == VIEW_SHELF:
+				open_shelf()
+			elif from == VIEW_INBOX:
+				open_inbox()
+			if not open_book(resource_id, from):
+				shelf_view.close()
+				inbox_view.close()
+				open_book(resource_id)
 		WorkspaceState.VIEW_MAP:
 			open_map()
 		WorkspaceState.VIEW_NOTEBOOK:
-			open_notebook()
+			if from == VIEW_VISITOR and seated != &"":
+				open_visitor_for(seated)
+				_open_notebook_from_visitor()
+			else:
+				open_notebook()
 		WorkspaceState.VIEW_VISITOR:
-			if not open_visitor_for(resource_id):
-				session.set_open_view(WorkspaceState.VIEW_NONE)
+			open_visitor_for(resource_id)
+		VIEW_SHELF:
+			open_shelf()
+		VIEW_INBOX:
+			open_inbox()
+		WorkspaceState.VIEW_TELEPHONE:
+			open_telephone()
+	if seated != &"" and not visitor_view.is_open() and not notebook.is_open():
+		reader.close()
+		map_view.close()
+		shelf_view.close()
+		inbox_view.close()
+		telephone_view.close()
+		open_visitor_for(seated)
 
 
 func _populate(library: LibraryLoader.Result) -> void:
-	var count := library.books.size()
-	var starting := library.books.filter(func(book: BookData) -> bool: return book.unlocked_by_default).size()
-	var placed_starting := 0
-	var placed_later := 0
-	for i in count:
+	for i in library.books.size():
 		var book := library.books[i]
 		_books[book.id] = book
-
+		_style_index[book.id] = i
 		var object: BookObject = BOOK_OBJECT_SCENE.instantiate()
 		object.name = "Book_%s" % book.id
-		# Each starting book has its own spot along the desk, so none start on top of
-		# another. Books that arrive later go between those spots, from the right.
-		if book.unlocked_by_default:
-			object.normalized_position = Vector2(0.5 if starting <= 1 else lerpf(0.08, 0.92, float(placed_starting) / (starting - 1)), DESK_ROW)
-			placed_starting += 1
-		else:
-			object.normalized_position = Vector2(maxf(0.08, FIRST_ARRIVAL_X - ARRIVAL_STEP * placed_later), DESK_ROW)
-			placed_later += 1
+		object.visible = false
 		workspace.add_child(object)
 		object.set_book(book, i)
 		workspace.register_object(object)
-		object.moved.connect(_record_desk_layout)
+		object.moved.connect(_on_object_moved.bind(object))
+		object.put_away_requested.connect(put_away.bind(book.id))
 		_book_objects[book.id] = object
-
-		var spine: BookSpine = BOOK_SPINE_SCENE.instantiate()
-		spine.name = "Spine_%s" % book.id
-		_spine_list.add_child(spine)
-		spine.set_book(book, i)
-		spine.pressed.connect(retrieve_book.bind(book.id))
-		_spines[book.id] = spine
-
-		var available := session.is_available(book.id)
-		var starts_on_desk := available and book.shelf_location == DESK
-		object.visible = starts_on_desk
-		spine.visible = available
-		spine.set_on_desk(starts_on_desk)
 
 	if library.maps.is_empty():
 		return
@@ -509,37 +625,94 @@ func _populate(library: LibraryLoader.Result) -> void:
 	_map = library.maps[0]
 	_map_artwork = load(_map.artwork) as Texture2D if not _map.artwork.is_empty() else null
 	wall_map.set_map(_map, _map_artwork)
-	wall_map.visible = session.is_available(_map.id)
 
 
-## Puts saved books back where they were, in their saved stacking order.
-func _apply_desk_layout() -> void:
-	for entry in session.workspace.desk:
-		var object := book_object_for(entry.book_id)
+func _start_arrivals() -> void:
+	arrivals = ArrivalDirector.new()
+	arrivals.name = "Arrivals"
+	arrivals.arrival_seconds = ArrivalDirector.seconds_from_command_line()
+	arrivals.session = session
+	arrivals.window = office_window
+	arrivals.can_present = is_at_desk
+	arrivals.knocked.connect(_on_knocked)
+	add_child(arrivals)
+
+
+# --- Rendering ------------------------------------------------------------------
+
+## Renders everything in the room from the session.
+func _render_room() -> void:
+	_render_desk()
+	_render_markers()
+	if _map:
+		wall_map.visible = session.is_available(_map.id)
+	_refresh_inquiry_ui()
+
+
+## Shows exactly the resources on the desk, at their saved positions, in their saved
+## stacking order (back to front).
+func _render_desk() -> void:
+	for book_id: StringName in _book_objects:
+		_book_objects[book_id].visible = session.is_on_desk(book_id)
+	for book_id in session.desk_resources():
+		var object := book_object_for(book_id)
 		if object == null:
 			continue
-		object.visible = entry.on_desk
-		object.normalized_position = entry.position
+		object.normalized_position = session.workspace.desk_entry(book_id).position
 		object.apply_normalized_position()
 		object.move_to_front()
-		_spines[entry.book_id].set_on_desk(entry.on_desk)
+	# The placement bar stays above whatever is on the desk.
+	workspace.keep_placement_bar_on_top()
 
 
-## Records the desk after a completed change (a drop, a placement, a retrieval).
-func _record_desk_layout() -> void:
-	var entries: Array[WorkspaceState.DeskEntry] = []
-	for child in workspace.get_children():
-		var object := child as BookObject
-		if object and session.is_available(object.content_id):
-			entries.append(WorkspaceState.DeskEntry.new(object.content_id, object.visible, object.normalized_position))
-	session.set_desk_layout(entries)
+## New/unread marks on desk objects, and the bookcase's and tray's contents.
+func _render_markers() -> void:
+	for book_id: StringName in _book_objects:
+		_book_objects[book_id].set_new(session.is_unread(book_id))
+	var spines: Array[Color] = []
+	var new_on_shelf := false
+	for book_id in session.stored_resources(BookData.STORAGE_BOOKSHELF):
+		spines.append(BookObject.cover_style(_style_index[book_id]).cloth)
+		new_on_shelf = new_on_shelf or session.is_unread(book_id)
+	bookcase.set_books(spines, new_on_shelf)
+	# The tray shows what is in it; a letter on the desk carries its own unread mark.
+	var in_tray := session.stored_resources(BookData.STORAGE_CORRESPONDENCE)
+	correspondence_tray.set_counts(in_tray.size(), in_tray.filter(session.is_unread).size())
 
 
-# --- Events -------------------------------------------------------------------
+func _refresh_inquiry_ui() -> void:
+	calendar.set_day(session.progress.day)
+	var waiting := session.visitors_at_door().size()
+	door.set_state(OfficeDoor.State.KNOCKING if waiting > 0 else OfficeDoor.State.QUIET, waiting)
+
+
+## Where things that just arrived can be found, from their authored home storage.
+func _where_arrivals(items: Array[StringName]) -> PackedStringArray:
+	var letters := false
+	var books := false
+	for item in items:
+		var book := session.content.book(item)
+		if book:
+			letters = letters or book.is_correspondence()
+			books = books or not book.is_correspondence()
+	var lines: PackedStringArray = []
+	if letters:
+		lines.append("New correspondence is in the tray beside the desk.")
+	if books:
+		lines.append("A new book is on the bookshelf.")
+	return lines
+
+
+# --- Events: desk and reading -------------------------------------------------------
 
 func _on_object_activated(object: DeskObject) -> void:
 	if object is BookObject:
 		open_book(object.content_id)
+
+
+## A finished drag or a tap-to-place: the object lies there, on top.
+func _on_object_moved(object: BookObject) -> void:
+	session.move_on_desk(object.content_id, object.normalized_position)
 
 
 func _on_page_changed(book_id: StringName, page_id: StringName) -> void:
@@ -549,9 +722,35 @@ func _on_page_changed(book_id: StringName, page_id: StringName) -> void:
 
 func _on_reader_closed(book_id: StringName, page_id: StringName) -> void:
 	session.record_page_viewed(book_id, page_id)
-	session.set_open_view(WorkspaceState.VIEW_NONE)
+	var from := _reader_from
+	_reader_from = VIEW_NONE
+	_render_markers()
+	match from:
+		VIEW_SHELF:
+			shelf_view.show_shelf(session, _style_index)
+			session.set_open_view(VIEW_SHELF)
+		VIEW_INBOX:
+			inbox_view.show_inbox(session)
+			session.set_open_view(VIEW_INBOX)
+		_:
+			session.set_open_view(VIEW_NONE)
+			_set_office_interactive(true)
+			var object := book_object_for(book_id)
+			if object.visible:
+				object.grab_focus(true)
+			else:
+				(correspondence_tray if _books[book_id].is_correspondence() else bookcase).grab_focus(true)
+
+
+## A close-up (shelf, tray, telephone, calendar) was closed: back to the desk, with
+## focus on the fixture that opened it.
+func _on_close_up_closed(fixture: Control) -> void:
+	if is_modal_open():
+		return
+	session.set_open_view(VIEW_NONE)
 	_set_office_interactive(true)
-	book_object_for(book_id).grab_focus(true)
+	_render_markers()
+	fixture.grab_focus(true)
 
 
 func _on_collect_toggled(_book_id: StringName, page_id: StringName) -> void:
@@ -615,17 +814,32 @@ func _refresh_map_findings() -> void:
 
 
 func _on_map_closed(_map_id: StringName) -> void:
-	session.set_open_view(WorkspaceState.VIEW_NONE)
+	session.set_open_view(VIEW_NONE)
 	_set_office_interactive(true)
 	wall_map.grab_focus(true)
 
 
-func _show_open_visitor(inquiry: CaseData, note: String) -> void:
-	var reply: String = _visitor_replies.get(inquiry.id, inquiry.waiting_dialogue)
-	if reply.is_empty():
-		reply = inquiry.task_summary
-	visitor_view.show_open(session, inquiry, session.content.character(inquiry.visitor_id), reply, note,
-		_others_at_door(inquiry.id))
+# --- Events: visitors ------------------------------------------------------------------
+
+## A visitor knocked: the door shows it until answered, with a brief pulse and sound.
+func _on_knocked(_case_id: StringName) -> void:
+	_refresh_inquiry_ui()
+	door.knock()
+	if _knock_player.is_inside_tree():
+		_knock_player.play()
+
+
+## Shows the seated visitor: an initial consultation, or a return consultation.
+func _show_seated(note := "") -> void:
+	var case_id := session.seated_case_id()
+	var inquiry := session.content.inquiry(case_id)
+	var visitor := session.content.character(inquiry.visitor_id)
+	if session.is_received(case_id):
+		var greeting := inquiry.waiting_dialogue if not inquiry.waiting_dialogue.is_empty() else inquiry.task_summary
+		visitor_view.show_open(session, inquiry, visitor, greeting, note)
+	else:
+		visitor_view.show_arrival(inquiry, visitor, _others_at_door(case_id))
+	session.set_open_view(VIEW_VISITOR, case_id)
 
 
 ## How many other visitors are at the door besides this one.
@@ -641,60 +855,111 @@ func _show_visitor_chooser() -> void:
 			"case_id": inquiry.id,
 			"name": visitor.name if visitor else "A visitor",
 			"role": visitor.role if visitor else "",
-			"arriving": session.is_awaiting_receipt(inquiry.id),
+			"arriving": not session.is_received(inquiry.id),
 			"title": inquiry.title,
 		})
 	visitor_view.show_chooser(entries)
-	session.set_open_view(WorkspaceState.VIEW_NONE)
+	session.set_open_view(VIEW_NONE)
+
+
+## "See someone else" at an initial consultation: this visitor steps out to wait,
+## and the player chooses whom to see.
+func _on_see_someone_else() -> void:
+	var seated := session.seated_case_id()
+	if seated != &"" and not session.defer_consultation(seated):
+		return
+	_refresh_inquiry_ui()
+	_show_visitor_chooser()
 
 
 func _on_receive_requested(case_id: StringName) -> void:
+	var inquiry := session.content.inquiry(case_id)
+	var visitor := session.content.character(inquiry.visitor_id)
 	if not session.receive_case(case_id):
 		return
 	_refresh_inquiry_ui()
-	var note := "Recorded in your research notebook. Explore the archive as you like, then come back through the door or the notebook to present your findings."
+	var lines: PackedStringArray = ["Before leaving, %s writes down how the office can send word:" % visitor.name, ""]
+	if visitor.contact:
+		lines.append(visitor.contact.via + (". Ask the operator for %s." % visitor.contact.number if not visitor.contact.number.is_empty() else "."))
+		lines.append(visitor.contact.instructions)
+	var note := "Recorded in your research notebook. Take as long as you need: when you are ready to show your findings, use the telephone beside the desk to ask %s to come back." % visitor.name
 	var selected := session.selected_case_id()
 	if selected != case_id and selected != &"":
-		note = "Recorded in your research notebook. Your research is still going to %s; to work on this inquiry instead, select it in the notebook, or press \"Switch inquiry\" in a book or on the map." % _case_title(selected)
-	_show_open_visitor(session.content.inquiry(case_id), note)
+		note += " Your research is still going to %s; to work on this inquiry instead, select it in the notebook, or press \"Switch inquiry\" in a book or on the map." % _case_title(selected)
+	visitor_view.show_departing(inquiry, visitor, "\n".join(lines), note)
 
 
 func _on_submit_requested(case_id: StringName) -> void:
 	var inquiry := session.content.inquiry(case_id)
 	var result := session.submit_findings(case_id)
-	if result.outcome == GameSession.SubmitOutcome.NOT_OPEN:
+	if result.outcome == GameSession.SubmitOutcome.NOT_OPEN or result.outcome == GameSession.SubmitOutcome.NOT_SEATED:
 		return
-	_visitor_replies[case_id] = result.dialogue
 	_refresh_inquiry_ui()
+	_render_markers()
 	var visitor := session.content.character(inquiry.visitor_id)
 	match result.outcome:
 		GameSession.SubmitOutcome.RESOLVED:
-			var note := "Inquiry resolved. It stays in your research notebook."
-			if not inquiry.effects.unlock_items.is_empty():
-				note += " %s left something for you on the desk." % visitor.name
+			var items: Array[StringName] = inquiry.effects.unlock_items.duplicate()
+			var notes: PackedStringArray = ["Inquiry resolved. It stays in your research notebook."]
+			if not items.is_empty():
+				notes.append("%s left something for you." % visitor.name)
 			for event in result.events:
 				if not event.arrival_notice.is_empty():
-					note += " " + event.arrival_notice
+					notes.append(event.arrival_notice)
+				items.append_array(event.effects.unlock_items)
+			notes.append_array(_where_arrivals(items))
 			var selected := session.selected_case_id()
 			if selected != &"":
-				note += " Your research now goes to %s." % _case_title(selected)
-			visitor_view.show_resolved(inquiry, visitor, result.dialogue, note, _others_at_door(case_id))
+				notes.append("Your research now goes to %s." % _case_title(selected))
+			visitor_view.show_resolved(inquiry, visitor, result.dialogue, " ".join(notes))
 		GameSession.SubmitOutcome.REJECTED:
-			_show_open_visitor(inquiry, "Some of these findings refer to material that is not available in this archive. Nothing was changed.")
+			visitor_view.show_departing(inquiry, visitor, result.dialogue,
+				"Some of these findings refer to material that is not available in this archive. Nothing was changed. The inquiry is still open; telephone %s when you are ready to try again." % visitor.name)
 		_:
-			_show_open_visitor(inquiry, "The inquiry is still open, and your findings are unchanged.")
+			visitor_view.show_departing(inquiry, visitor, result.dialogue,
+				"The inquiry is still open, and your findings are unchanged. Telephone %s when you are ready to try again." % visitor.name)
 
 
-func _on_visitor_notebook_requested() -> void:
-	visitor_view.close()
-	open_notebook()
-
-
+## The consultation view closed. A visitor still seated leaves the chair: a first
+## visitor ("Not now") steps out and waits at the door; a returning visitor ("Not
+## yet") goes home until telephoned again.
 func _on_visitor_closed() -> void:
-	session.set_open_view(WorkspaceState.VIEW_NONE)
+	var seated := session.seated_case_id()
+	if seated != &"":
+		if session.is_received(seated):
+			session.dismiss_visitor(seated)
+		else:
+			session.defer_consultation(seated)
+	session.set_open_view(VIEW_NONE)
 	_set_office_interactive(true)
 	_refresh_inquiry_ui()
 	door.grab_focus(true)
+
+
+## "Open notebook" during a return consultation: the visitor stays seated, and
+## closing the notebook comes back to them.
+func _open_notebook_from_visitor() -> void:
+	var seated := session.seated_case_id()
+	if seated == &"":
+		return
+	visitor_view.step_away()
+	_notebook_from = VIEW_VISITOR
+	var visitor := session.content.character(session.content.inquiry(seated).visitor_id)
+	notebook.open_notebook(session, "Back to %s" % visitor.name)
+	session.set_open_view(WorkspaceState.VIEW_NOTEBOOK, &"", VIEW_VISITOR)
+
+
+func _on_return_requested(case_id: StringName) -> void:
+	var inquiry := session.content.inquiry(case_id)
+	var visitor := session.content.character(inquiry.visitor_id) if inquiry else null
+	var confirmation := ""
+	match session.request_return(case_id):
+		GameSession.ReturnRequest.REQUESTED:
+			confirmation = "Message left: %s. %s will come to the office about “%s”." % [
+				visitor.contact.via, visitor.name, inquiry.title]
+		GameSession.ReturnRequest.ALREADY_EXPECTED:
+			confirmation = "%s is already coming about “%s”." % [visitor.name, inquiry.title]
+	telephone_view.show_directory(session, confirmation)
 
 
 func _on_remove_evidence(case_id: StringName, page_id: StringName) -> void:
@@ -712,14 +977,20 @@ func _on_hint_requested(case_id: StringName) -> void:
 	notebook.refresh(session)
 
 
-func _on_notebook_visitor_requested(case_id: StringName) -> void:
-	notebook.close()
-	open_visitor_for(case_id)
-
-
 func _on_notebook_select_requested(case_id: StringName) -> void:
 	session.select_case(case_id)
 	notebook.refresh(session)
+
+
+func _on_notebook_closed() -> void:
+	var from := _notebook_from
+	_notebook_from = VIEW_NONE
+	if from == VIEW_VISITOR and session.seated_case_id() != &"":
+		_show_seated()
+		return
+	session.set_open_view(VIEW_NONE)
+	_set_office_interactive(true)
+	notebook_button.grab_focus(true)
 
 
 # --- Days -------------------------------------------------------------------------
@@ -730,78 +1001,26 @@ func _on_advance_requested(from_day: int) -> void:
 	var change := session.advance_day(from_day)
 	if not change.ok:
 		return
-	calendar.set_day(session.progress.day)
-	_refresh_inquiry_ui()
-	_refresh_new_markers()
+	_render_room()
 	var lines: PackedStringArray = []
 	if not change.new_arrivals.is_empty():
-		lines.append("Someone is knocking at the office door." if change.new_arrivals.size() == 1
-			else "%d visitors are knocking at the office door." % change.new_arrivals.size())
+		lines.append("Someone will call at the office today." if change.new_arrivals.size() == 1
+			else "%d visitors will call at the office today." % change.new_arrivals.size())
+	var items: Array[StringName] = []
 	for event in change.events:
 		if not event.arrival_notice.is_empty():
 			lines.append(event.arrival_notice)
+		items.append_array(event.effects.unlock_items)
+	lines.append_array(_where_arrivals(items))
 	if lines.is_empty():
 		lines.append("Nothing new arrived today.")
 	lines.append("Your inquiries, findings and books are as you left them.")
 	calendar_view.show_result(session.progress.day, lines)
 
 
-func _on_calendar_closed() -> void:
-	_set_office_interactive(true)
-	calendar.grab_focus(true)
-
-
-func _on_notebook_closed() -> void:
-	session.set_open_view(WorkspaceState.VIEW_NONE)
-	_set_office_interactive(true)
-	notebook_button.grab_focus(true)
-
-
-## Something became available (a resolved inquiry, an event): put it in the office.
+## Something became available (a resolved inquiry, an event): it is in its storage.
 func _on_availability_changed() -> void:
-	for book_id: StringName in _books:
-		var spine := _spines[book_id]
-		if not session.is_available(book_id) or spine.visible:
-			continue
-		spine.show()
-		if _books[book_id].shelf_location == DESK:
-			var object := book_object_for(book_id)
-			object.show()
-			object.move_to_front()
-			spine.set_on_desk(true)
-	if _map:
-		wall_map.visible = session.is_available(_map.id)
-	_record_desk_layout()
-	_refresh_new_markers()
-
-
-## Marks books that arrived after the start and have not been opened yet. Derived
-## from saved facts (availability, encounters), so it survives a restart and never
-## hints at what a book is for.
-func _refresh_new_markers() -> void:
-	for book_id: StringName in _books:
-		var fresh := session.is_available(book_id) and not _books[book_id].unlocked_by_default \
-			and not session.progress.encountered_resources.has(book_id)
-		_book_objects[book_id].set_new(fresh)
-		_spines[book_id].set_new(fresh)
-
-
-func is_marked_new(book_id: StringName) -> bool:
-	var spine := spine_for(book_id)
-	return spine != null and spine.is_new()
-
-
-func _refresh_inquiry_ui() -> void:
-	calendar.set_day(session.progress.day)
-	var visitors := session.visitors_at_door()
-	var arriving := visitors.filter(func(inquiry: CaseData) -> bool: return session.is_awaiting_receipt(inquiry.id))
-	if visitors.is_empty():
-		door.set_state(OfficeDoor.State.QUIET)
-	elif not arriving.is_empty():
-		door.set_state(OfficeDoor.State.KNOCKING, "", visitors.size())
-	else:
-		var visitor := session.content.character(visitors[0].visitor_id)
-		door.set_state(OfficeDoor.State.WAITING, visitor.name if visitor else "A visitor", visitors.size())
+	_render_room()
 
 
 func _on_save_failed(error: Error) -> void:
@@ -875,6 +1094,9 @@ func _on_save_notice_pressed(index: int) -> void:
 	_notice_actions = [Callable(), Callable()]
 	if action.is_valid():
 		action.call()
+	# A visitor seated in the restored game sits across the desk until seen out.
+	if not is_modal_open() and session.seated_case_id() != &"":
+		open_visitor_for(session.seated_case_id())
 
 
 static func _command_line_value(prefix: String, fallback: String) -> String:

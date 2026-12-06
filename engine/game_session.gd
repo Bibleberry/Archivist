@@ -11,14 +11,19 @@ extends RefCounted
 ## Rules, following architecture §4–5 and schema §7–8:
 ## - Resources are available when unlocked_by_default or unlocked by an applied
 ##   effect. Nothing ever becomes unavailable.
+## - Each available book or letter is in exactly one place: on the desk, or in its
+##   authored home storage (the bookshelf or the correspondence tray). Moving it
+##   changes only that place: reading positions, encounters, findings, inquiries and
+##   connections are untouched. There is one of each resource.
 ## - Encounters are recorded only from actual examination: opening a book at a page,
-##   opening a map, inspecting a pin. Receiving an inquiry records none.
+##   opening a map, inspecting a pin. Receiving an inquiry records none. A resource
+##   that arrived later and has never been opened is new (unread, for a letter),
+##   wherever it lies.
 ## - Time passes only by the explicit advance_day() action, one day at a time. It
 ##   never depends on, closes or penalizes any inquiry: open inquiries stay open
 ##   and nothing expires.
 ## - A case is eligible when an explicit `unlock_cases` effect named it, or when its
-##   availability predicate holds. Eligibility is not receipt: an inquiry is
-##   received once, by explicit action, while eligible.
+##   availability predicate holds. Eligibility is not receipt.
 ## - One-shot events are processed at three checkpoints: when the session starts
 ##   (fresh or restored), after a day advances, and after a case is resolved.
 ##   Processing repeatedly applies the first eligible, unapplied event in manifest
@@ -26,6 +31,18 @@ extends RefCounted
 ##   way every time, and it ends because each event applies at most once. Applied
 ##   event IDs are recorded with the effects in the same transition, so a restart
 ##   never repeats them.
+## - Visitor presence is separate from inquiry state (ProgressState.visits). At the
+##   same checkpoints, each eligible visitor case that has not been received and is
+##   not yet expected becomes expected (in manifest order), so it is never lost even
+##   if its predicate later stops holding. An expected visitor is announced (knocks)
+##   only when the office presents the arrival; they then wait at the door until the
+##   player answers. One visitor is seated at a time. An initial consultation ends
+##   with receipt (the visitor leaves their contact details and goes home) or a
+##   deferral (they step out and wait at the door). An open inquiry's visitor is away
+##   until the player telephones a known contact to ask them back, which neither
+##   checks nor reveals anything about the findings; they then arrive like anyone
+##   else. A seated returning visitor leaves after the findings are presented
+##   (whatever the outcome) or when the player sees them out.
 ## - Findings belong to one received, unresolved inquiry each. Research actions
 ##   name their inquiry explicitly; the office passes the inquiry the player has
 ##   selected. Selection changes only by the player's choice, or automatically when
@@ -33,16 +50,20 @@ extends RefCounted
 ##   can be collected only once it has been viewed and while its book is available,
 ##   and may be collected for several inquiries; a place can be proposed only once
 ##   its pin has been inspected. These are the selections the interface makes possible.
-## - Submitting evaluates that inquiry's own findings with InquiryValidator.
-##   Incorrect or rejected findings change nothing. Resolution, the selected
-##   solution's connections and the case's success effects are applied together,
-##   exactly once, and never touch another inquiry's findings or status.
+## - Submitting evaluates that inquiry's own findings with InquiryValidator, and only
+##   while its visitor is seated. Incorrect or rejected findings change nothing but
+##   the visitor's presence. Resolution, the selected solution's connections and the
+##   case's success effects are applied together, exactly once, and never touch
+##   another inquiry's findings or status.
 
 signal changed
 ## Emitted after an effect made more resources available.
 signal availability_changed
 
-enum SubmitOutcome { RESOLVED, INCORRECT, REJECTED, NOT_OPEN }
+enum SubmitOutcome { RESOLVED, INCORRECT, REJECTED, NOT_OPEN, NOT_SEATED }
+## What a telephone request for a return consultation did. It never depends on, or
+## says anything about, the findings.
+enum ReturnRequest { REQUESTED, ALREADY_EXPECTED, NOT_OPEN, NO_CONTACT }
 
 
 ## What advancing a day did.
@@ -53,7 +74,7 @@ class DayChange:
 	var day := 0
 	## Events applied by this advance, in the order they were applied.
 	var events: Array[EventData] = []
-	## Visitor cases that started waiting to be received because of this advance.
+	## Visitor cases that became expected at the office because of this advance.
 	var new_arrivals: Array[CaseData] = []
 
 
@@ -70,12 +91,20 @@ class Submission:
 		return outcome == SubmitOutcome.RESOLVED
 
 
+## The row (normalized height) where resources are first laid on the desk.
+const DESK_ROW := 0.45
+const VISIT_ARRIVING := ProgressState.VISIT_ARRIVING
+const VISIT_AT_DOOR := ProgressState.VISIT_AT_DOOR
+const VISIT_SEATED := ProgressState.VISIT_SEATED
+
 var content: LibraryLoader.Result
 var progress: ProgressState
 var workspace: WorkspaceState
 ## Events applied while the session started (for a fresh game, those eligible on
 ## day 1; for a restored game, any that became eligible through a content update).
 var initial_events: Array[EventData] = []
+## Visitor cases that became expected while the session started.
+var initial_arrivals: Array[CaseData] = []
 
 
 func _init(library: LibraryLoader.Result, saved_progress: ProgressState = null, saved_workspace: WorkspaceState = null) -> void:
@@ -87,18 +116,156 @@ func _init(library: LibraryLoader.Result, saved_progress: ProgressState = null, 
 	for resource_id in content.default_resources():
 		progress.available_resources[resource_id] = true
 	initial_events = _process_events()
+	initial_arrivals = _expect_eligible_visitors()
 	_ensure_selection()
+	_lay_out_starting_desk()
 
 
 ## True when starting the session changed restored state, so it should be saved.
 func started_with_changes() -> bool:
-	return not initial_events.is_empty()
+	return not initial_events.is_empty() or not initial_arrivals.is_empty()
 
 
 # --- Availability ------------------------------------------------------------------
 
 func is_available(resource_id: StringName) -> bool:
 	return progress.available_resources.has(resource_id)
+
+
+## A resource that arrived after the start and has never been opened: "New" for a
+## book, "Unread" for a letter. Derived from availability and encounters, so it does
+## not depend on where the resource is lying and survives a restart.
+func is_unread(resource_id: StringName) -> bool:
+	var book := content.book(resource_id)
+	return book != null and is_available(resource_id) and not book.unlocked_by_default \
+		and not progress.encountered_resources.has(resource_id)
+
+
+# --- Where resources are -----------------------------------------------------------
+
+## A book's or letter's authored home storage (BookData.STORAGE_*), or "" if unknown.
+func home_storage(resource_id: StringName) -> String:
+	var book := content.book(resource_id)
+	return book.storage if book else ""
+
+
+func is_on_desk(resource_id: StringName) -> bool:
+	var entry := workspace.desk_entry(resource_id)
+	return entry != null and entry.on_desk and is_available(resource_id)
+
+
+## Resources on the desk, back to front.
+func desk_resources() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for entry in workspace.desk:
+		if entry.on_desk and is_available(entry.book_id):
+			ids.append(entry.book_id)
+	return ids
+
+
+## Available resources currently in a storage (not on the desk), in manifest order.
+func stored_resources(storage: String) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for book_id in content.books_in_storage(storage):
+		if is_available(book_id) and not is_on_desk(book_id):
+			ids.append(book_id)
+	return ids
+
+
+## Takes a resource from its storage and lays it on the desk, on top of everything
+## else; if it is already on the desk, brings it to the front. A resource returns to
+## where it last lay on the desk; one that never has goes to a fresh spot.
+func retrieve_to_desk(resource_id: StringName) -> bool:
+	if content.book(resource_id) == null or not is_available(resource_id):
+		return false
+	var entry := workspace.desk_entry(resource_id)
+	if entry == null:
+		entry = WorkspaceState.DeskEntry.new(resource_id, true, _first_desk_spot(resource_id))
+	elif entry.on_desk and workspace.desk.back() == entry:
+		return true
+	workspace.desk.erase(entry)
+	entry.on_desk = true
+	workspace.desk.append(entry)
+	changed.emit()
+	return true
+
+
+## Puts a resource on the desk back in its home storage. Its last desk position is
+## remembered for the next time it is taken out.
+func return_to_storage(resource_id: StringName) -> bool:
+	if not is_on_desk(resource_id):
+		return false
+	workspace.desk_entry(resource_id).on_desk = false
+	changed.emit()
+	return true
+
+
+## The player moved a resource on the desk (a finished drag or placement): it lies at
+## `at` (normalized, clamped to 0..1) on top of everything else.
+func move_on_desk(resource_id: StringName, at: Vector2) -> bool:
+	if not is_on_desk(resource_id):
+		return false
+	var entry := workspace.desk_entry(resource_id)
+	var position := at.clamp(Vector2.ZERO, Vector2.ONE)
+	if entry.position.is_equal_approx(position) and workspace.desk.back() == entry:
+		return true
+	workspace.desk.erase(entry)
+	entry.position = position
+	workspace.desk.append(entry)
+	changed.emit()
+	return true
+
+
+## Records the whole desk layout after a completed desk action (never during a
+## drag). Entries must name distinct available books; positions are clamped to 0..1.
+func set_desk_layout(entries: Array[WorkspaceState.DeskEntry]) -> bool:
+	var seen: Dictionary[StringName, bool] = {}
+	var layout: Array[WorkspaceState.DeskEntry] = []
+	for entry in entries:
+		if content.book(entry.book_id) == null or not is_available(entry.book_id) or seen.has(entry.book_id):
+			return false
+		seen[entry.book_id] = true
+		layout.append(WorkspaceState.DeskEntry.new(entry.book_id, entry.on_desk, entry.position.clamp(Vector2.ZERO, Vector2.ONE)))
+	var same := layout.size() == workspace.desk.size()
+	for i in layout.size():
+		same = same and layout[i].equals(workspace.desk[i])
+	if same:
+		return true
+	workspace.desk = layout
+	changed.emit()
+	return true
+
+
+## Lays starting resources on the desk the first time a game is played (a fresh
+## workspace, or an older save made before the desk was first touched).
+func _lay_out_starting_desk() -> void:
+	for book in content.books:
+		if book.starts_on_desk() and is_available(book.id) and workspace.desk_entry(book.id) == null:
+			workspace.desk.append(WorkspaceState.DeskEntry.new(book.id, true, _first_desk_spot(book.id)))
+
+
+## Where a resource is first laid on the desk: its own spot, by manifest order (as
+## in Build 004), so resources taken out for the first time do not land on one
+## another. The resources available from the start are spread along the desk; later
+## arrivals go between them, from the right. Normalized desk coordinates, not screen
+## or fixture positions.
+func _first_desk_spot(resource_id: StringName) -> Vector2:
+	var starting := 0
+	var later := 0
+	var own_starting := -1
+	var own_later := -1
+	for book in content.books:
+		if book.unlocked_by_default:
+			if book.id == resource_id:
+				own_starting = starting
+			starting += 1
+		else:
+			if book.id == resource_id:
+				own_later = later
+			later += 1
+	if own_starting >= 0:
+		return Vector2(0.5 if starting <= 1 else lerpf(0.02, 0.98, float(own_starting) / (starting - 1)), DESK_ROW)
+	return Vector2(maxf(0.08, 0.78 - 0.28 * maxi(own_later, 0)), DESK_ROW)
 
 
 # --- Encounters and reading context ------------------------------------------------
@@ -167,46 +334,21 @@ func is_eligible(inquiry: CaseData) -> bool:
 	return inquiry.availability != null and inquiry.availability.holds(progress)
 
 
+## A visitor is coming, waiting or seated with a question that has not been received.
 func is_awaiting_receipt(case_id: StringName) -> bool:
-	var inquiry := content.inquiry(case_id)
-	return inquiry != null and not is_received(case_id) and is_eligible(inquiry)
+	return not is_received(case_id) and progress.visits.has(case_id)
 
 
-## Everyone at the office door, in a stable order: visitors waiting to be received
-## (in content order), then visitors waiting for findings on an open inquiry (in the
-## order their inquiries were received). Nobody is forced to go first.
-func visitors_at_door() -> Array[CaseData]:
-	var visitors: Array[CaseData] = []
-	for inquiry in content.cases:
-		if inquiry.delivery_method == CaseData.DELIVERY_VISITOR and is_awaiting_receipt(inquiry.id):
-			visitors.append(inquiry)
-	for case_id in progress.received_cases:
-		var inquiry := content.inquiry(case_id)
-		if inquiry and inquiry.delivery_method == CaseData.DELIVERY_VISITOR and is_open(case_id):
-			visitors.append(inquiry)
-	return visitors
-
-
-## Whether this visitor is at the door (arriving, or waiting for findings).
-func is_at_door(case_id: StringName) -> bool:
-	for inquiry in visitors_at_door():
-		if inquiry.id == case_id:
-			return true
-	return false
-
-
-## The first visitor at the door, or null.
-func visitor_case() -> CaseData:
-	var visitors := visitors_at_door()
-	return visitors[0] if not visitors.is_empty() else null
-
-
-## Receives an eligible inquiry. If no open inquiry is selected for research, the
-## newly received one is selected; an existing selection is never changed.
+## Receives the inquiry of the visitor seated across the desk. The visitor leaves
+## their contact details and goes home: the inquiry is open and they are away. If no
+## open inquiry is selected for research, this one is; an existing selection is
+## never changed.
 func receive_case(case_id: StringName) -> bool:
-	if not is_awaiting_receipt(case_id):
+	if not is_awaiting_receipt(case_id) or visit_stage(case_id) != VISIT_SEATED:
 		return false
 	progress.received_cases.append(case_id)
+	_learn_contact(content.inquiry(case_id).visitor_id)
+	_end_visit(case_id)
 	if selected_case_id() == &"":
 		workspace.selected_case_id = case_id
 	changed.emit()
@@ -266,6 +408,183 @@ func _ensure_selection() -> bool:
 	return true
 
 
+# --- Visitors ----------------------------------------------------------------------
+
+## VISIT_ARRIVING, VISIT_AT_DOOR, VISIT_SEATED, or &"" when the visitor is not
+## coming: not yet eligible, away while the inquiry is open, or gone for good.
+func visit_stage(case_id: StringName) -> StringName:
+	return progress.visits.get(case_id, &"")
+
+
+## An open inquiry whose visitor has gone home and has not been asked back.
+func is_visitor_away(case_id: StringName) -> bool:
+	return is_open(case_id) and not progress.visits.has(case_id)
+
+
+## Cases whose visitors are expected at the office, first come first served. The
+## office presents their arrivals one at a time, and only at the desk.
+func expected_arrivals() -> Array[StringName]:
+	return _visits_at(VISIT_ARRIVING)
+
+
+## The next visitor whose arrival the office should present, or &"".
+func next_arrival() -> StringName:
+	var expected := expected_arrivals()
+	return expected[0] if not expected.is_empty() else &""
+
+
+## The office presented an expected visitor's arrival: they knocked, and now wait at
+## the door until the player answers. Idempotent: a visitor knocks once per visit.
+func announce_arrival(case_id: StringName) -> bool:
+	if visit_stage(case_id) != VISIT_ARRIVING:
+		return false
+	progress.visits[case_id] = VISIT_AT_DOOR
+	changed.emit()
+	return true
+
+
+## Everyone waiting at the office door, in the order they came. Nobody is forced to
+## go first.
+func visitors_at_door() -> Array[CaseData]:
+	var visitors: Array[CaseData] = []
+	for case_id in _visits_at(VISIT_AT_DOOR):
+		visitors.append(content.inquiry(case_id))
+	return visitors
+
+
+func is_at_door(case_id: StringName) -> bool:
+	return visit_stage(case_id) == VISIT_AT_DOOR
+
+
+## The first visitor at the door, or null.
+func visitor_case() -> CaseData:
+	var visitors := visitors_at_door()
+	return visitors[0] if not visitors.is_empty() else null
+
+
+## The case of the visitor seated across the desk, or &"".
+func seated_case_id() -> StringName:
+	var seated := _visits_at(VISIT_SEATED)
+	return seated[0] if not seated.is_empty() else &""
+
+
+## The player answered the door to this visitor: they are seated across the desk.
+## Refused while someone else is seated; repeating it for the seated visitor is a no-op.
+func seat_visitor(case_id: StringName) -> bool:
+	if visit_stage(case_id) == VISIT_SEATED:
+		return true
+	if visit_stage(case_id) != VISIT_AT_DOOR or seated_case_id() != &"":
+		return false
+	progress.visits[case_id] = VISIT_SEATED
+	changed.emit()
+	return true
+
+
+## "Not now" at an initial consultation: the visitor steps out and waits at the door
+## again, with the question still unreceived.
+func defer_consultation(case_id: StringName) -> bool:
+	if not is_awaiting_receipt(case_id) or visit_stage(case_id) != VISIT_SEATED:
+		return false
+	progress.visits[case_id] = VISIT_AT_DOOR
+	_leave_visitor_view(case_id)
+	changed.emit()
+	return true
+
+
+## The player sees a returning visitor out without presenting anything: they go home
+## and the inquiry stays open, ready for another call.
+func dismiss_visitor(case_id: StringName) -> bool:
+	if not is_open(case_id) or visit_stage(case_id) != VISIT_SEATED:
+		return false
+	_end_visit(case_id)
+	changed.emit()
+	return true
+
+
+## Characters whose contact details the player has, in the order they were given.
+func known_contacts() -> Array[StringName]:
+	return progress.known_contacts.duplicate()
+
+
+func knows_contact(character_id: StringName) -> bool:
+	return progress.known_contacts.has(character_id)
+
+
+## Received inquiries brought by this character, in the order they were received.
+func cases_of_contact(character_id: StringName) -> Array[CaseData]:
+	var found: Array[CaseData] = []
+	for case_id in progress.received_cases:
+		var inquiry := content.inquiry(case_id)
+		if inquiry and inquiry.visitor_id == character_id:
+			found.append(inquiry)
+	return found
+
+
+## Whether the telephone can ask this inquiry's visitor back now.
+func can_request_return(case_id: StringName) -> bool:
+	var inquiry := content.inquiry(case_id)
+	return inquiry != null and inquiry.delivery_method == CaseData.DELIVERY_VISITOR \
+		and is_visitor_away(case_id) and knows_contact(inquiry.visitor_id)
+
+
+## The player telephoned to ask an open inquiry's visitor to come back about it. The
+## request does not look at, require or reveal anything about the findings. Repeated
+## requests are harmless: a visitor already coming, waiting or seated stays as they are.
+func request_return(case_id: StringName) -> ReturnRequest:
+	var inquiry := content.inquiry(case_id)
+	if inquiry == null or inquiry.delivery_method != CaseData.DELIVERY_VISITOR or not is_open(case_id):
+		return ReturnRequest.NOT_OPEN
+	if progress.visits.has(case_id):
+		return ReturnRequest.ALREADY_EXPECTED
+	if not knows_contact(inquiry.visitor_id):
+		return ReturnRequest.NO_CONTACT
+	progress.visits[case_id] = VISIT_ARRIVING
+	changed.emit()
+	return ReturnRequest.REQUESTED
+
+
+func _visits_at(stage: StringName) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for case_id: StringName in progress.visits:
+		if progress.visits[case_id] == stage:
+			ids.append(case_id)
+	return ids
+
+
+## Every eligible visitor case that is neither received nor already expected becomes
+## expected, in manifest order. Returns the cases that did.
+func _expect_eligible_visitors() -> Array[CaseData]:
+	var expected: Array[CaseData] = []
+	for inquiry in content.cases:
+		if inquiry.delivery_method == CaseData.DELIVERY_VISITOR and not is_received(inquiry.id) \
+				and not progress.visits.has(inquiry.id) and is_eligible(inquiry):
+			progress.visits[inquiry.id] = VISIT_ARRIVING
+			expected.append(inquiry)
+	return expected
+
+
+func _learn_contact(character_id: StringName) -> void:
+	var character := content.character(character_id)
+	if character and character.contact and not progress.known_contacts.has(character_id):
+		progress.known_contacts.append(character_id)
+
+
+## The visitor goes home: no longer expected, waiting or seated.
+func _end_visit(case_id: StringName) -> void:
+	progress.visits.erase(case_id)
+	_leave_visitor_view(case_id)
+
+
+## A visitor who is no longer seated is not shown across the desk after a restart.
+func _leave_visitor_view(case_id: StringName) -> void:
+	if workspace.open_view == WorkspaceState.VIEW_VISITOR and workspace.open_view_id == case_id:
+		workspace.open_view = WorkspaceState.VIEW_NONE
+		workspace.open_view_id = &""
+		workspace.open_view_from = WorkspaceState.VIEW_NONE
+	elif workspace.open_view_from == WorkspaceState.VIEW_VISITOR and seated_case_id() == &"":
+		workspace.open_view_from = WorkspaceState.VIEW_NONE
+
+
 # --- Days and events -----------------------------------------------------------------
 
 ## Ends the current day. `from_day` is the day the player saw when they chose to
@@ -275,16 +594,11 @@ func advance_day(from_day: int) -> DayChange:
 	var change := DayChange.new()
 	if from_day != progress.day:
 		return change
-	var waiting_before: Array[StringName] = []
-	for inquiry in visitors_at_door():
-		waiting_before.append(inquiry.id)
 	progress.day += 1
 	change.ok = true
 	change.day = progress.day
 	change.events = _process_events()
-	for inquiry in visitors_at_door():
-		if not waiting_before.has(inquiry.id) and is_awaiting_receipt(inquiry.id):
-			change.new_arrivals.append(inquiry)
+	change.new_arrivals = _expect_eligible_visitors()
 	changed.emit()
 	return change
 
@@ -392,10 +706,16 @@ func clear_location(case_id: StringName) -> bool:
 
 # --- Submission --------------------------------------------------------------------
 
+## Presents an inquiry's findings to its visitor, who must be seated across the desk.
+## Whatever the outcome, the visitor then leaves: after a resolution for good, after
+## anything else to go home until asked back.
 func submit_findings(case_id: StringName) -> Submission:
 	var submission := Submission.new()
 	var inquiry := content.inquiry(case_id)
 	if inquiry == null or not is_open(case_id):
+		return submission
+	if inquiry.delivery_method == CaseData.DELIVERY_VISITOR and visit_stage(case_id) != VISIT_SEATED:
+		submission.outcome = SubmitOutcome.NOT_SEATED
 		return submission
 	var record := findings(case_id)
 	submission.verdict = InquiryValidator.evaluate(inquiry, record.evidence, record.location(),
@@ -411,25 +731,27 @@ func submit_findings(case_id: StringName) -> Submission:
 		InquiryValidator.Outcome.REJECTED:
 			submission.outcome = SubmitOutcome.REJECTED
 			submission.dialogue = inquiry.failure_dialogue
+	if not submission.is_resolved():
+		_end_visit(case_id)
+		changed.emit()
 	return submission
 
 
 ## One logical transition: resolved, the matched solution's connections, the case's
-## success effects, any events they make eligible, and a valid research selection.
-## Guarded by is_open(), so it can only happen once.
+## success effects, any events they make eligible, visitors they make expected, the
+## visitor's departure and a valid research selection. Guarded by is_open(), so it
+## can only happen once.
 func _apply_resolution(inquiry: CaseData, solution: CaseData.Solution) -> Array[EventData]:
 	progress.resolved_cases.append(inquiry.id)
+	_end_visit(inquiry.id)
 	for connection in solution.establish_connections:
 		if not progress.demonstrated_connections.has(connection):
 			progress.demonstrated_connections.append(connection)
 	if _apply_effects(inquiry.effects):
 		availability_changed.emit()
 	var events := _process_events()
+	_expect_eligible_visitors()
 	_ensure_selection()
-	# A resolved visitor has left the chair across the desk.
-	if workspace.open_view == WorkspaceState.VIEW_VISITOR and workspace.open_view_id == inquiry.id:
-		workspace.open_view = WorkspaceState.VIEW_NONE
-		workspace.open_view_id = &""
 	changed.emit()
 	return events
 
@@ -458,51 +780,66 @@ func reveal_next_hint(case_id: StringName) -> String:
 	return content.inquiry(case_id).hints[count]
 
 
-# --- Workspace ---------------------------------------------------------------------
+# --- Views -------------------------------------------------------------------------
 
-## Records the whole desk layout after a completed desk action (never during a
-## drag). Entries must name distinct available books; positions are clamped to 0..1.
-func set_desk_layout(entries: Array[WorkspaceState.DeskEntry]) -> bool:
-	var seen: Dictionary[StringName, bool] = {}
-	var layout: Array[WorkspaceState.DeskEntry] = []
-	for entry in entries:
-		if content.book(entry.book_id) == null or not is_available(entry.book_id) or seen.has(entry.book_id):
-			return false
-		seen[entry.book_id] = true
-		layout.append(WorkspaceState.DeskEntry.new(entry.book_id, entry.on_desk, entry.position.clamp(Vector2.ZERO, Vector2.ONE)))
-	var same := layout.size() == workspace.desk.size()
-	for i in layout.size():
-		same = same and layout[i].equals(workspace.desk[i])
-	if same:
-		return true
-	workspace.desk = layout
-	changed.emit()
-	return true
-
-
-## Remembers which view is open (resource ID for a book or map, case ID for a visitor
-## at the door), so a restart can reopen it. Refuses unknown or unavailable ones.
-func set_open_view(kind: StringName, resource_id: StringName = &"") -> bool:
-	match kind:
-		WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_NOTEBOOK:
-			resource_id = &""
-		WorkspaceState.VIEW_BOOK:
-			if content.book(resource_id) == null or not is_available(resource_id):
-				return false
-		WorkspaceState.VIEW_MAP:
-			if content.map(resource_id) == null or not is_available(resource_id):
-				return false
-		WorkspaceState.VIEW_VISITOR:
-			if not is_at_door(resource_id):
-				return false
-		_:
-			return false
-	if workspace.open_view == kind and workspace.open_view_id == resource_id:
+## Remembers which view is open, and which it returns to (`from`), so a restart can
+## reopen both. The ID names a book or map, or the seated visitor's case. Refuses
+## unknown, unavailable or impossible combinations:
+## - a book read from its storage returns to that storage (bookshelf or tray);
+## - the notebook may return to the seated visitor's consultation;
+## - every other view returns to the desk.
+func set_open_view(kind: StringName, resource_id: StringName = &"", from: StringName = WorkspaceState.VIEW_NONE) -> bool:
+	if not is_valid_view(kind, resource_id, from):
+		return false
+	if kind in [WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_NOTEBOOK, WorkspaceState.VIEW_SHELF,
+			WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE]:
+		resource_id = &""
+	if workspace.open_view == kind and workspace.open_view_id == resource_id and workspace.open_view_from == from:
 		return true
 	workspace.open_view = kind
 	workspace.open_view_id = resource_id
+	workspace.open_view_from = from
 	changed.emit()
 	return true
+
+
+func is_valid_view(kind: StringName, resource_id: StringName, from: StringName) -> bool:
+	return view_problem(kind, resource_id, from, content, progress).is_empty()
+
+
+## Why a view combination is impossible for these facts, or "" when it is valid.
+## Shared with SaveCodec so a saved view meets exactly the same rules.
+static func view_problem(kind: StringName, resource_id: StringName, from: StringName,
+		library: LibraryLoader.Result, facts: ProgressState) -> String:
+	var seated := &""
+	for case_id: StringName in facts.visits:
+		if facts.visits[case_id] == VISIT_SEATED:
+			seated = case_id
+	match kind:
+		WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_SHELF, WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE:
+			return "" if from == WorkspaceState.VIEW_NONE else "only a book or the notebook returns to another view"
+		WorkspaceState.VIEW_NOTEBOOK:
+			if from == WorkspaceState.VIEW_NONE or (from == WorkspaceState.VIEW_VISITOR and seated != &""):
+				return ""
+			return "the notebook returns to the desk, or to a seated visitor"
+		WorkspaceState.VIEW_BOOK:
+			var book := library.book(resource_id)
+			if book == null or not facts.available_resources.has(resource_id):
+				return "not an available book"
+			if from == WorkspaceState.VIEW_NONE \
+					or (from == WorkspaceState.VIEW_SHELF and book.storage == BookData.STORAGE_BOOKSHELF) \
+					or (from == WorkspaceState.VIEW_INBOX and book.storage == BookData.STORAGE_CORRESPONDENCE):
+				return ""
+			return "a book returns to the desk or to its own storage"
+		WorkspaceState.VIEW_MAP:
+			if library.map(resource_id) == null or not facts.available_resources.has(resource_id):
+				return "not an available map"
+			return "" if from == WorkspaceState.VIEW_NONE else "the map returns to the desk"
+		WorkspaceState.VIEW_VISITOR:
+			if resource_id == &"" or resource_id != seated:
+				return "no visitor with that inquiry is seated across the desk"
+			return "" if from == WorkspaceState.VIEW_NONE else "the consultation returns to the desk"
+	return "unknown view"
 
 
 static func _mark(items: Dictionary, key: StringName) -> bool:

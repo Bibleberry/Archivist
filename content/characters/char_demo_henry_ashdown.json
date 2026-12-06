@@ -5,6 +5,11 @@
   "role": "Miller from the northern farms",
   "portraits": {"neutral": null},
   "bio": "Keeps the mill on the northern farms, as his grandfather did before him.",
+  "contact": {
+    "via": "The post office at Northfold, below the mill",
+    "number": "Northfold 3",
+    "instructions": "There is no telephone at the mill. Leave word with the postmistress, who sends a boy up the hill with messages."
+  },
   "provenance": {
     "kind": "fictional_in_world",
     "editorial_status": "synthetic_demo"

@@ -1,8 +1,12 @@
 class_name CharacterLoader
 extends RefCounted
 ## Parses and validates character JSON (docs/schema.md §6, schema_version 1): a
-## `char_` ID, a non-empty name, optional role and bio strings, and optional
-## portraits, each null (placeholder) or an imported Texture2D under res://assets/.
+## `char_` ID, a non-empty name, optional role and bio strings, optional
+## portraits, each null (placeholder) or an imported Texture2D under res://assets/,
+## and an optional `contact`: {via, number, instructions}, where `via` and
+## `instructions` are required non-empty strings and `number` an optional string.
+
+const CONTACT_KEYS: PackedStringArray = ["via", "number", "instructions"]
 
 
 class Result:
@@ -44,12 +48,36 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			var label := "portraits.%s" % mood
 			if ContentChecks.check_asset(portraits[mood], label, errors, "Texture2D"):
 				character.portraits[str(mood)] = portraits[mood]
+	var contact: Variant = data.get("contact")
+	if contact != null:
+		character.contact = _parse_contact(contact, errors)
 
 	if not errors.is_empty():
 		return _failure(ContentChecks.prefixed(source, errors))
 	var result := Result.new()
 	result.character = character
 	return result
+
+
+static func _parse_contact(raw: Variant, errors: PackedStringArray) -> CharacterData.Contact:
+	if not raw is Dictionary:
+		errors.append("contact must be an object with via, instructions and an optional number.")
+		return null
+	var data: Dictionary = raw
+	var count := errors.size()
+	ContentChecks.check_known_keys(data, CONTACT_KEYS, "contact.", errors)
+	var contact := CharacterData.Contact.new()
+	for key: String in ["via", "instructions"]:
+		if ContentChecks.is_non_empty_string(data.get(key)):
+			contact.set(key, (data[key] as String).strip_edges())
+		else:
+			errors.append("contact.%s must be a non-empty string." % key)
+	if data.get("number") != null:
+		if data["number"] is String:
+			contact.number = (data["number"] as String).strip_edges()
+		else:
+			errors.append("contact.number must be a string.")
+	return contact if errors.size() == count else null
 
 
 static func _failure(messages: PackedStringArray) -> Result:

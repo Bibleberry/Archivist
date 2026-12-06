@@ -6,16 +6,21 @@ extends Control
 ## desk at a time.
 ##
 ## The office tells it what to show (`show_chooser`, `show_arrival`, `show_open`,
-## `show_resolved`, `show_empty`) and handles the requests it emits. It never
-## changes game state.
+## `show_departing`, `show_resolved`, `show_empty`) and handles the requests it
+## emits. It never changes game state; closing it emits `closed`, and the office
+## decides what that means for a seated visitor.
 ## - Chooser: several visitors are at the door; the player picks whom to see. No
 ##   one is forced to go first.
-## - Arrival: the opening question; take on the inquiry, or "Not now".
-## - Open: waiting or feedback dialogue, a read-only summary of this inquiry's
-##   findings, and Submit. Submitting is a deliberate press, never automatic, and
-##   always for this visitor's inquiry.
-## - Resolved / empty: dialogue and Close.
-## Whenever other visitors are at the door, "See someone else" returns to the chooser.
+## - Arrival (initial consultation): the opening question; take on the inquiry, or
+##   "Not now" (the visitor steps out and waits at the door). "See someone else"
+##   appears when others are waiting.
+## - Departing: the visitor is leaving (after the inquiry was taken on, or after
+##   findings that did not settle it); a note says what happens next.
+## - Open (return consultation): the visitor's greeting, a read-only summary of this
+##   inquiry's findings, and "Present findings". Presenting is a deliberate press,
+##   never automatic, and always for this visitor's inquiry. "Not yet" sees them out
+##   without presenting anything.
+## - Resolved / empty: dialogue and a way back to the desk.
 
 signal receive_requested(case_id: StringName)
 signal submit_requested(case_id: StringName)
@@ -26,7 +31,7 @@ signal visitor_chosen(case_id: StringName)
 ## The player asked to see another visitor at the door.
 signal chooser_requested
 
-enum Mode { EMPTY, ARRIVAL, OPEN, RESOLVED, CHOOSER }
+enum Mode { EMPTY, ARRIVAL, OPEN, RESOLVED, CHOOSER, DEPARTING }
 
 const MAX_SHEET_WIDTH := 1100.0
 const EDGE_MARGIN := 16
@@ -82,7 +87,8 @@ func seated_figure() -> Control:
 	return _seat
 
 
-## Several visitors are at the door. Each entry: {case_id, name, role, arriving, title}.
+## Several visitors are at the door. Each entry: {case_id, name, role, arriving, title},
+## where `arriving` means they bring a new question (otherwise they have come back).
 func show_chooser(entries: Array[Dictionary]) -> void:
 	_present(Mode.CHOOSER, null, null, "Who would you like to see? The others will wait.", "")
 	_name.text = "Visitors at the door"
@@ -95,7 +101,7 @@ func show_chooser(entries: Array[Dictionary]) -> void:
 		if entry.arriving:
 			label += ": has a question" + (" (%s)" % (entry.role as String).to_lower() if not (entry.role as String).is_empty() else "")
 		else:
-			label += ": waiting for your findings on %s" % entry.title
+			label += ": has come back about %s" % entry.title
 		var button := Button.new()
 		button.text = label
 		button.accessibility_name = "See %s" % entry.name
@@ -104,8 +110,8 @@ func show_chooser(entries: Array[Dictionary]) -> void:
 		button.pressed.connect(visitor_chosen.emit.bind(entry.case_id))
 		_choices.add_child(button)
 		_choice_buttons[entry.case_id] = button
-	_close_button.text = "Close"
-	_close_button.accessibility_name = "Close; everyone will wait"
+	_close_button.text = "Back to the desk"
+	_close_button.accessibility_name = "Back to the desk; everyone will wait"
 	if not entries.is_empty():
 		_focus(_choice_buttons[entries[0].case_id])
 
@@ -121,29 +127,37 @@ func others_button() -> Button:
 func show_arrival(inquiry: CaseData, visitor: CharacterData, others := 0) -> void:
 	_present(Mode.ARRIVAL, inquiry, visitor, inquiry.opening_dialogue, "", others)
 	_primary.text = "Take on the inquiry"
+	_primary.accessibility_name = "Take on %s's inquiry" % visitor.name
 	_close_button.text = "Not now"
-	_close_button.accessibility_name = "Not now: %s will wait at the door" % visitor.name
+	_close_button.accessibility_name = "Not now: %s will step out and wait at the door" % visitor.name
 	_focus(_primary)
 
 
-## `note` is a short line from the office (not the visitor), e.g. where the
-## inquiry was recorded.
-func show_open(session: GameSession, inquiry: CaseData, visitor: CharacterData, dialogue: String, note := "", others := 0) -> void:
-	_present(Mode.OPEN, inquiry, visitor, dialogue, note, others)
+## A return consultation. `note` is a short line from the office (not the visitor).
+func show_open(session: GameSession, inquiry: CaseData, visitor: CharacterData, dialogue: String, note := "") -> void:
+	_present(Mode.OPEN, inquiry, visitor, dialogue, note)
 	_findings_heading.text = "Findings to show %s" % visitor.name
 	_summary.show_findings(session, inquiry.id, false)
-	_primary.text = "Submit findings"
-	_primary.accessibility_name = "Submit these findings to %s" % visitor.name
+	_primary.text = "Present findings"
+	_primary.accessibility_name = "Present these findings to %s" % visitor.name
 	_secondary.text = "Open notebook"
-	_close_button.text = "Keep researching"
-	_close_button.accessibility_name = "Keep researching; %s will wait" % visitor.name
+	_close_button.text = "Not yet: see them out"
+	_close_button.accessibility_name = "Not yet: %s goes home until you telephone again" % visitor.name
 	_focus(_primary)
 
 
-func show_resolved(inquiry: CaseData, visitor: CharacterData, dialogue: String, note := "", others := 0) -> void:
-	_present(Mode.RESOLVED, inquiry, visitor, dialogue, note, others)
-	_close_button.text = "Close"
-	_close_button.accessibility_name = "Close"
+## The visitor is leaving: their words, and the office's note about what next.
+func show_departing(inquiry: CaseData, visitor: CharacterData, dialogue: String, note := "") -> void:
+	_present(Mode.DEPARTING, inquiry, visitor, dialogue, note)
+	_close_button.text = "See them out"
+	_close_button.accessibility_name = "See %s out and go back to the desk" % visitor.name
+	_focus(_close_button)
+
+
+func show_resolved(inquiry: CaseData, visitor: CharacterData, dialogue: String, note := "") -> void:
+	_present(Mode.RESOLVED, inquiry, visitor, dialogue, note)
+	_close_button.text = "See them out"
+	_close_button.accessibility_name = "See %s out and go back to the desk" % visitor.name
 	_focus(_close_button)
 
 
@@ -154,8 +168,8 @@ func show_empty() -> void:
 	_initials.text = ""
 	_seat.visible = false
 	_dialogue.text = "The corridor outside is quiet."
-	_close_button.text = "Close"
-	_close_button.accessibility_name = "Close"
+	_close_button.text = "Back to the desk"
+	_close_button.accessibility_name = "Back to the desk"
 	_focus(_close_button)
 
 
@@ -164,6 +178,12 @@ func close() -> void:
 		return
 	hide()
 	closed.emit()
+
+
+## Hides the consultation without ending it, e.g. while the notebook is consulted
+## during a return visit. The visitor stays seated; the office shows them again.
+func step_away() -> void:
+	hide()
 
 
 func is_open() -> bool:
@@ -206,7 +226,7 @@ func _present(new_mode: Mode, inquiry: CaseData, visitor: CharacterData, dialogu
 		child.queue_free()
 	_choice_buttons.clear()
 	_choices.visible = new_mode == Mode.CHOOSER
-	_others_button.visible = others > 0 and new_mode != Mode.CHOOSER and new_mode != Mode.EMPTY
+	_others_button.visible = others > 0 and new_mode == Mode.ARRIVAL
 	_seat.visible = visitor != null
 	if visitor:
 		_name.text = visitor.name

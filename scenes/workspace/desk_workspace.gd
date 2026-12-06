@@ -51,6 +51,12 @@ func is_placing() -> bool:
 	return _placing != null
 
 
+## Keeps the placement instructions above objects that were just restacked.
+func keep_placement_bar_on_top() -> void:
+	if _placement_bar.visible:
+		_placement_bar.move_to_front()
+
+
 ## Enables or disables the whole desk, e.g. while a modal reader covers it.
 func set_interactive(enabled: bool) -> void:
 	if not enabled:

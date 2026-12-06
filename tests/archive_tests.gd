@@ -51,7 +51,7 @@ func run() -> void:
 	_test_chained_events_and_explicit_unlocks()
 	_test_independent_inquiries()
 	_test_solving_in_either_order()
-	_test_save_version_2()
+	_test_current_save_version()
 	_test_build003_migration()
 	_test_store_with_new_state()
 	await _test_calendar_in_office()
@@ -86,8 +86,8 @@ func _test_second_inquiry_content() -> void:
 	t._check(post.availability.min_day == 3 and post.availability.required_resolved_cases.is_empty()
 		and post.availability.required_flags.is_empty() and post.effects.unlock_items == [LETTER],
 		"the post arrives on day 3 and depends on no inquiry")
-	t._check(not _library.book(LETTER).unlocked_by_default and _library.book(LETTER).shelf_location == "desk"
-		and _library.book(LETTER).type == "letter", "the professor's letter is a desk letter that is not available at the start")
+	t._check(not _library.book(LETTER).unlocked_by_default and _library.book(LETTER).is_correspondence()
+		and _library.book(LETTER).type == "letter", "the professor's letter is correspondence that is not available at the start")
 	var unlocked_by_case := false
 	for inquiry in _library.cases:
 		unlocked_by_case = unlocked_by_case or inquiry.effects.unlock_items.has(LETTER)
@@ -258,10 +258,10 @@ func _test_days_and_eligibility() -> void:
 	var session := GameSession.new(_library)
 	var changes: Array[int] = [0]
 	session.changed.connect(func() -> void: changes[0] += 1)
-	t._check(session.progress.day == 1 and session.initial_events.is_empty() and not session.started_with_changes(),
-		"a new game starts on day 1 with nothing to apply")
-	t._check(_door(session) == [EDITH] and not session.is_eligible(_library.inquiry(HENRY)),
-		"on day 1 only Edith Carrow is at the door; the second inquiry is not yet eligible")
+	t._check(session.progress.day == 1 and session.initial_events.is_empty() and session.initial_arrivals.size() == 1
+		and session.initial_arrivals[0].id == EDITH, "a new game starts on day 1 with no events, expecting its first visitor")
+	t._check(session.expected_arrivals() == [EDITH] and _door(session).is_empty() and not session.is_eligible(_library.inquiry(HENRY)),
+		"on day 1 only Edith Carrow is expected; the second inquiry is not yet eligible")
 	var day2 := session.advance_day(1)
 	t._check(day2.ok and day2.day == 2 and session.progress.day == 2 and changes[0] == 1, "advancing is one logical change to day 2")
 	t._check(day2.new_arrivals.size() == 1 and day2.new_arrivals[0].id == HENRY and day2.events.is_empty(),
@@ -270,17 +270,18 @@ func _test_days_and_eligibility() -> void:
 	t._check(not repeat.ok and session.progress.day == 2 and changes[0] == 1, "a repeated advance from the same day changes nothing")
 	t._check(not session.advance_day(5).ok and session.progress.day == 2, "an advance from a day that is not today is refused")
 	t._check(session.is_eligible(_library.inquiry(HENRY)) and not session.is_received(HENRY) and session.is_awaiting_receipt(HENRY),
-		"eligible is not received: the second visitor waits at the door")
-	t._check(_door(session) == [EDITH, HENRY], "both visitors wait, in a stable order")
-	t._check(session.receive_case(HENRY) and session.is_open(HENRY) and not session.is_received(EDITH) and session.is_awaiting_receipt(EDITH),
+		"eligible is not received: the second visitor is expected")
+	t._check(session.expected_arrivals() == [EDITH, HENRY] and _door(session).is_empty(),
+		"both visitors are expected, in a stable order; nobody has knocked yet")
+	t._check(t.take_on(session, HENRY) and session.is_open(HENRY) and not session.is_received(EDITH) and session.is_awaiting_receipt(EDITH),
 		"the second inquiry can be taken on while the first is still declined")
 	t._check(session.selected_case_id() == HENRY, "with nothing else open, the received inquiry is selected for research")
 	for day in [2, 3, 4, 5]:
 		session.advance_day(day)
 	t._check(session.progress.day == 6 and session.is_awaiting_receipt(EDITH) and session.is_open(HENRY) and session.progress.resolved_cases.is_empty(),
 		"days pass with an inquiry declined and another open: nothing expires, closes or is forced")
-	t._check(session.receive_case(EDITH) and session.selected_case_id() == HENRY and _door(session) == [HENRY, EDITH],
-		"taking on another inquiry later keeps the current selection; both wait for findings")
+	t._check(t.take_on(session, EDITH) and session.selected_case_id() == HENRY and session.is_visitor_away(HENRY) and session.is_visitor_away(EDITH),
+		"taking on another inquiry later keeps the current selection; both visitors are at home until telephoned")
 
 
 func _test_delivery_and_events() -> void:
@@ -304,7 +305,7 @@ func _test_delivery_and_events() -> void:
 	var restored := _round_trip(session)
 	t._check(restored != null and restored.initial_events.is_empty() and restored.progress.applied_events == [POST]
 		and restored.is_available(LETTER), "a restart after the delivery neither repeats nor loses it")
-	session.receive_case(HENRY)
+	t.take_on(session, HENRY)
 	session.record_page_viewed(DAYBOOK, P_FAIR)
 	t._check(session.collect_evidence(HENRY, P_FAIR) and session.collect_evidence(HENRY, P_ODDMENTS),
 		"the delivered page can be collected like any other")
@@ -338,12 +339,12 @@ func _test_chained_events_and_explicit_unlocks() -> void:
 	var restored := _round_trip(session, library)
 	t._check(restored != null and restored.progress.explicitly_unlocked_cases == [&"case_test_unlocked"] and restored.initial_events.is_empty()
 		and restored.is_awaiting_receipt(&"case_test_unlocked"), "an explicit unlock survives a restart until the case is received")
-	session.receive_case(&"case_test_unlocked")
+	t.take_on(session, &"case_test_unlocked")
 	session.record_page_viewed(DAYBOOK, P_SPRING)
 	session.collect_evidence(&"case_test_unlocked", P_SPRING)
 	session.inspect_pin(MAP_ID, FORD)
 	session.propose_location(&"case_test_unlocked", MAP_ID, FORD)
-	var result := session.submit_findings(&"case_test_unlocked")
+	var result: GameSession.Submission = t.present(session, &"case_test_unlocked")
 	t._check(result.is_resolved() and result.events.size() == 1 and result.events[0].id == &"event_test_after_resolution"
 		and session.is_available(CARROW_LETTER), "resolving a case processes the events it makes eligible, in the same transition")
 	t._check(session.is_awaiting_receipt(&"case_test_after"), "a case waiting for that resolution becomes eligible")
@@ -391,13 +392,13 @@ func _test_independent_inquiries() -> void:
 	_view_and_collect(crossed, HENRY, [P_SPRING, P_FIRST_DAY])
 	crossed.inspect_pin(MAP_ID, FORD)
 	crossed.propose_location(HENRY, MAP_ID, FORD)
-	t._check(crossed.submit_findings(HENRY).outcome == GameSession.SubmitOutcome.INCORRECT and crossed.is_open(EDITH) and crossed.is_open(HENRY),
+	t._check(t.present(crossed, HENRY).outcome == GameSession.SubmitOutcome.INCORRECT and crossed.is_open(EDITH) and crossed.is_open(HENRY),
 		"findings are validated by their own inquiry, never by another or by the selection")
 	var wrong := _two_open_on_day_3()
 	_view_and_collect(wrong, HENRY, [P_FAIR, P_ODDMENTS])
 	wrong.inspect_pin(MAP_ID, MARKET)
 	wrong.propose_location(HENRY, MAP_ID, MARKET)
-	var reply := wrong.submit_findings(HENRY)
+	var reply: GameSession.Submission = t.present(wrong, HENRY)
 	t._check(reply.outcome == GameSession.SubmitOutcome.INCORRECT and reply.dialogue == _library.inquiry(HENRY).failure_dialogue
 		and wrong.findings(HENRY).evidence == [P_FAIR, P_ODDMENTS] and wrong.findings(HENRY).pin_id == MARKET,
 		"a wrong answer keeps the second inquiry open with its findings")
@@ -413,7 +414,7 @@ func _test_solving_in_either_order() -> void:
 		session.inspect_pin(MAP_ID, TOWER)
 		session.propose_location(HENRY, MAP_ID, TOWER)
 		session.select_case(order[1])
-		var first := session.submit_findings(order[0])
+		var first: GameSession.Submission = t.present(session, order[0])
 		var label := "%s first" % ("Edith" if order[0] == EDITH else "Henry")
 		t._check(first.is_resolved() and session.is_open(order[1]) and session.findings(order[1]).has_location(),
 			"%s: resolving one inquiry leaves the other open with its findings" % label)
@@ -423,7 +424,7 @@ func _test_solving_in_either_order() -> void:
 		var restored := _round_trip(session)
 		t._check(restored != null and restored.is_resolved(order[0]) and restored.is_open(order[1]) and restored.selected_case_id() == order[1],
 			"%s: a restart after one resolution keeps the other open and selected" % label)
-		var second := session.submit_findings(order[1])
+		var second: GameSession.Submission = t.present(session, order[1])
 		t._check(second.is_resolved() and session.progress.resolved_cases == [order[0], order[1]] and session.selected_case_id() == &""
 			and session.is_available(CARROW_LETTER) and session.progress.story_flags.get(HENRY_FLAG) == true,
 			"%s: then the other resolves too, each with its own effects once" % label)
@@ -433,25 +434,31 @@ func _test_solving_in_either_order() -> void:
 
 # --- Saves ----------------------------------------------------------------------------
 
-func _test_save_version_2() -> void:
+func _test_current_save_version() -> void:
 	var session := _two_open_on_day_3()
 	_view_and_collect(session, EDITH, [P_SPRING])
 	_view_and_collect(session, HENRY, [P_FAIR, P_SPRING])
 	session.select_case(HENRY)
 	session.reveal_next_hint(HENRY)
+	t._check(session.request_return(HENRY) == GameSession.ReturnRequest.REQUESTED and session.announce_arrival(HENRY) and session.seat_visitor(HENRY),
+		"Henry is telephoned, arrives and is seated")
 	session.set_open_view(WorkspaceState.VIEW_VISITOR, HENRY)
 	var encoded := SaveCodec.encode(session)
 	var progress: Dictionary = encoded["progress"]
-	t._check(encoded["save_version"] == 2 and progress["day"] == 3 and progress["applied_events"] == ["event_demo_day_3_post"]
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and progress["day"] == 3 and progress["applied_events"] == ["event_demo_day_3_post"]
 		and progress["explicitly_unlocked_cases"] == [] and encoded["workspace"]["selected_case"] == String(HENRY),
-		"a version 2 save records the day, applied events, explicit unlocks and the selected inquiry")
+		"a current save records the day, applied events, explicit unlocks and the selected inquiry")
+	t._check(progress["visits"] == [{"case_id": String(HENRY), "stage": "seated"}]
+		and progress["known_contacts"] == [String(_library.inquiry(EDITH).visitor_id), String(HENRY_VISITOR)],
+		"it records who is visiting, at what stage, and whose contacts are known")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
-	t._check(decoded.is_ok() and decoded.migrated_from == 0, "a version 2 save decodes without migration: %s" % "; ".join(decoded.errors))
+	t._check(decoded.is_ok() and decoded.migrated_from == 0, "a current save decodes without migration: %s" % "; ".join(decoded.errors))
 	if decoded.is_ok():
 		var restored := GameSession.new(_library, decoded.progress, decoded.workspace)
 		t._check(JSON.stringify(SaveCodec.encode(restored)) == JSON.stringify(encoded), "decoding and re-encoding gives the same save")
 		t._check(restored.findings(EDITH).evidence == [P_SPRING] and restored.findings(HENRY).evidence == [P_FAIR, P_SPRING]
-			and restored.revealed_hints(HENRY).size() == 1 and restored.workspace.open_view == WorkspaceState.VIEW_VISITOR,
+			and restored.revealed_hints(HENRY).size() == 1 and restored.workspace.open_view == WorkspaceState.VIEW_VISITOR
+			and restored.seated_case_id() == HENRY and restored.is_visitor_away(EDITH),
 			"per-inquiry findings, hints and the visitor in the chair survive")
 	var cases := {
 		"day 0": func(d: Dictionary) -> void: d["progress"]["day"] = 0,
@@ -510,9 +517,10 @@ func _test_build003_migration() -> void:
 			and session.revealed_hints(EDITH).size() == 1 and session.workspace.pin_for(MAP_ID) == TOWER
 			and session.workspace.desk.size() == 2 and session.workspace.open_view_id == DAYBOOK,
 			"Day 1 progress, findings, hints, map selection, desk and open book all come through")
-		t._check(not session.started_with_changes() and _door(session) == [EDITH], "nothing is applied or delivered by loading it")
+		t._check(not session.started_with_changes() and session.is_visitor_away(EDITH) and session.knows_contact(_library.inquiry(EDITH).visitor_id)
+			and session.expected_arrivals().is_empty(), "nothing is applied or delivered by loading it; Edith is at home, her contact known")
 		session.advance_day(1)
-		t._check(_door(session) == [HENRY, EDITH], "the migrated game carries on into day 2 with the new visitor")
+		t._check(session.expected_arrivals() == [HENRY] and session.is_visitor_away(EDITH), "the migrated game carries on into day 2 with the new visitor")
 	var resolved := SaveCodec.decode(JSON.parse_string(FileAccess.get_file_as_string(BUILD003_RESOLVED)), _library)
 	t._check(resolved.is_ok() and resolved.progress.resolved_cases == [EDITH] and resolved.progress.available_resources.has(CARROW_LETTER)
 		and resolved.workspace.selected_case_id == &"", "a resolved Build 003 game loads with its letter and no selection")
@@ -593,10 +601,10 @@ func _test_calendar_in_office() -> void:
 	await t._frames(1)
 	t._check(office.session.progress.day == 2 and calendar.text == "Day 2" and view.is_open() and view.mode == CalendarView.Mode.RESULT,
 		"one confirmation advances exactly one day, even with a second press on the same spot")
-	t._check(view.text().contains("Someone is knocking") and not view.advance_button().visible
-		and not view.text().contains("Henry") and not view.text().contains("Honest"), "the result says a visitor came, without who or why")
-	t._check(office.door.state == OfficeDoor.State.KNOCKING and office.door.visitor_count == 2
-		and (office.door.get_node("%BadgeLabel") as Label).text.contains("2 visitors"), "the door shows two visitors")
+	t._check(view.text().contains("Someone will call at the office today") and not view.advance_button().visible
+		and not view.text().contains("Henry") and not view.text().contains("Honest"), "the result says a visitor will come, without who or why")
+	t._check(office.door.state == OfficeDoor.State.QUIET and office.session.expected_arrivals() == [EDITH, HENRY],
+		"nobody knocks while the calendar is open; both visitors are expected")
 	t._key(KEY_ESCAPE)
 	t._check(not view.is_open() and not office.is_modal_open(), "Escape closes the calendar")
 
@@ -610,7 +618,9 @@ func _test_calendar_in_office() -> void:
 	t._touch(t._centre(view.advance_button()), false)
 	await t._frames(1)
 	t._check(advances[0] == 1 and office.session.progress.day == 3, "a touch tap confirms exactly once")
-	t._check(view.text().contains("letter from the professor") and office.is_on_desk(LETTER), "day 3 says the post came, and the letter is on the desk")
+	t._check(view.text().contains("letter from the professor") and view.text().contains("tray beside the desk") and not office.is_on_desk(LETTER)
+		and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE) == [LETTER],
+		"day 3 says the post came and where the letter is: in the tray, not on the desk")
 	view.close()
 	office.open_book(HANDLING)
 	t._click(t._centre(calendar))
@@ -623,41 +633,52 @@ func _test_calendar_in_office() -> void:
 
 func _test_two_visitors_in_office() -> void:
 	var office: HistorianOffice = await t._new_office()
+	var session := office.session
 	await _advance(office)
+	t._check(await t.arrive_all(office) == 2 and _door(session) == [EDITH, HENRY],
+		"at the desk both expected visitors arrive, one at a time, first come first served")
+	t._check(office.door.visitor_count == 2 and (office.door.get_node("%BadgeLabel") as Label).text.contains("2 visitors"), "the door shows two visitors")
 	var view := office.visitor_view
 	t._click(t._centre(office.door))
 	await t._frames(2)
-	t._check(view.is_open() and view.mode == VisitorView.Mode.CHOOSER and view.choice_button(EDITH) != null and view.choice_button(HENRY) != null,
-		"with two visitors the door asks whom to see")
+	t._check(view.is_open() and view.mode == VisitorView.Mode.CHOOSER and view.choice_button(EDITH) != null and view.choice_button(HENRY) != null
+		and session.seated_case_id() == &"", "with two visitors the door asks whom to see; nobody is seated yet")
 	t._check(view.choice_button(HENRY).text.contains("Henry Ashdown") and view.choice_button(HENRY).text.contains("has a question"),
 		"each visitor is named, with what they are there for")
 	await _press_visible(view.choice_button(HENRY), true)
 	await t._frames(1)
 	t._check(view.mode == VisitorView.Mode.ARRIVAL and view.case_id() == HENRY and view.dialogue_text() == _library.inquiry(HENRY).opening_dialogue
-		and (view.get_node("%Initials") as Label).text == "HA", "a touch tap seats Henry Ashdown across the desk with his question")
+		and (view.get_node("%Initials") as Label).text == "HA" and session.seated_case_id() == HENRY,
+		"a touch tap seats Henry Ashdown across the desk with his question")
 	t._check(view.seated_figure().is_visible_in_tree() and view.others_button().visible,
 		"he is drawn seated, and someone else can be seen instead")
+	t._check(not office.open_visitor_for(EDITH) and session.seated_case_id() == HENRY, "only one visitor sits across the desk at a time")
 	t._click(t._centre(view.close_button()))
-	t._check(not view.is_open() and not office.session.is_received(HENRY) and office.door.state == OfficeDoor.State.KNOCKING,
-		"\"Not now\" leaves him waiting, unreceived")
+	t._check(not view.is_open() and not session.is_received(HENRY) and office.door.state == OfficeDoor.State.KNOCKING
+		and _door(session) == [EDITH, HENRY], "\"Not now\" sends him back to wait at the door, unreceived and in his place")
 	t._click(t._centre(office.door))
 	await t._frames(2)
+	await _press_visible(view.choice_button(HENRY))
+	t._click(t._centre(view.others_button()))
+	await t._frames(2)
+	t._check(view.mode == VisitorView.Mode.CHOOSER and session.seated_case_id() == &"" and _door(session) == [EDITH, HENRY],
+		"\"See someone else\" sends him out to wait and returns to the choice")
 	await _press_visible(view.choice_button(EDITH))
 	t._click(t._centre(view.primary_button()))
 	await t._frames(1)
-	t._check(office.session.is_received(EDITH) and not office.session.is_received(HENRY), "Edith's inquiry is received on its own")
-	t._click(t._centre(view.others_button()))
+	t._check(session.is_received(EDITH) and not session.is_received(HENRY) and view.mode == VisitorView.Mode.DEPARTING,
+		"Edith's inquiry is received on its own, and she leaves")
+	t._click(t._centre(view.close_button()))
+	t._click(t._centre(office.door))
 	await t._frames(2)
-	t._check(view.mode == VisitorView.Mode.CHOOSER and view.choice_button(EDITH).text.contains("waiting for your findings on Kell's Crossing"),
-		"\"See someone else\" returns to the choice, where Edith now waits for findings")
-	await _press_visible(view.choice_button(HENRY))
+	t._check(view.mode == VisitorView.Mode.ARRIVAL and view.case_id() == HENRY, "with one visitor left, the door seats him directly")
 	t._click(t._centre(view.primary_button()))
 	await t._frames(1)
-	t._check(office.session.is_received(HENRY) and office.session.selected_case_id() == EDITH and view.note_text().contains("still going to Kell's Crossing"),
+	t._check(session.is_received(HENRY) and session.selected_case_id() == EDITH and view.note_text().contains("still going to Kell's Crossing"),
 		"taking on the second inquiry says research still goes to the first")
 	view.close()
-	t._check(office.door.state == OfficeDoor.State.WAITING and (office.door.get_node("%BadgeLabel") as Label).text == "2 visitors are waiting.",
-		"both visitors wait for findings")
+	t._check(office.door.state == OfficeDoor.State.QUIET and session.is_visitor_away(EDITH) and session.is_visitor_away(HENRY)
+		and session.known_contacts() == [_library.inquiry(EDITH).visitor_id, HENRY_VISITOR], "both have gone home, leaving their contacts")
 
 	office.open_notebook()
 	await t._frames(1)
@@ -669,11 +690,36 @@ func _test_two_visitors_in_office() -> void:
 		func(fragment: String) -> bool: return text.contains(fragment))
 	t._check(leaked.is_empty(), "the notebook reveals nothing of the second inquiry's answer: %s" % [leaked])
 	t._check(notebook.select_button(HENRY) != null and notebook.select_button(EDITH) == null, "only the unselected inquiry offers to be selected")
-	await _press_visible(notebook.visitor_button(HENRY))
+	t._check(notebook.presence_text(HENRY).contains("gone home") and notebook.presence_text(EDITH).contains("gone home"),
+		"the notebook says both visitors are at home")
+	notebook.close()
+
+	# The telephone: asking Henry back (twice: once is enough), then Edith.
+	t._click(t._centre(office.telephone))
 	await t._frames(1)
-	t._check(view.is_open() and view.mode == VisitorView.Mode.OPEN and view.case_id() == HENRY and not notebook.is_open(),
-		"\"Present findings to Henry Ashdown\" seats Henry, not whoever is first at the door")
+	var phone := office.telephone_view
+	t._check(phone.is_open() and phone.request_button(EDITH) != null and phone.request_button(HENRY) != null,
+		"the telephone lists both contacts, each with their open inquiry")
+	await t.click_visible(phone.request_button(HENRY))
+	t._check(phone.confirmation_text().contains("Henry Ashdown") and session.visit_stage(HENRY) == ProgressState.VISIT_ARRIVING
+		and phone.request_button(HENRY) == null and phone.displayed_text().contains("expected"),
+		"asking Henry back is confirmed, and he is expected")
+	t._check(session.request_return(HENRY) == GameSession.ReturnRequest.ALREADY_EXPECTED and session.expected_arrivals() == [HENRY],
+		"asking again changes nothing")
+	await t.click_visible(phone.request_button(EDITH))
+	t._click(t._centre(phone.close_button()))
+	t._check(session.expected_arrivals() == [HENRY, EDITH], "both are expected, in the order asked")
+	await t.arrive_all(office)
+	t._click(t._centre(office.door))
+	await t._frames(2)
+	t._check(view.mode == VisitorView.Mode.CHOOSER and view.choice_button(HENRY).text.contains("has come back about"),
+		"returning visitors are offered by what they came back about")
+	await _press_visible(view.choice_button(HENRY))
+	await t._frames(1)
+	t._check(view.is_open() and view.mode == VisitorView.Mode.OPEN and view.case_id() == HENRY and session.seated_case_id() == HENRY,
+		"choosing Henry seats Henry, for his own inquiry, not whoever is first at the door")
 	view.close()
+	t._check(session.is_visitor_away(HENRY) and _door(session) == [EDITH], "\"Not yet\" sends him home; Edith still waits")
 	await t._free(office)
 
 
@@ -729,13 +775,17 @@ func _test_switching_inquiries_in_office() -> void:
 
 	# Submitting at Edith's chair submits Edith's findings, whatever is selected.
 	await _collect_selected(office, EDITH, SURVEY, P_RETURN)
-	office.open_visitor_for(EDITH)
-	await t._frames(1)
+	t._check(session.selected_case_id() == EDITH, "the reader's switch selected Edith's inquiry for that page")
+	session.select_case(HENRY)
+	await t.call_back(office, EDITH)
+	t._check(office.visitor_view.case_id() == EDITH and office.visitor_view.mode == VisitorView.Mode.OPEN,
+		"telephoned, Edith comes back while Henry's inquiry is selected")
 	t._click(t._centre(office.visitor_view.primary_button()))
 	await t._frames(1)
 	t._check(session.is_resolved(EDITH) and session.is_open(HENRY) and session.findings(HENRY).evidence == [P_FAIR] and session.findings(HENRY).pin_id == MARKET,
 		"submitting to Edith resolves her inquiry and leaves Henry's findings untouched")
-	t._check(office.visitor_view.note_text().contains("left something for you on the desk"), "her letter is mentioned as before")
+	t._check(office.visitor_view.note_text().contains("left something for you") and office.visitor_view.note_text().contains("tray beside the desk"),
+		"her letter is mentioned, with where to find it")
 	office.visitor_view.close()
 	await t._free(office)
 
@@ -743,24 +793,36 @@ func _test_switching_inquiries_in_office() -> void:
 func _test_letter_arrives_in_office() -> void:
 	var path: String = t.save_slot("letter")
 	var office: HistorianOffice = await t._new_office(path)
-	t._check(not office.spine_for(LETTER).visible and not office.is_on_desk(LETTER), "the professor's letter is not in the office on day 1")
+	t._check(not office.session.is_available(LETTER) and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE).is_empty()
+		and office.correspondence_tray.badge_text().is_empty(), "the professor's letter is not in the office on day 1; the tray is empty")
 	await _advance(office)
 	await _advance(office)
-	var letter := office.book_object_for(LETTER)
-	t._check(office.is_on_desk(LETTER) and office.spine_for(LETTER).visible and office.spine_for(LETTER).is_on_desk()
-		and t._inside(letter.get_global_rect(), office.workspace.get_global_rect()), "on day 3 the letter is on the desk, with no inquiry received")
-	t._check(office.is_marked_new(LETTER) and letter.is_new() and not office.is_marked_new(DAYBOOK), "the letter is marked New; the starting books are not")
+	t._check(not office.is_on_desk(LETTER) and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE) == [LETTER]
+		and office.correspondence_tray.badge_text().contains("1 unread"), "on day 3 the letter is in the tray, unread, with no inquiry received")
+	t._check(office.is_marked_new(LETTER) and office.session.is_unread(LETTER) and not office.is_marked_new(DAYBOOK),
+		"the letter is unread; the starting books are not new")
+	t._click(t._centre(office.correspondence_tray))
+	await t._frames(1)
+	t._check(office.inbox_view.is_open() and office.inbox_view.letter_button(LETTER) != null
+		and office.inbox_view.letter_button(LETTER).text.begins_with("Unread"), "the tray close-up lists it as unread")
+	t._key(KEY_ESCAPE)
 	await t._frames(1)
 	await t._free(office)
 	var again: HistorianOffice = await t._new_office(path)
-	t._check(again.is_on_desk(LETTER) and again.is_marked_new(LETTER) and again.session.progress.applied_events == [POST],
-		"after a restart the unopened letter is still New, delivered once")
-	t._click(t._centre(again.book_object_for(LETTER)))
+	t._check(not again.is_on_desk(LETTER) and again.session.is_unread(LETTER) and again.session.progress.applied_events == [POST]
+		and again.correspondence_tray.badge_text().contains("1 unread"), "after a restart the unopened letter is still unread in the tray, delivered once")
+	await t.take_out(again, LETTER)
+	var letter := again.book_object_for(LETTER)
+	t._check(letter.visible and letter.is_letter and again.is_marked_new(LETTER) and again.session.is_unread(LETTER),
+		"taken to the desk it is still unread: unread is not where it lies")
+	t._check(again.correspondence_tray.badge_text().is_empty(), "the tray's mark counts only what is in the tray")
+	t._click(t._centre(letter))
 	await t._frames(1)
 	t._check(again.reader.is_open() and t._reader_title(again) == "A Letter from the Professor" and not again.reader.is_collect_shown(),
 		"the letter can be read, with nothing to collect while no inquiry is open")
 	again.reader.close()
-	t._check(not again.is_marked_new(LETTER) and not again.book_object_for(LETTER).is_new(), "once opened it is no longer New")
+	t._check(not again.is_marked_new(LETTER) and not letter.is_new() and again.correspondence_tray.badge_text().is_empty(),
+		"once opened it is no longer unread, on the desk or at the tray")
 	await t._free(again)
 
 
@@ -775,8 +837,10 @@ func _test_restart_with_two_inquiries() -> void:
 	await _collect_selected(first, HENRY, DAYBOOK, P_FAIR)
 	await _collect_selected(first, HENRY, LETTER, P_ODDMENTS)
 	first.session.select_case(HENRY)
-	first.open_visitor_for(HENRY)
+	await _choose(first, TOWER)
+	await t.call_back(first, HENRY)
 	await t._frames(2)
+	t._check(first.visitor_view.mode == VisitorView.Mode.OPEN and first.session.seated_case_id() == HENRY, "Henry is seated for his return visit")
 	var before := SaveCodec.encode(first.session)
 	await t._free(first)
 
@@ -787,20 +851,13 @@ func _test_restart_with_two_inquiries() -> void:
 	t._check(session.is_open(EDITH) and session.is_open(HENRY) and session.selected_case_id() == HENRY
 		and session.findings(EDITH).evidence == [P_SPRING] and session.findings(HENRY).evidence == [P_FAIR, P_ODDMENTS],
 		"both inquiries come back open, with their own findings and the same selection")
-	t._check(second.visitor_view.is_open() and second.visitor_view.case_id() == HENRY and second.visitor_view.mode == VisitorView.Mode.OPEN,
-		"the visitor who was in the chair is seated again")
+	t._check(second.visitor_view.is_open() and second.visitor_view.case_id() == HENRY and second.visitor_view.mode == VisitorView.Mode.OPEN
+		and session.seated_case_id() == HENRY and second.door.knock_count == 0, "the visitor who was in the chair is seated again, without knocking again")
 	t._check(session.progress.applied_events == [POST] and session.initial_events.is_empty() and second.is_on_desk(LETTER),
-		"the delivery is neither repeated nor lost")
+		"the delivery is neither repeated nor lost, and the letter is where it was left")
 	t._check(JSON.stringify(SaveCodec.encode(session)) == JSON.stringify(before), "the restored state is exactly what was saved")
-	await _choose(second, TOWER)
-	t._click(t._centre(second.visitor_view.primary_button()) if second.visitor_view.is_open() else t._centre(second.door))
+	t._click(t._centre(second.visitor_view.primary_button()))
 	await t._frames(1)
-	if not second.visitor_view.is_open():
-		second.open_visitor_for(HENRY)
-		await t._frames(1)
-	if second.visitor_view.mode == VisitorView.Mode.OPEN:
-		t._click(t._centre(second.visitor_view.primary_button()))
-		await t._frames(1)
 	t._check(session.is_resolved(HENRY) and session.is_open(EDITH) and session.selected_case_id() == EDITH,
 		"the second inquiry resolves first; the first becomes the selected one")
 	second.visitor_view.close()
@@ -808,11 +865,11 @@ func _test_restart_with_two_inquiries() -> void:
 
 	var third: HistorianOffice = await t._new_office(path)
 	t._check(third.session.is_resolved(HENRY) and third.session.is_open(EDITH) and third.session.findings(EDITH).evidence == [P_SPRING]
-		and third.door.state == OfficeDoor.State.WAITING and (third.door.get_node("%BadgeLabel") as Label).text == "Edith Carrow is waiting.",
-		"after a restart Henry has gone and Edith still waits with her findings")
+		and third.door.state == OfficeDoor.State.QUIET and third.session.is_visitor_away(EDITH) and third.session.expected_arrivals().is_empty(),
+		"after a restart Henry has gone, and Edith is at home with her findings kept")
 	var flags_before := third.session.progress.story_flags.duplicate()
-	t._check(third.session.submit_findings(HENRY).outcome == GameSession.SubmitOutcome.NOT_OPEN and third.session.progress.story_flags == flags_before,
-		"a restart never repeats a resolution")
+	t._check(third.session.submit_findings(HENRY).outcome == GameSession.SubmitOutcome.NOT_OPEN and third.session.progress.story_flags == flags_before
+		and third.session.request_return(HENRY) == GameSession.ReturnRequest.NOT_OPEN, "a restart never repeats a resolution, nor offers it again")
 	await t._free(third)
 
 
@@ -822,7 +879,9 @@ func _test_build003_save_in_office() -> void:
 	var v1_hash := FileAccess.get_md5(path)
 	var office: HistorianOffice = await t._new_office(path)
 	t._check(office.save_notice_text().is_empty() and office.session.progress.day == 1 and office.session.is_open(EDITH)
-		and office.door.state == OfficeDoor.State.WAITING, "a Build 003 save opens on day 1 with Edith waiting, without a notice")
+		and office.door.state == OfficeDoor.State.QUIET and office.session.is_visitor_away(EDITH)
+		and office.session.knows_contact(_library.inquiry(EDITH).visitor_id),
+		"a Build 003 save opens on day 1 with Edith's inquiry open, Edith at home and her contact known, without a notice")
 	t._check(office.reader.is_open() and office.reader.current_page().id == office.session.workspace.page_for(DAYBOOK)
 		and office.reader.inquiry_text() == "Findings for: Kell's Crossing", "the open book comes back, naming the inquiry")
 	t._check(FileAccess.get_md5(path) == v1_hash, "opening it writes nothing until there is something new to save")
@@ -830,7 +889,7 @@ func _test_build003_save_in_office() -> void:
 	await t._frames(1)
 	t._check(office.autosaver.write_count == 1 and FileAccess.get_md5(office.save_store.backup_path) == v1_hash
 		and office.save_store.load_slot().decoded.migrated_from == 0,
-		"the first save writes version 2 and keeps the Build 003 file, unchanged, as the backup")
+		"the first save writes the current version and keeps the Build 003 file, unchanged, as the backup")
 	await _advance(office)
 	await t._frames(1)
 	t._check(office.save_store.load_slot().decoded.progress.day == 2, "the migrated game saves its next day like any other")
@@ -888,16 +947,20 @@ func _test_two_inquiry_loop_at_size(window_size: Vector2i) -> void:
 		t._click(t._to_window(t._centre(advance)))
 		await t._frames(1)
 		t._click(t._to_window(t._centre(office.calendar_view.close_button())))
-	t._check(office.session.progress.day == 3 and office.is_on_desk(LETTER), "two days pass by touch and click at %s" % window_size)
+	t._check(office.session.progress.day == 3 and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE) == [LETTER],
+		"two days pass by touch and click at %s" % window_size)
 
+	await t.arrive_all(office)
 	for case_id: StringName in [HENRY, EDITH]:
 		t._click(t._to_window(t._centre(office.door)))
 		await t._frames(2)
-		var choice := office.visitor_view.choice_button(case_id)
-		await _press_visible(choice, false, true)
-		await t._frames(1)
+		var chose := office.visitor_view.mode == VisitorView.Mode.CHOOSER
+		if chose:
+			await _press_visible(office.visitor_view.choice_button(case_id), false, true)
+			await t._frames(1)
 		var take := office.visitor_view.primary_button()
-		t._check(t._inside(take.get_global_rect(), screen) and t._inside(office.visitor_view.others_button().get_global_rect(), screen),
+		t._check(office.visitor_view.case_id() == case_id and t._inside(take.get_global_rect(), screen)
+			and (not chose or t._inside(office.visitor_view.others_button().get_global_rect(), screen)),
 			"the visitor's buttons are on screen at %s" % window_size)
 		t._click(t._to_window(t._centre(take)))
 		await t._frames(1)
@@ -907,7 +970,7 @@ func _test_two_inquiry_loop_at_size(window_size: Vector2i) -> void:
 
 	for step: Array in [[DAYBOOK, P_FAIR], [LETTER, P_ODDMENTS]]:
 		if not office.is_on_desk(step[0]):
-			t._click(t._to_window(t._centre(office.spine_for(step[0]))))
+			await t.take_out(office, step[0])
 			await t._frames(1)
 		t._click(t._to_window(t._centre(office.book_object_for(step[0]))))
 		await t._frames(2)
@@ -930,17 +993,17 @@ func _test_two_inquiry_loop_at_size(window_size: Vector2i) -> void:
 	t._check(office.session.findings(HENRY).evidence == [P_FAIR, P_ODDMENTS] and office.session.findings(HENRY).pin_id == TOWER
 		and office.session.findings(EDITH).evidence.is_empty(), "the second inquiry's findings are gathered with clicks at %s" % window_size)
 
-	t._click(t._to_window(t._centre(office.door)))
-	await t._frames(2)
-	await _press_visible(office.visitor_view.choice_button(HENRY), false, true)
-	await t._frames(1)
+	await t.call_back(office, HENRY)
+	t._check(office.visitor_view.case_id() == HENRY and t._inside(office.visitor_view.primary_button().get_global_rect(), screen),
+		"Henry is telephoned back with clicks at %s" % window_size)
 	t._click(t._to_window(t._centre(office.visitor_view.primary_button())))
 	await t._frames(1)
 	t._check(office.session.is_resolved(HENRY) and office.session.is_open(EDITH) and office.visitor_view.mode == VisitorView.Mode.RESOLVED,
 		"the second inquiry is resolved with clicks at %s, the first still open" % window_size)
 	t._check(t._inside(office.visitor_view.close_button().get_global_rect(), screen), "the resolved view can be closed at %s" % window_size)
 	t._click(t._to_window(t._centre(office.visitor_view.close_button())))
-	t._check(not office.is_modal_open() and office.door.state == OfficeDoor.State.WAITING, "Edith still waits at %s" % window_size)
+	t._check(not office.is_modal_open() and office.door.state == OfficeDoor.State.QUIET and office.session.is_visitor_away(EDITH),
+		"Edith is at home, her inquiry open, at %s" % window_size)
 	await t._free(office)
 
 
@@ -963,9 +1026,9 @@ func _default_available() -> Dictionary:
 ## Day 3, Edith then Henry received (Edith selected), letter delivered.
 func _two_open_on_day_3() -> GameSession:
 	var session := GameSession.new(_library)
-	session.receive_case(EDITH)
+	t.take_on(session, EDITH)
 	session.advance_day(1)
-	session.receive_case(HENRY)
+	t.take_on(session, HENRY)
 	session.advance_day(2)
 	return session
 
@@ -1047,11 +1110,13 @@ func _advance(office: HistorianOffice) -> void:
 ## Day 2: Edith, then Henry, received through the door (Edith stays selected).
 func _two_received(office: HistorianOffice) -> void:
 	await _advance(office)
+	await t.arrive_all(office)
 	for case_id: StringName in [EDITH, HENRY]:
 		office.open_visitor()
 		await t._frames(2)
-		await _press_visible(office.visitor_view.choice_button(case_id))
-		await t._frames(2)
+		if office.visitor_view.mode == VisitorView.Mode.CHOOSER:
+			await _press_visible(office.visitor_view.choice_button(case_id))
+			await t._frames(2)
 		t._click(t._centre(office.visitor_view.primary_button()))
 		await t._frames(1)
 		office.visitor_view.close()
@@ -1068,7 +1133,7 @@ func _turn_to(office: HistorianOffice, book_id: StringName, page_id: StringName)
 ## Selects the inquiry with the reader's switch, then adds the page.
 func _collect_selected(office: HistorianOffice, case_id: StringName, book_id: StringName, page_id: StringName) -> void:
 	if not office.is_on_desk(book_id):
-		t._click(t._centre(office.spine_for(book_id)))
+		await t.take_out(office, book_id)
 	office.open_book(book_id)
 	await t._frames(1)
 	var guard := 0
@@ -1081,16 +1146,14 @@ func _collect_selected(office: HistorianOffice, case_id: StringName, book_id: St
 	office.reader.close()
 
 
+## Proposes a place for the selected inquiry on the map.
 func _choose(office: HistorianOffice, pin_id: StringName) -> void:
-	if office.visitor_view.is_open():
-		office.visitor_view.close()
 	office.open_map()
 	await t._frames(2)
 	t._click(t._centre(office.map_view.canvas().marker(pin_id)))
 	if office.map_view.chosen_pin() != pin_id:
 		t._click(t._centre(office.map_view.findings_button()))
 	office.map_view.close()
-	office.open_visitor_for(office.session.selected_case_id())
 	await t._frames(1)
 
 

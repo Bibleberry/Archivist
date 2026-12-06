@@ -1,0 +1,89 @@
+class_name TelephoneView
+extends OfficeSheet
+## The telephone's directory: the people who have left word of how to reach them,
+## and how. It grows only as visitors leave their details at a first consultation;
+## nobody is listed before the player has met them.
+##
+## For each open inquiry whose visitor has gone home, "Ask … to come back about …"
+## requests a return consultation for that inquiry. The request is not a check: it
+## says nothing about the findings, and the visitor will come whatever they contain.
+## The visitor then arrives at the office like anyone else, once the player is back
+## at the desk. No dialling, operator or conversation is simulated.
+
+signal return_requested(case_id: StringName)
+
+const EMPTY_TEXT := "No one has left word of how to reach them yet. Visitors leave their details when you take on their inquiries."
+
+var _request_buttons: Dictionary[StringName, Button] = {}
+var _confirmation: Label
+
+
+func show_directory(session: GameSession, confirmation := "") -> void:
+	_present("Telephone", "Ask a visitor to come back to the office.")
+	_request_buttons.clear()
+	_confirmation = null
+	if not confirmation.is_empty():
+		_confirmation = _label(body, confirmation, 21, Color(0.12, 0.3, 0.18))
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.84, 0.91, 0.8)
+		box.border_color = Color(0.2, 0.4, 0.26)
+		box.border_width_left = 6
+		box.set_content_margin_all(10)
+		_confirmation.add_theme_stylebox_override("normal", box)
+	var contacts := session.known_contacts()
+	if contacts.is_empty():
+		_label(body, EMPTY_TEXT, 22, MUTED_INK)
+	var first: Control = null
+	for character_id in contacts:
+		var person := session.content.character(character_id)
+		if person == null or person.contact == null:
+			continue
+		var heading := person.name + (" (%s)" % person.role.to_lower() if not person.role.is_empty() else "")
+		_label(body, heading, 26, Color(0.35, 0.22, 0.12))
+		var reach := person.contact.via
+		if not person.contact.number.is_empty():
+			reach += ". Ask the operator for %s." % person.contact.number
+		_label(body, reach, 21)
+		_label(body, person.contact.instructions, 20, MUTED_INK)
+		for inquiry in session.cases_of_contact(character_id):
+			var button := _request_line(session, person, inquiry)
+			if button and first == null:
+				first = button
+		body.add_child(HSeparator.new())
+	_focus_default(first)
+
+
+func request_button(case_id: StringName) -> Button:
+	return _request_buttons.get(case_id) if is_open() else null
+
+
+func confirmation_text() -> String:
+	return _confirmation.text if is_open() and _confirmation else ""
+
+
+## One inquiry's line: a request button while its visitor is away, otherwise where
+## they are. Returns the button, if any.
+func _request_line(session: GameSession, person: CharacterData, inquiry: CaseData) -> Button:
+	var about := "“%s”" % inquiry.title
+	if session.is_resolved(inquiry.id):
+		_label(body, "%s: resolved." % about, 19, MUTED_INK)
+		return null
+	if session.can_request_return(inquiry.id):
+		var button := _button(body, "Ask %s to come back about %s" % [person.name, about],
+			"Ask %s to come back to the office about %s" % [person.name, inquiry.title], 0)
+		# Overrun text gives the button no width of its own: it takes the row's.
+		button.size_flags_horizontal = Control.SIZE_FILL
+		button.pressed.connect(return_requested.emit.bind(inquiry.id))
+		_request_buttons[inquiry.id] = button
+		return button
+	var status := ""
+	match session.visit_stage(inquiry.id):
+		ProgressState.VISIT_ARRIVING:
+			status = "%s: expected at the office." % about
+		ProgressState.VISIT_AT_DOOR:
+			status = "%s: waiting at the office door." % about
+		ProgressState.VISIT_SEATED:
+			status = "%s: seated across the desk." % about
+	if not status.is_empty():
+		_label(body, status, 20, Color(0.12, 0.3, 0.18))
+	return null

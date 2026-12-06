@@ -16,6 +16,12 @@ const VIEW_MAP := &"map"
 const VIEW_NOTEBOOK := &"notebook"
 ## A visitor seated across the desk; the view's ID is their case.
 const VIEW_VISITOR := &"visitor"
+## The bookshelf close-up.
+const VIEW_SHELF := &"shelf"
+## The correspondence tray close-up.
+const VIEW_INBOX := &"inbox"
+## The telephone and its directory of contacts.
+const VIEW_TELEPHONE := &"telephone"
 
 
 ## Where one available book is: on the desk (at a normalized position) or on the shelf.
@@ -42,6 +48,10 @@ var _findings: Dictionary[StringName, Findings] = {}
 var desk: Array[DeskEntry] = []
 var open_view: StringName = VIEW_NONE
 var open_view_id: StringName = &""
+## The view that the open view returns to when closed: VIEW_NONE (the desk),
+## VIEW_SHELF or VIEW_INBOX for a resource read from its storage, or VIEW_VISITOR
+## for the notebook opened during a consultation.
+var open_view_from: StringName = VIEW_NONE
 ## The inquiry that research actions (adding a page, choosing a place) apply to: a
 ## received, unresolved case, or &"" for none. Chosen explicitly by the player,
 ## or automatically only when exactly one inquiry is open. GameSession keeps it valid.

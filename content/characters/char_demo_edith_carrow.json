@@ -5,6 +5,11 @@
   "role": "Schoolteacher from the lake shore",
   "portraits": {"neutral": null},
   "bio": "Teaches at the small school by the lake and is writing a short history of the valley for her pupils.",
+  "contact": {
+    "via": "The school house by the lake",
+    "number": "Lakeside 47",
+    "instructions": "The only telephone is in the school house. Ask whoever answers to leave word for Miss Carrow; she will come up to the office after lessons."
+  },
   "provenance": {
     "kind": "fictional_in_world",
     "editorial_status": "synthetic_demo"

@@ -70,6 +70,24 @@ During a conversation, preserve consequential decisions and lessons when they be
 
 A brief handoff in the conversation should carry immediate context that would be awkward to put in a durable record: what we were just doing, the next intended action, unresolved questions and any temporary constraints. It should be sufficient to resume naturally, not an exhaustive report.
 
+### Conversational shorthand
+
+Within an established Archivist conversation, **“Prepare for succession.”** invokes the outgoing request below. The collaborator should carry out the succession work, not merely offer to do it: reconcile significant changes in the appropriate durable records, prepare any necessary reviewable repository updates, and return a concise handoff. Clearly identify anything awaiting merge or otherwise not yet established.
+
+**“Resume Archivist.”** invokes the incoming request below, including in a fresh or mixed-project conversation. It means to orient from Bibleberry/Archivist, not simply continue coding. Retrieve the accepted main-branch documents rather than assuming prior conversational context is available. If a handoff is supplied, incorporate it; otherwise resume from the durable records and current evidence. Resume the collaboration without requiring the full prompt to be repeated.
+
+### Handoff format
+
+Use a short, copyable handoff with the following information, omitting sections that add nothing:
+
+- **Resume here:** the immediate work or discussion and what the successor should do next.
+- **Carry forward:** significant recent understanding, rationale or collaboration context not already adequately preserved in the durable documents.
+- **Open matters:** unresolved decisions, blockers, and pending PRs or unverified results, with relevant references.
+
+A handoff supplements the repository; it does not replace or reproduce its contents. If durable records are current and no additional context is needed, a brief statement to that effect is enough. These phrases are collaboration conventions, not automatic platform commands; repository access and project identification must be available to the incoming collaborator.
+
+### Full requests
+
 **Outgoing request**
 
 > Prepare for succession. Preserve significant decisions, accumulated understanding, lessons and outstanding matters in the appropriate durable records. Provide a concise handoff containing additional context necessary to continue our work naturally. Preserve intellectual continuity as well as operational continuity. Do not duplicate records or initiate unrelated work.

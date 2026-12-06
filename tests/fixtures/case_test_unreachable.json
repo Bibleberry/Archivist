@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "case_test_unreachable",
+  "title": "Test: Needs Its Own Reward",
+  "visitor_id": "char_demo_edith_carrow",
+  "delivery_method": "visitor",
+  "availability": {},
+  "task_summary": "The only evidence is in a book that this case itself unlocks.",
+  "opening_dialogue": "Test.",
+  "validation": {
+    "type": "evidence_and_location",
+    "solutions": [
+      {
+        "required_evidence": ["page_test_locked_only"],
+        "location": {"map_id": "map_demo_valley", "pin_id": "loc_demo_watchtower"}
+      }
+    ]
+  },
+  "on_success": {"dialogue": "Test.", "unlock_items": ["book_test_locked"]},
+  "on_failure": {"dialogue": "Test."}
+}

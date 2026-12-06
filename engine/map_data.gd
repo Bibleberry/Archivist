@@ -12,6 +12,8 @@ var title: String
 var artwork: String
 ## provenance.editorial_status, or empty when not given.
 var editorial_status: String
+## Accessible from the start (schema §8); absent means false.
+var unlocked_by_default := false
 var source_path: String
 var pins: Array[MapPin] = []
 

@@ -48,6 +48,7 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	if ContentChecks.check_asset(data.get("artwork"), "artwork", errors, "Texture2D"):
 		map.artwork = data["artwork"]
 	ContentChecks.check_optional(data, "unlocked_by_default", TYPE_BOOL, errors)
+	map.unlocked_by_default = data.get("unlocked_by_default") == true
 	ContentChecks.check_optional(data, "provenance", TYPE_DICTIONARY, errors)
 	var provenance: Variant = data.get("provenance")
 	if provenance is Dictionary:

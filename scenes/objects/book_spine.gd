@@ -35,8 +35,8 @@ func _apply_state() -> void:
 	if _style.is_empty():
 		return
 	var box := StyleBoxFlat.new()
-	box.content_margin_left = 16
-	box.content_margin_right = 12
+	box.content_margin_left = 14
+	box.content_margin_right = 8
 	box.set_border_width_all(3)
 	box.border_width_left = 10
 	box.set_corner_radius_all(3)

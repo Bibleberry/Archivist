@@ -5,8 +5,9 @@
 [node name="BookSpine" type="Button"]
 custom_minimum_size = Vector2(0, 64)
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 18
 text = "Untitled"
 alignment = 0
 text_overrun_behavior = 3
+autowrap_mode = 3
 script = ExtResource("1_spine")

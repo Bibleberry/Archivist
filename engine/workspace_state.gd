@@ -1,18 +1,47 @@
 class_name WorkspaceState
 extends RefCounted
-## Session-only research context: where the player was in each book and map.
+## Research context: where the player was in each book and map, unfinished findings,
+## the desk layout and which view was open.
 ##
-## Each book keeps its own last viewed page ID and each map its own selected pin,
+## Each book keeps its own last viewed page ID and each map its own inspected pin,
 ## so switching between resources never resets or crosses positions. Nothing here
-## refers to scene nodes or screen positions; it is shaped to be saved later
-## (architecture §6, `workspace`), but it is not persisted yet.
+## refers to scene nodes or screen positions: desk placements are normalized 0..1
+## positions in the desk's free travel area, ordered back to front. It is saved as
+## the `workspace` record, separately from progress (architecture §6).
+
+const VIEW_NONE := &""
+const VIEW_BOOK := &"book"
+const VIEW_MAP := &"map"
+const VIEW_NOTEBOOK := &"notebook"
+
+
+## Where one available book is: on the desk (at a normalized position) or on the shelf.
+class DeskEntry:
+	extends RefCounted
+	var book_id: StringName
+	var on_desk := false
+	var position := Vector2(0.5, 0.5)
+
+	func _init(id: StringName = &"", desk := false, at := Vector2(0.5, 0.5)) -> void:
+		book_id = id
+		on_desk = desk
+		position = at
+
+	func equals(other: DeskEntry) -> bool:
+		return book_id == other.book_id and on_desk == other.on_desk and position.is_equal_approx(other.position)
+
 
 var _pages: Dictionary[StringName, StringName] = {}
 var _pins: Dictionary[StringName, StringName] = {}
 var _last_location: Dictionary = {}
+var _findings: Dictionary[StringName, Findings] = {}
+## Back to front. Empty until the office first records a layout.
+var desk: Array[DeskEntry] = []
+var open_view: StringName = VIEW_NONE
+var open_view_id: StringName = &""
 
 
-## Last viewed page ID of a book, or &"" if it has not been opened this session.
+## Last viewed page ID of a book, or &"" if it has not been opened.
 func page_for(book_id: StringName) -> StringName:
 	return _pages.get(book_id, &"")
 
@@ -21,7 +50,11 @@ func remember_page(book_id: StringName, page_id: StringName) -> void:
 	_pages[book_id] = page_id
 
 
-## Selected pin ID on a map, or &"" if none has been selected this session.
+func pages() -> Dictionary[StringName, StringName]:
+	return _pages.duplicate()
+
+
+## Inspected pin ID on a map, or &"" if none has been selected.
 func pin_for(map_id: StringName) -> StringName:
 	return _pins.get(map_id, &"")
 
@@ -31,7 +64,37 @@ func select_pin(map_id: StringName, pin_id: StringName) -> void:
 	_last_location = {"map_id": map_id, "pin_id": pin_id}
 
 
-## The most recently selected map location as {"map_id", "pin_id"} (the shape of a
-## case's `location` answer in schema §7), or {} if none. Returns a copy.
+func pins() -> Dictionary[StringName, StringName]:
+	return _pins.duplicate()
+
+
+## The most recently inspected map location as {"map_id", "pin_id"}, or {}. This
+## is what the player last looked at, not the place proposed in any findings.
+## Returns a copy.
 func last_location() -> Dictionary:
 	return _last_location.duplicate()
+
+
+## The findings record for an inquiry, created empty on first use. GameSession is
+## the only writer.
+func findings_for(case_id: StringName) -> Findings:
+	if not _findings.has(case_id):
+		_findings[case_id] = Findings.new()
+	return _findings[case_id]
+
+
+func has_findings(case_id: StringName) -> bool:
+	return _findings.has(case_id)
+
+
+func findings_case_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	ids.assign(_findings.keys())
+	return ids
+
+
+func desk_entry(book_id: StringName) -> DeskEntry:
+	for entry in desk:
+		if entry.book_id == book_id:
+			return entry
+	return null

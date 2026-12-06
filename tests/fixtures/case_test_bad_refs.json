@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "case_test_bad_refs",
+  "title": "Test: Broken References",
+  "visitor_id": "char_test_nobody",
+  "delivery_method": "visitor",
+  "availability": {"required_resolved_cases": ["case_test_unknown"]},
+  "task_summary": "Every reference in this case is broken.",
+  "opening_dialogue": "Test.",
+  "validation": {
+    "type": "evidence_and_location",
+    "solutions": [
+      {
+        "required_evidence": ["page_demo_daybook_spring_rains", "page_test_missing"],
+        "location": {"map_id": "map_demo_valley", "pin_id": "loc_test_nowhere"}
+      }
+    ]
+  },
+  "on_success": {"dialogue": "Test.", "unlock_items": ["book_test_absent"]},
+  "on_failure": {"dialogue": "Test."}
+}

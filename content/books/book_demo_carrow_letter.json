@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_carrow_letter",
+  "type": "letter",
+  "title": "A Letter from Edith Carrow",
+  "author": "Edith Carrow (demonstration text)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "shelf_location": "desk",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": ["demo", "correspondence"],
+  "pages": [
+    {
+      "id": "page_demo_carrow_letter_thanks",
+      "page_number": 1,
+      "heading": "With Thanks",
+      "body": "Dear Assistant,\n\nThank you for finding Kell's Crossing for me. My pupils were delighted to learn that the children were kept at home by the river, not the lake, and that the old name had simply been forgotten.\n\nI have left this note on your desk so that you will not forget me either.\n\nE. C.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_carrow_letter_postscript",
+      "page_number": 2,
+      "heading": "Postscript",
+      "body": "My grandmother used to say that Kell, whoever he was, kept a book of everyone who crossed and what they carried. If that book ever finds its way onto your shelves, I should very much like to see it.\n\n(This letter, like the valley, is invented for the archive's demonstration.)",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

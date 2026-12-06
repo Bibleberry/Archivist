@@ -1,6 +1,6 @@
 # Archivist — Content Schema Specification
 
-> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5) and the library manifest (§10) have loaders with validation in `engine/`; other record types are not yet implemented.
+> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5), characters (§6), cases (§7, a supported subset) and the library manifest (§10) have loaders with validation in `engine/`. `unlocked_by_default` (§8) is honoured. Scripture (§2), artifacts (§4) and events (§8) are not yet implemented.
 >
 > **Format:** JSON (UTF-8)
 >
@@ -171,6 +171,11 @@ Visitors and correspondents have stable identities independent of how their inqu
 
 Illustrative fictional character, not a committed cast member. Dialogue may be inline in early inquiries; introduce branching dialogue records only once a real interaction requires them.
 
+Implemented (`engine/character_loader.gd`):
+
+- `id` (`char_` prefix) and a non-empty `name` are required. `role` and `bio` are optional strings; `provenance` follows the book convention.
+- `portraits` is optional and maps a mood to `null` (placeholder) or an imported Texture2D under `res://assets/`. With no art, the visitor view draws the name's initials.
+
 ## 7. Cases / Inquiries (`content/cases/`)
 
 A case defines a received inquiry, optional hints, valid conclusions and effects. It may become available before all of its resources arrive. A task list records received inquiries, not hidden solution criteria. The first validator supports evidence and map location; other mechanics are prospective.
@@ -219,6 +224,19 @@ The Matthew example explicitly includes verse 23, where the settlement is identi
 
 Potential future validation types (not implemented requirements): `evidence_pair`, `artifact_identification`, `chronology_order`, and others justified by gameplay.
 
+Implemented (`engine/case_loader.gd`, `engine/inquiry_validator.gd`). The loader accepts only what this build can run and reports everything else; a case with errors is not loaded:
+
+- Fields: `schema_version`, `id` (`case_`), `title`, `visitor_id` (`char_`), `delivery_method`, `availability`, `task_summary`, `opening_dialogue`, optional `waiting_dialogue` (what the visitor says while the inquiry is open), `validation`, optional `hints`, `on_success`, `on_failure`, optional `provenance` and `tags`. Any other field is an error ("… is not supported in this build"), as are unknown fields inside `availability`, solutions and `on_success`.
+- `delivery_method`: `"visitor"` only. The case's visitor comes to the office door; the inquiry is received once, when the player accepts it.
+- `availability` is required (there are no explicit case unlocks yet). `min_day` above 1 is an error because there is no day progression. `required_resolved_cases` must name loaded cases and `required_flags` uses snake_case flag names with boolean, number or string values.
+- `validation.type`: `"evidence_and_location"` only. `required_evidence` lists book page IDs (`page_…`), each once. Scripture references (`asv_…`) are diagnosed as unsupported rather than treated as verified. `location` needs both `map_id` and `pin_id`. `establish_connections` are `connection_` IDs.
+- `hints`: `{tier, text}` with unique positive tiers, shown in tier order and only when the player asks.
+- `on_success`: `dialogue` (required), `unlock_items` (book or map IDs), `set_flags`; `unlock_cases` must be empty or absent (no case unlocking yet). `on_failure.dialogue` is required and should be non-revealing.
+
+Submission rules as implemented: every submitted reference is checked first, and any malformed, unknown, unsupported (Scripture) or inaccessible page, or an unknown or inaccessible map/pin, **rejects** the submission even beside correct evidence. Otherwise solutions are tried in authored order (OR); the first whose evidence is all present (AND, any order, extras allowed) with the same map and pin resolves the case. A rejected or incorrect submission keeps the inquiry open and the findings unchanged, and gives `on_failure.dialogue`. Resolution records the case, only the matched solution's connections, and the success effects, once.
+
+Pages can be added to findings only after they have been viewed, and a place only after it has been inspected on the map, so every submission is one the interface can produce. The demo inquiry's intended reasoning is documented in [demo_inquiry.md](demo_inquiry.md).
+
 ## 8. Availability, Events and Progression (`content/events/`)
 
 Initial convention: a resource with `unlocked_by_default: true` is accessible at start; others become available through effects. A case's eligibility is either an explicit unlock or its authored availability predicate (omit the predicate for explicitly unlocked-only cases). Predicate fields are conjunctive: `min_day` (positive integer), `required_resolved_cases` (array of case IDs) and `required_flags` (object mapping flag names to required values), when present. Explicit unlock is an alternative eligibility route, not receipt; persist it until delivery. An explicitly present empty predicate is eligible immediately. A missing predicate is not an automatic unlock. An eligible inquiry is received only once when its delivery is applied; do not confuse eligibility with receipt. In the prototype, receive eligible cases at a deterministic progression checkpoint; more elaborate scheduling is deferred. Events use the same predicate evaluation and one-shot delivery semantics. Choose an explicit day-advance interaction for the prototype, not a clock tied to real time.
@@ -238,6 +256,8 @@ Illustrative delivery independent of an unresolved inquiry:
 }
 ```
 
+Implemented so far: `unlocked_by_default` decides what is available at the start; `on_success.unlock_items` adds more. Books and maps that are not yet available are hidden in the office and their pages cannot be collected or submitted. A newly unlocked book whose `shelf_location` is `"desk"` appears on the desk. There are no days, events or explicit case unlocks yet; the visitor's case is eligible through its predicate at day 1.
+
 The referenced letter must exist in a real package. Both case success and delivery effects use the same effect vocabulary. `unlock_items` names accessible resources, `unlock_cases` grants case eligibility, and `set_flags` sets authored values. Apply once; persist applied event IDs. Avoid dependence on unspecified execution order: process eligible events consistently and reevaluate after state changes, with finite one-shot effects. A player must be able to reach required deliveries without first solving a case that depends on them. Specific visitor scheduling, conflict rules and complex branching are deferred until needed.
 
 ## 9. Workshop: Automated and Editorial Validation
@@ -253,17 +273,24 @@ Only public-safe examples belong in this public repository. Production puzzle da
 
 ## 10. Library Manifest (`content/library.json`)
 
-An explicit list of the books and maps present in the office. It is not a catalog or availability system: it names each resource's expected stable ID and the file holding it.
+An explicit list of the books, maps, characters and cases present in the office. It is not a catalog or availability system: it names each record's expected stable ID and the file holding it.
 
 ```json
 {
   "schema_version": 1,
   "id": "library_demo_office",
+  "content_version": "demo-1",
   "books": [
     {"id": "book_demo_handling_old_books", "path": "res://content/books/book_demo_handling_old_books.json"}
   ],
   "maps": [
     {"id": "map_demo_valley", "path": "res://content/maps/map_demo_valley.json"}
+  ],
+  "characters": [
+    {"id": "char_demo_edith_carrow", "path": "res://content/characters/char_demo_edith_carrow.json"}
+  ],
+  "cases": [
+    {"id": "case_demo_kells_crossing", "path": "res://content/cases/case_demo_kells_crossing.json"}
   ]
 }
 ```
@@ -272,4 +299,6 @@ An explicit list of the books and maps present in the office. It is not a catalo
 - The file at `path` must declare the listed `id`. A mismatch is an error and that resource is not shown; a wrong path never silently substitutes other material.
 - Invalid or missing entries are reported together. Valid entries still load, so one broken file does not hide the rest of the office.
 - Order is presentation order (shelf order). A book's `shelf_location` decides where it starts: `"desk"` puts it on the desk, any other value on the bookshelf.
-- `unlocked_by_default` is validated but not yet acted upon; every listed resource is available. The office hangs one map; additional maps are reported and ignored.
+- `characters` and `cases` are optional lists in the same form. `content_version` is an optional string recorded in saves; the library `id` must match a save's `library_id` for the save to load.
+- `unlocked_by_default` is honoured (§8). The office hangs one map; additional maps are reported and ignored.
+- Cross-file checks: page IDs are unique across all books (a later book reusing one is not loaded); a case's visitor, evidence pages, map and pin, `unlock_items` and `required_resolved_cases` must exist (otherwise the case is not loaded); a book or map that is neither `unlocked_by_default` nor unlocked by any case is reported as never available; a case none of whose solutions can ever become accessible is reported.

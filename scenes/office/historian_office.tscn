@@ -6,6 +6,9 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/wall_map.tscn" id="4_wallmap"]
 [ext_resource type="PackedScene" path="res://scenes/workspace/book_reader.tscn" id="5_reader"]
 [ext_resource type="PackedScene" path="res://scenes/workspace/map_view.tscn" id="6_mapview"]
+[ext_resource type="PackedScene" path="res://scenes/objects/office_door.tscn" id="7_door"]
+[ext_resource type="PackedScene" path="res://scenes/visitors/visitor_view.tscn" id="8_visitor"]
+[ext_resource type="PackedScene" path="res://scenes/workspace/research_notebook.tscn" id="9_notebook"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shelf"]
 content_margin_left = 10.0
@@ -33,6 +36,110 @@ border_width_top = 3
 border_width_right = 3
 border_width_bottom = 3
 border_color = Color(0.9, 0.45, 0.35, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_notice_button"]
+content_margin_left = 16.0
+content_margin_right = 16.0
+bg_color = Color(0.95, 0.88, 0.7, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_notice_button_hover"]
+content_margin_left = 16.0
+content_margin_right = 16.0
+bg_color = Color(1, 0.95, 0.8, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_notice_button_pressed"]
+content_margin_left = 16.0
+content_margin_right = 16.0
+bg_color = Color(0.82, 0.72, 0.52, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_notice_button_focus"]
+draw_center = false
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.8, 0.4, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+expand_margin_left = 3.0
+expand_margin_top = 3.0
+expand_margin_right = 3.0
+expand_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_notice"]
+content_margin_left = 24.0
+content_margin_top = 18.0
+content_margin_right = 24.0
+content_margin_bottom = 18.0
+bg_color = Color(0.12, 0.1, 0.08, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.8, 0.4, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_notebook"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.2, 0.3, 0.24, 1)
+border_width_left = 12
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.11, 0.17, 0.13, 1)
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 5
+shadow_offset = Vector2(2, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_notebook_hover"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.24, 0.36, 0.28, 1)
+border_width_left = 12
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.85, 0.35, 1)
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 5
+shadow_offset = Vector2(2, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_status"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+bg_color = Color(0.1, 0.08, 0.06, 0.85)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
@@ -69,10 +176,10 @@ color = Color(0.22, 0.27, 0.22, 1)
 
 [node name="Window" type="ColorRect" parent="Environment"]
 layout_mode = 1
-anchor_left = 0.7
-anchor_top = 0.05
-anchor_right = 0.94
-anchor_bottom = 0.33
+anchor_left = 0.66
+anchor_top = 0.04
+anchor_right = 0.79
+anchor_bottom = 0.15
 mouse_filter = 2
 color = Color(0.62, 0.72, 0.78, 1)
 
@@ -111,19 +218,50 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_shelf")
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="Spines" type="VBoxContainer" parent="OfficeObjects/Bookshelf/Scroll"]
+[node name="Spines" type="GridContainer" parent="OfficeObjects/Bookshelf/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+columns = 2
 
 [node name="WallMap" parent="OfficeObjects" instance=ExtResource("4_wallmap")]
 unique_name_in_owner = true
 layout_mode = 1
-anchor_left = 0.45
+anchor_left = 0.44
 anchor_top = 0.04
-anchor_right = 0.65
+anchor_right = 0.63
 anchor_bottom = 0.36
+
+[node name="NotebookButton" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 96)
+layout_mode = 1
+anchor_left = 0.66
+anchor_top = 0.18
+anchor_right = 0.79
+anchor_bottom = 0.37
+accessibility_name = "Open the research notebook"
+theme_override_colors/font_color = Color(0.95, 0.9, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.95, 0.8, 1)
+theme_override_colors/font_focus_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_notebook")
+theme_override_styles/hover = SubResource("StyleBoxFlat_notebook_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_notebook_hover")
+theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_notebook_hover")
+text = "Research notebook"
+autowrap_mode = 3
+
+[node name="Door" parent="OfficeObjects" instance=ExtResource("7_door")]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.82
+anchor_top = 0.03
+anchor_right = 0.97
+anchor_bottom = 0.4
 
 [node name="Workspace" parent="." instance=ExtResource("3_desk")]
 unique_name_in_owner = true
@@ -135,11 +273,40 @@ offset_top = 0.0
 offset_right = 0.0
 offset_bottom = 0.0
 
+[node name="SaveStatus" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.2
+anchor_top = 1.0
+anchor_right = 0.8
+anchor_bottom = 1.0
+offset_top = -60.0
+offset_bottom = -10.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.7, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_status")
+text = "Status"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
 [node name="Reader" parent="." instance=ExtResource("5_reader")]
 unique_name_in_owner = true
 layout_mode = 1
 
 [node name="MapView" parent="." instance=ExtResource("6_mapview")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="VisitorView" parent="." instance=ExtResource("8_visitor")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="Notebook" parent="." instance=ExtResource("9_notebook")]
 unique_name_in_owner = true
 layout_mode = 1
 
@@ -176,4 +343,75 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 64)
 layout_mode = 2
 size_flags_horizontal = 8
+text = "Continue"
+
+[node name="SaveNotice" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.1
+anchor_top = 0.08
+anchor_right = 0.9
+anchor_bottom = 0.92
+theme_override_styles/panel = SubResource("StyleBoxFlat_notice")
+
+[node name="Layout" type="VBoxContainer" parent="SaveNotice"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SaveNoticeTitle" type="Label" parent="SaveNotice/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.5, 1)
+theme_override_font_sizes/font_size = 30
+text = "Save"
+autowrap_mode = 3
+
+[node name="Scroll" type="ScrollContainer" parent="SaveNotice/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="SaveNoticeText" type="Label" parent="SaveNotice/Layout/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(1, 0.95, 0.88, 1)
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="SaveNotice/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="SaveNoticeSecondary" type="Button" parent="SaveNotice/Layout/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.13, 0.1, 0.07, 1)
+theme_override_colors/font_hover_color = Color(0.13, 0.1, 0.07, 1)
+theme_override_colors/font_pressed_color = Color(0.13, 0.1, 0.07, 1)
+theme_override_colors/font_focus_color = Color(0.13, 0.1, 0.07, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_notice_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_notice_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_notice_button_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_notice_button_focus")
+text = "Start over"
+
+[node name="SaveNoticePrimary" type="Button" parent="SaveNotice/Layout/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.13, 0.1, 0.07, 1)
+theme_override_colors/font_hover_color = Color(0.13, 0.1, 0.07, 1)
+theme_override_colors/font_pressed_color = Color(0.13, 0.1, 0.07, 1)
+theme_override_colors/font_focus_color = Color(0.13, 0.1, 0.07, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_notice_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_notice_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_notice_button_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_notice_button_focus")
 text = "Continue"

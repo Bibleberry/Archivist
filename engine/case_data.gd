@@ -1,0 +1,51 @@
+class_name CaseData
+extends RefCounted
+## A validated inquiry (docs/schema.md §7). Read-only after loading. Holds the
+## authored solutions, so it must never be shown to the player directly: views
+## display the title, task summary, dialogue and requested hints only.
+
+const EVIDENCE_AND_LOCATION := "evidence_and_location"
+const DELIVERY_VISITOR := "visitor"
+
+
+## One accepted conclusion. A submission matches when it contains every required
+## page (in any order, alongside any other accessible pages) and names this location.
+class Solution:
+	extends RefCounted
+	var required_evidence: Array[StringName] = []
+	var map_id: StringName
+	var pin_id: StringName
+	var establish_connections: Array[StringName] = []
+
+
+var id: StringName
+var title: String
+var visitor_id: StringName
+var delivery_method: String
+## Availability predicate (schema §8). Every field is conjunctive.
+var min_day := 1
+var required_resolved_cases: Array[StringName] = []
+var required_flags: Dictionary = {}
+var task_summary: String
+var opening_dialogue: String
+## Said when the player returns to the visitor before resolving. May be empty.
+var waiting_dialogue: String
+var validation_type: String
+var solutions: Array[Solution] = []
+## Hint texts in ascending tier order, revealed one at a time on request.
+var hints: PackedStringArray = []
+var success_dialogue: String
+var unlock_items: Array[StringName] = []
+var set_flags: Dictionary = {}
+var failure_dialogue: String
+var source_path: String
+
+
+## Every connection ID any solution can establish.
+func connection_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for solution in solutions:
+		for connection in solution.establish_connections:
+			if not ids.has(connection):
+				ids.append(connection)
+	return ids

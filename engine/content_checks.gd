@@ -8,6 +8,7 @@ extends RefCounted
 
 const SUPPORTED_SCHEMA_VERSION := 1
 const ASSET_PREFIX := "res://assets/"
+const SNAKE_KEY := "*snake_case*"
 
 static var _id_patterns: Dictionary[String, RegEx] = {}
 
@@ -30,7 +31,7 @@ static func parse_json_object(text: String, source: String, errors: PackedString
 	var json := JSON.new()
 	if json.parse(text) != OK:
 		errors.append("%s: malformed JSON at line %d: %s" % [
-			source, json.get_error_line(), json.get_error_message()])
+			source, json.get_error_line() + 1, json.get_error_message()])
 		return null
 	if not json.data is Dictionary:
 		errors.append("%s: the root must be a JSON object." % source)
@@ -63,6 +64,36 @@ static func check_id(value: Variant, prefix: String, label: String, errors: Pack
 	errors.append("%s must be a lowercase snake_case string starting with \"%s_\" (found %s)." % [
 		label, prefix, describe(value)])
 	return false
+
+
+## True for a lowercase snake_case name with no required prefix (e.g. a story flag).
+static func is_snake_case(value: Variant) -> bool:
+	if not value is String:
+		return false
+	if not _id_patterns.has(SNAKE_KEY):
+		_id_patterns[SNAKE_KEY] = RegEx.create_from_string("^[a-z0-9]+(_[a-z0-9]+)*$")
+	return _id_patterns[SNAKE_KEY].search(value) != null
+
+
+## True when value is one of the given ID prefixes' stable IDs.
+static func is_stable_id_of(value: Variant, prefixes: PackedStringArray) -> bool:
+	for prefix in prefixes:
+		if is_stable_id(value, prefix):
+			return true
+	return false
+
+
+## A JSON scalar that a story flag may hold: a boolean, number or string.
+static func is_flag_value(value: Variant) -> bool:
+	return value is bool or value is String or is_number(value)
+
+
+## Reports every key of `data` that is not in `allowed`, so an unsupported field
+## is diagnosed instead of silently ignored.
+static func check_known_keys(data: Dictionary, allowed: PackedStringArray, label: String, errors: PackedStringArray) -> void:
+	for key: Variant in data:
+		if not allowed.has(str(key)):
+			errors.append("%s%s is not supported in this build." % [label, key])
 
 
 static func is_non_empty_string(value: Variant) -> bool:

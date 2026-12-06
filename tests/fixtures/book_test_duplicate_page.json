@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "book_test_duplicate_page",
+  "type": "letter",
+  "title": "Test: Reused Page ID",
+  "unlocked_by_default": true,
+  "pages": [
+    {"id": "page_demo_handling_welcome", "page_number": 1, "heading": "Reused", "body": "This page reuses another book's page ID."}
+  ]
+}

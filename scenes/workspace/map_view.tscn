@@ -118,16 +118,21 @@ custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_details")
 
-[node name="Scroll" type="ScrollContainer" parent="Frame/Sheet/Layout/Body/DetailsPanel"]
+[node name="DetailsColumn" type="VBoxContainer" parent="Frame/Sheet/Layout/Body/DetailsPanel"]
 layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Scroll" type="ScrollContainer" parent="Frame/Sheet/Layout/Body/DetailsPanel/DetailsColumn"]
+layout_mode = 2
+size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="DetailsLayout" type="VBoxContainer" parent="Frame/Sheet/Layout/Body/DetailsPanel/Scroll"]
+[node name="DetailsLayout" type="VBoxContainer" parent="Frame/Sheet/Layout/Body/DetailsPanel/DetailsColumn/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="LocationName" type="Label" parent="Frame/Sheet/Layout/Body/DetailsPanel/Scroll/DetailsLayout"]
+[node name="LocationName" type="Label" parent="Frame/Sheet/Layout/Body/DetailsPanel/DetailsColumn/Scroll/DetailsLayout"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.2, 0.12, 0.06, 1)
@@ -135,7 +140,7 @@ theme_override_font_sizes/font_size = 30
 text = "Place"
 autowrap_mode = 3
 
-[node name="Region" type="Label" parent="Frame/Sheet/Layout/Body/DetailsPanel/Scroll/DetailsLayout"]
+[node name="Region" type="Label" parent="Frame/Sheet/Layout/Body/DetailsPanel/DetailsColumn/Scroll/DetailsLayout"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 0.28, 0.16, 1)
@@ -143,10 +148,35 @@ theme_override_font_sizes/font_size = 20
 text = "Region"
 autowrap_mode = 3
 
-[node name="Details" type="Label" parent="Frame/Sheet/Layout/Body/DetailsPanel/Scroll/DetailsLayout"]
+[node name="Details" type="Label" parent="Frame/Sheet/Layout/Body/DetailsPanel/DetailsColumn/Scroll/DetailsLayout"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.13, 0.1, 0.07, 1)
 theme_override_constants/line_spacing = 4
 text = "Details"
 autowrap_mode = 3
+
+[node name="FindingsBox" type="VBoxContainer" parent="Frame/Sheet/Layout/Body/DetailsPanel/DetailsColumn"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Rule" type="HSeparator" parent="Frame/Sheet/Layout/Body/DetailsPanel/DetailsColumn/FindingsBox"]
+layout_mode = 2
+
+[node name="FindingsLabel" type="Label" parent="Frame/Sheet/Layout/Body/DetailsPanel/DetailsColumn/FindingsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12, 0.2, 0.42, 1)
+theme_override_font_sizes/font_size = 20
+text = "Findings"
+text_overrun_behavior = 3
+
+[node name="FindingsButton" type="Button" parent="Frame/Sheet/Layout/Body/DetailsPanel/DetailsColumn/FindingsBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Use in findings"
+text_overrun_behavior = 3

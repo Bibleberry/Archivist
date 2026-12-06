@@ -1,20 +1,37 @@
 class_name LibraryLoader
 extends RefCounted
-## Loads the explicit library manifest (docs/schema.md §10) and every book and map it
-## lists, through BookLoader and MapLoader.
+## Loads the explicit library manifest (docs/schema.md §10) and every book, map,
+## character and case it lists, through their loaders, then checks references
+## between them.
 ##
 ## Each entry names the stable ID it expects and the file holding it. A file that
 ## declares a different ID is rejected rather than shown in its place, so a wrong
 ## path never silently substitutes another resource. Problems with one entry do not
 ## stop the others: the result holds every resource that loaded and every
 ## diagnostic for those that did not.
+##
+## Cross-file checks (all reported together):
+## - page IDs are unique across books, because inquiry evidence cites pages by ID;
+##   a later book reusing a page ID is not loaded;
+## - a case's visitor, evidence pages, map and pin, unlocked items and required
+##   cases exist; a case with a broken reference is not loaded, so it can never be
+##   received;
+## - reachability (schema §9, minimal): at least one solution of each case uses
+##   only resources that are available by default or unlocked by another case, and
+##   every resource that is not available by default is unlocked by some case.
 
 
 class Result:
 	extends RefCounted
+	var library_id: StringName
+	## Content release recorded in saves (schema §1). Empty when not declared.
+	var content_version: String
 	var books: Array[BookData] = []
 	var maps: Array[MapData] = []
+	var characters: Array[CharacterData] = []
+	var cases: Array[CaseData] = []
 	var errors: PackedStringArray = []
+	var _page_books: Dictionary[StringName, StringName] = {}
 
 	func is_ok() -> bool:
 		return errors.is_empty()
@@ -31,6 +48,53 @@ class Result:
 				return candidate
 		return null
 
+	func character(character_id: StringName) -> CharacterData:
+		for candidate in characters:
+			if candidate.id == character_id:
+				return candidate
+		return null
+
+	func inquiry(case_id: StringName) -> CaseData:
+		for candidate in cases:
+			if candidate.id == case_id:
+				return candidate
+		return null
+
+	## The ID of the loaded book containing the page, or &"" if no book does.
+	func book_of_page(page_id: StringName) -> StringName:
+		return _page_books.get(page_id, &"")
+
+	func page(page_id: StringName) -> BookPage:
+		var holder := book(book_of_page(page_id))
+		return holder.pages[holder.index_of_page(page_id)] if holder else null
+
+	func has_resource(resource_id: StringName) -> bool:
+		return book(resource_id) != null or map(resource_id) != null
+
+	## Resources (books then maps) that are accessible at the start of a game.
+	func default_resources() -> Array[StringName]:
+		var ids: Array[StringName] = []
+		for candidate in books:
+			if candidate.unlocked_by_default:
+				ids.append(candidate.id)
+		for candidate in maps:
+			if candidate.unlocked_by_default:
+				ids.append(candidate.id)
+		return ids
+
+	## Every connection ID that some loaded case can establish.
+	func connection_ids() -> Array[StringName]:
+		var ids: Array[StringName] = []
+		for candidate in cases:
+			for connection in candidate.connection_ids():
+				if not ids.has(connection):
+					ids.append(connection)
+		return ids
+
+	func _index_book(candidate: BookData) -> void:
+		for book_page in candidate.pages:
+			_page_books[book_page.id] = candidate.id
+
 
 static func load_file(path: String) -> Result:
 	var result := Result.new()
@@ -42,9 +106,15 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	var result := Result.new()
 	var errors: PackedStringArray = []
 	ContentChecks.check_schema_version(data, errors)
-	ContentChecks.check_id(data.get("id"), "library", "id", errors)
+	if ContentChecks.check_id(data.get("id"), "library", "id", errors):
+		result.library_id = StringName(data["id"])
+	ContentChecks.check_optional(data, "content_version", TYPE_STRING, errors)
+	if data.get("content_version") is String:
+		result.content_version = data["content_version"]
 	var book_entries := _entries(data, "books", "book", errors)
 	var map_entries := _entries(data, "maps", "map", errors)
+	var character_entries := _entries(data, "characters", "char", errors, true)
+	var case_entries := _entries(data, "cases", "case", errors, true)
 	result.errors.append_array(ContentChecks.prefixed(source, errors))
 
 	for entry in book_entries:
@@ -53,8 +123,9 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			result.errors.append_array(loaded.errors)
 		elif loaded.book.id != entry.id:
 			result.errors.append(_mismatch(source, "book", entry, loaded.book.id))
-		else:
+		elif _check_unique_pages(result, loaded.book):
 			result.books.append(loaded.book)
+			result._index_book(loaded.book)
 	for entry in map_entries:
 		var loaded := MapLoader.load_file(entry.path)
 		if not loaded.is_ok():
@@ -63,15 +134,37 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			result.errors.append(_mismatch(source, "map", entry, loaded.map.id))
 		else:
 			result.maps.append(loaded.map)
+	for entry in character_entries:
+		var loaded := CharacterLoader.load_file(entry.path)
+		if not loaded.is_ok():
+			result.errors.append_array(loaded.errors)
+		elif loaded.character.id != entry.id:
+			result.errors.append(_mismatch(source, "character", entry, loaded.character.id))
+		else:
+			result.characters.append(loaded.character)
+	var parsed_cases: Array[CaseData] = []
+	for entry in case_entries:
+		var loaded := CaseLoader.load_file(entry.path)
+		if not loaded.is_ok():
+			result.errors.append_array(loaded.errors)
+		elif loaded.inquiry.id != entry.id:
+			result.errors.append(_mismatch(source, "case", entry, loaded.inquiry.id))
+		else:
+			parsed_cases.append(loaded.inquiry)
+	_check_cases(result, parsed_cases, case_entries)
+	_check_reachability(result)
 	return result
 
 
 ## Builds a library from a single book file (the `--book=` playtesting override).
 static func single_book(path: String) -> Result:
 	var result := Result.new()
+	result.library_id = &"library_single_book"
 	var loaded := BookLoader.load_file(path)
 	if loaded.is_ok():
 		result.books.append(loaded.book)
+		result._index_book(loaded.book)
+		_check_reachability(result)
 	else:
 		result.errors = loaded.errors
 	return result
@@ -83,11 +176,13 @@ class _Entry:
 	var path: String
 
 
-## Validates one manifest list (`books` or `maps`). Invalid entries are reported and
-## skipped; valid ones are returned for loading.
-static func _entries(data: Dictionary, key: String, prefix: String, errors: PackedStringArray) -> Array[_Entry]:
+## Validates one manifest list (`books`, `maps`, ...). Invalid entries are reported
+## and skipped; valid ones are returned for loading. An `optional` list may be absent.
+static func _entries(data: Dictionary, key: String, prefix: String, errors: PackedStringArray, optional := false) -> Array[_Entry]:
 	var entries: Array[_Entry] = []
 	var raw_list: Variant = data.get(key)
+	if optional and raw_list == null:
+		return entries
 	if not raw_list is Array:
 		errors.append("%s must be an array of {\"id\", \"path\"} entries." % key)
 		return entries
@@ -120,3 +215,85 @@ static func _entries(data: Dictionary, key: String, prefix: String, errors: Pack
 static func _mismatch(source: String, kind: String, entry: _Entry, found: StringName) -> String:
 	return "%s: the library lists %s \"%s\" at %s, but that file declares \"%s\"; it was not loaded." % [
 		source, kind, entry.id, entry.path, found]
+
+
+static func _check_unique_pages(result: Result, candidate: BookData) -> bool:
+	var unique := true
+	for book_page in candidate.pages:
+		var holder := result.book_of_page(book_page.id)
+		if holder != &"":
+			result.errors.append("%s: page \"%s\" is already a page of %s; page IDs identify evidence and must be unique across books, so this book was not loaded." % [
+				candidate.source_path, book_page.id, holder])
+			unique = false
+	return unique
+
+
+## Keeps only cases whose references all resolve. Errors name the case's file.
+static func _check_cases(result: Result, parsed: Array[CaseData], entries: Array[_Entry]) -> void:
+	var listed: Dictionary[StringName, bool] = {}
+	for entry in entries:
+		listed[entry.id] = true
+	for inquiry in parsed:
+		var problems: PackedStringArray = []
+		if result.character(inquiry.visitor_id) == null:
+			problems.append("visitor_id \"%s\" is not a character in this library." % inquiry.visitor_id)
+		for i in inquiry.solutions.size():
+			var solution := inquiry.solutions[i]
+			var where := "validation.solutions[%d]" % i
+			for page_id in solution.required_evidence:
+				if result.book_of_page(page_id) == &"":
+					problems.append("%s: evidence page \"%s\" is not a page of any book in this library." % [where, page_id])
+			var solution_map := result.map(solution.map_id)
+			if solution_map == null:
+				problems.append("%s: map \"%s\" is not in this library." % [where, solution.map_id])
+			elif solution_map.pin(solution.pin_id) == null:
+				problems.append("%s: map \"%s\" has no pin \"%s\"." % [where, solution.map_id, solution.pin_id])
+		for item in inquiry.unlock_items:
+			if not result.has_resource(item):
+				problems.append("on_success.unlock_items: \"%s\" is not a book or map in this library." % item)
+		for required in inquiry.required_resolved_cases:
+			if not listed.has(required):
+				problems.append("availability.required_resolved_cases: \"%s\" is not a case in this library." % required)
+		if problems.is_empty():
+			result.cases.append(inquiry)
+		else:
+			problems.append("This case was not loaded.")
+			result.errors.append_array(ContentChecks.prefixed(inquiry.source_path, problems))
+
+
+static func _check_reachability(result: Result) -> void:
+	var by_default: Dictionary[StringName, bool] = {}
+	for resource_id in result.default_resources():
+		by_default[resource_id] = true
+	var unlockers: Dictionary[StringName, Array] = {}
+	for inquiry in result.cases:
+		for item in inquiry.unlock_items:
+			if not unlockers.has(item):
+				unlockers[item] = []
+			unlockers[item].append(inquiry.id)
+
+	var resource_ids: Array[StringName] = []
+	for candidate in result.books:
+		resource_ids.append(candidate.id)
+	for candidate in result.maps:
+		resource_ids.append(candidate.id)
+	for resource_id in resource_ids:
+		if not by_default.has(resource_id) and not unlockers.has(resource_id):
+			result.errors.append("%s is not unlocked_by_default and nothing in this library unlocks it, so it can never become available." % resource_id)
+
+	for inquiry in result.cases:
+		var reachable := false
+		for solution in inquiry.solutions:
+			var needed: Array[StringName] = [solution.map_id]
+			for page_id in solution.required_evidence:
+				needed.append(result.book_of_page(page_id))
+			var all_reachable := true
+			for resource_id in needed:
+				var other_unlockers: Array = unlockers.get(resource_id, []).filter(
+					func(case_id: StringName) -> bool: return case_id != inquiry.id)
+				if not by_default.has(resource_id) and other_unlockers.is_empty():
+					all_reachable = false
+			reachable = reachable or all_reachable
+		if not reachable:
+			result.errors.append("%s: no solution of %s can be reached: each needs a resource that is neither available by default nor unlocked by another case." % [
+				inquiry.source_path, inquiry.id])

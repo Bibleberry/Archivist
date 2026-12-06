@@ -1,0 +1,23 @@
+class_name BookData
+extends RefCounted
+## A validated, read-only book parsed from authored JSON (see docs/schema.md §3).
+## Pages are held in display order (ascending page_number).
+
+var id: StringName
+var type: String
+var title: String
+var author: String
+var source_path: String
+var pages: Array[BookPage] = []
+
+
+func page_count() -> int:
+	return pages.size()
+
+
+## Returns the display index of the page with the given stable ID, or -1 if absent.
+func index_of_page(page_id: StringName) -> int:
+	for i in pages.size():
+		if pages[i].id == page_id:
+			return i
+	return -1

@@ -1,0 +1,151 @@
+class_name BookReader
+extends Control
+## Focused reading view for one BookData. It is modal: it covers the workspace and
+## consumes all pointer input so nothing beneath it can be activated while reading.
+## It presents content only; whoever opens it decides which page to start on and
+## keeps the reading position (see `closed`).
+
+signal page_changed(book_id: StringName, page_id: StringName)
+signal closed(book_id: StringName, page_id: StringName)
+
+## Widest the page grows on large screens, for comfortable line length.
+const MAX_PAGE_WIDTH := 980.0
+const EDGE_MARGIN := 16
+const BODY_FONT_SIZES: PackedInt32Array = [20, 24, 28, 32, 38]
+const DEFAULT_FONT_STEP := 2
+
+var _book: BookData
+var _page_index := 0
+var _font_step := DEFAULT_FONT_STEP
+
+@onready var _frame: MarginContainer = %Frame
+@onready var _book_title: Label = %BookTitle
+@onready var _heading: Label = %Heading
+@onready var _body: Label = %Body
+@onready var _scroll: ScrollContainer = %Scroll
+@onready var _page_label: Label = %PageLabel
+@onready var _previous_button: Button = %PreviousButton
+@onready var _next_button: Button = %NextButton
+@onready var _close_button: Button = %CloseButton
+@onready var _smaller_button: Button = %SmallerTextButton
+@onready var _larger_button: Button = %LargerTextButton
+
+
+func _ready() -> void:
+	hide()
+	_previous_button.pressed.connect(previous_page)
+	_next_button.pressed.connect(next_page)
+	_close_button.pressed.connect(close)
+	_smaller_button.pressed.connect(_change_font_step.bind(-1))
+	_larger_button.pressed.connect(_change_font_step.bind(1))
+	resized.connect(_update_frame_margins)
+	_update_frame_margins()
+	_apply_font_size()
+
+
+## Shows the book at the page with the given ID, or its first page if the ID is
+## empty or unknown.
+func open_book(book: BookData, page_id: StringName = &"") -> void:
+	_book = book
+	_page_index = maxi(book.index_of_page(page_id), 0)
+	_book_title.text = book.title
+	show()
+	_refresh()
+	# Hidden focus: keyboard users can act on it at once; the ring appears when they navigate.
+	(_next_button if not _next_button.disabled else _close_button).grab_focus(true)
+
+
+func close() -> void:
+	if not is_open():
+		return
+	hide()
+	closed.emit(_book.id, current_page().id)
+
+
+func is_open() -> bool:
+	return visible and _book != null
+
+
+func current_page() -> BookPage:
+	return _book.pages[_page_index] if _book else null
+
+
+func current_page_index() -> int:
+	return _page_index
+
+
+func next_page() -> bool:
+	return _go_to(_page_index + 1)
+
+
+func previous_page() -> bool:
+	return _go_to(_page_index - 1)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_open():
+		return
+	if event.is_action_pressed("ui_cancel"):
+		close()
+	elif event.is_action_pressed("ui_page_down"):
+		next_page()
+	elif event.is_action_pressed("ui_page_up"):
+		previous_page()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _go_to(index: int) -> bool:
+	if _book == null or index < 0 or index >= _book.page_count() or index == _page_index:
+		return false
+	_page_index = index
+	_refresh()
+	page_changed.emit(_book.id, current_page().id)
+	return true
+
+
+func _refresh() -> void:
+	var page := current_page()
+	_heading.text = page.heading
+	_heading.visible = not page.heading.is_empty()
+	_body.text = page.body
+	_page_label.text = "Page %d of %d" % [_page_index + 1, _book.page_count()]
+	_scroll.scroll_vertical = 0
+	_previous_button.disabled = _page_index == 0
+	_next_button.disabled = _page_index == _book.page_count() - 1
+	_keep_focus_usable()
+
+
+func _change_font_step(delta: int) -> void:
+	_font_step = clampi(_font_step + delta, 0, BODY_FONT_SIZES.size() - 1)
+	_apply_font_size()
+
+
+func _apply_font_size() -> void:
+	var body_size := BODY_FONT_SIZES[_font_step]
+	_body.add_theme_font_size_override("font_size", body_size)
+	_heading.add_theme_font_size_override("font_size", body_size + 8)
+	_smaller_button.disabled = _font_step == 0
+	_larger_button.disabled = _font_step == BODY_FONT_SIZES.size() - 1
+	_keep_focus_usable()
+
+
+## Moves keyboard focus off a button that a boundary has just disabled.
+func _keep_focus_usable() -> void:
+	if not is_inside_tree():
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused is Button and (focused as Button).disabled and is_ancestor_of(focused):
+		for candidate: Button in [_next_button, _previous_button, _close_button]:
+			if not candidate.disabled:
+				candidate.grab_focus(not focused.has_focus(true))
+				return
+
+
+func _update_frame_margins() -> void:
+	var side := maxi(EDGE_MARGIN, int((size.x - MAX_PAGE_WIDTH) / 2.0))
+	_frame.add_theme_constant_override("margin_left", side)
+	_frame.add_theme_constant_override("margin_right", side)
+	_frame.add_theme_constant_override("margin_top", EDGE_MARGIN)
+	_frame.add_theme_constant_override("margin_bottom", EDGE_MARGIN)

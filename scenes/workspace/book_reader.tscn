@@ -1,0 +1,146 @@
+[gd_scene format=3 uid="uid://bkp4l078dg6s5"]
+
+[ext_resource type="Script" path="res://scenes/workspace/book_reader.gd" id="1_reader"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_page"]
+content_margin_left = 28.0
+content_margin_top = 16.0
+content_margin_right = 28.0
+content_margin_bottom = 16.0
+bg_color = Color(0.95, 0.91, 0.8, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.45, 0.3, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+shadow_color = Color(0, 0, 0, 0.4)
+shadow_size = 12
+
+[node name="BookReader" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_reader")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.04, 0.03, 0.72)
+
+[node name="Frame" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Page" type="PanelContainer" parent="Frame"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_page")
+
+[node name="Layout" type="VBoxContainer" parent="Frame/Page"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Frame/Page/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BookTitle" type="Label" parent="Frame/Page/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.35, 0.22, 0.12, 1)
+text = "Book title"
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="SmallerTextButton" type="Button" parent="Frame/Page/Layout/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 64)
+layout_mode = 2
+accessibility_name = "Smaller text"
+text = "A-"
+
+[node name="LargerTextButton" type="Button" parent="Frame/Page/Layout/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 64)
+layout_mode = 2
+accessibility_name = "Larger text"
+text = "A+"
+
+[node name="CloseButton" type="Button" parent="Frame/Page/Layout/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 64)
+layout_mode = 2
+accessibility_name = "Close book"
+text = "Close"
+
+[node name="Rule" type="HSeparator" parent="Frame/Page/Layout"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Frame/Page/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Text" type="VBoxContainer" parent="Frame/Page/Layout/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="Heading" type="Label" parent="Frame/Page/Layout/Scroll/Text"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2, 0.12, 0.06, 1)
+text = "Heading"
+autowrap_mode = 3
+
+[node name="Body" type="Label" parent="Frame/Page/Layout/Scroll/Text"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.13, 0.1, 0.07, 1)
+theme_override_constants/line_spacing = 6
+text = "Body"
+autowrap_mode = 3
+
+[node name="Footer" type="HBoxContainer" parent="Frame/Page/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PreviousButton" type="Button" parent="Frame/Page/Layout/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 64)
+layout_mode = 2
+accessibility_name = "Previous page"
+text = "Previous"
+
+[node name="PageLabel" type="Label" parent="Frame/Page/Layout/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.35, 0.22, 0.12, 1)
+text = "Page 1 of 1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="NextButton" type="Button" parent="Frame/Page/Layout/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 64)
+layout_mode = 2
+accessibility_name = "Next page"
+text = "Next"

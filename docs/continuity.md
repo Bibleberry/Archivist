@@ -72,9 +72,9 @@ A brief handoff in the conversation should carry immediate context that would be
 
 ### Conversational shorthand
 
-Within an established Archivist conversation, **“Time for a handoff”** invokes the outgoing request below. The collaborator should carry out the succession work, not merely offer to do it: reconcile significant changes in the appropriate durable records, prepare any necessary reviewable repository updates, and return a concise handoff. Clearly identify anything awaiting merge or otherwise not yet established.
+Within an established Archivist conversation, **“Prepare for succession.”** invokes the outgoing request below. The collaborator should carry out the succession work, not merely offer to do it: reconcile significant changes in the appropriate durable records, prepare any necessary reviewable repository updates, and return a concise handoff. Clearly identify anything awaiting merge or otherwise not yet established.
 
-**“Reference continuity”** invokes the incoming request below when Archivist is the established project. In a fresh or mixed-project conversation, **“Archivist — reference continuity”** identifies the repository unambiguously. Retrieve the accepted main-branch documents rather than assuming prior conversational context is available. If a handoff follows the request, incorporate it. Resume the collaboration without requiring the full prompt to be repeated.
+**“Resume Archivist.”** invokes the incoming request below, including in a fresh or mixed-project conversation. It means to orient from Bibleberry/Archivist, not simply continue coding. Retrieve the accepted main-branch documents rather than assuming prior conversational context is available. If a handoff is supplied, incorporate it; otherwise resume from the durable records and current evidence. Resume the collaboration without requiring the full prompt to be repeated.
 
 ### Handoff format
 

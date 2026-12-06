@@ -21,6 +21,10 @@ const COVER_STYLES: Array[Dictionary] = [
 	{"cloth": Color(0.9, 0.88, 0.82), "edge": Color(0.55, 0.52, 0.45), "ink": Color(0.22, 0.16, 0.12)},
 ]
 const LETTER_STYLE := {"cloth": Color(0.97, 0.94, 0.86), "edge": Color(0.6, 0.5, 0.36), "ink": Color(0.2, 0.14, 0.08)}
+## The office Bible's black leather and gilt lettering, whatever its place in the
+## library; its style index is SCRIPTURE_STYLE_INDEX.
+const SCRIPTURE_STYLE := {"cloth": Color(0.09, 0.08, 0.08), "edge": Color(0.55, 0.42, 0.16), "ink": Color(0.9, 0.74, 0.36)}
+const SCRIPTURE_STYLE_INDEX := -1
 
 var is_letter := false
 var _title := ""
@@ -33,6 +37,8 @@ var _new_tag: Label
 
 
 static func cover_style(index: int) -> Dictionary:
+	if index == SCRIPTURE_STYLE_INDEX:
+		return SCRIPTURE_STYLE
 	return COVER_STYLES[posmod(index, COVER_STYLES.size())]
 
 
@@ -67,7 +73,8 @@ func set_book(book: BookData, style_index := 0) -> void:
 	content_id = book.id
 	_title = book.title
 	is_letter = book.is_correspondence()
-	_title_label.text = book.title
+	# The Bible's cover is lettered as such; its full title is in its accessible name.
+	_title_label.text = "HOLY\nBIBLE" if book.is_scripture() else book.title
 	var style: Dictionary = LETTER_STYLE if is_letter else cover_style(style_index)
 	# The stylebox comes from the scene and is shared by every instance; copy it first.
 	var panel := (_cover.get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat

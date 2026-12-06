@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "char_demo_arthur_penrose",
+  "name": "Arthur Penrose",
+  "role": "Lay preacher from the chapel by the lake",
+  "portraits": {"neutral": null},
+  "appearance": {
+    "skin": "#e3bf9c", "hair": "#3b2a20", "hair_style": "short", "facial_hair": "beard",
+    "headwear": "bowler", "hat": "#2e2b28",
+    "coat": "#34405a", "collar": "#efe8d8", "spectacles": true, "build": "medium"
+  },
+  "bio": "A clerk at the boatyard who preaches at the chapel by the lake now and then, and takes the children's class on Sundays.",
+  "contact": {
+    "via": "The chapel house at Lakeside",
+    "instructions": "There is no telephone at the chapel. Leave a note with the chapel keeper, who sees Mr Penrose every evening."
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

@@ -1,6 +1,6 @@
 # Archivist — Content Schema Specification
 
-> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5), characters (§6), cases (§7, a supported subset), one-shot events (§8) and the library manifest (§10) have loaders with validation in `engine/`. Availability predicates, explicit case unlocks, days and the shared effect vocabulary (§8) are implemented, as is the reachability check (§9.2). Scripture (§2) and artifacts (§4) are not yet implemented.
+> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5), characters (§6), cases (§7, a supported subset), one-shot events (§8) and the library manifest (§10) have loaders with validation in `engine/`. Availability predicates, explicit case unlocks, days and the shared effect vocabulary (§8) are implemented, as is the reachability check (§9.2). Scripture (§2, the complete 1901 ASV, Build 007) is implemented; artifacts (§4) are not yet.
 >
 > **Format:** JSON (UTF-8)
 >
@@ -25,34 +25,59 @@ Separate available resources, encountered evidence, demonstrated relationships a
 
 ## 2. Scripture References (1901 ASV)
 
-Store a verified transcription of the chosen edition as a standalone indexed dataset under `content/scripture/asv_1901.json`. Preserve its text and verse boundaries; record the actual source, edition and rights in the corpus metadata before distribution. The original edition's public-domain status does not automatically establish the rights of every modern transcription or annotation in every distribution territory.
+Implemented in Build 007 (`engine/scripture_corpus.gd`, imported by `tools/import_asv.py`).
+
+The text is the complete 1901 American Standard Version as distributed by eBible.org (`eng-asv`), stored once as a standalone indexed dataset, `content/scripture/asv_1901.json`. It is generated, never edited by hand: `tools/import_asv.py` reads the distributor's USFX archive, keeps the wording, punctuation, verse boundaries and order exactly, and checks every verse against the same edition's USFM and verse-per-line distributions (README, "The Bible text"). Nothing is reconstructed, filled in, renumbered or taken from another translation; any markup, numbering or comparison anomaly stops the import.
+
+Source record (in the dataset's `source` object): distributor eBible.org; edition `eng-asv`; archive `https://ebible.org/Scriptures/eng-asv_usfx.zip`, SHA-256 `ef54be42be5eba7a0a40a132007df00d0e1fd56fca3a7d172355a97d1b5ad7bd` (member `eng-asv_usfx.xml`, dated 2026-10-29), retrieved 2026-12-06; rights: public domain ("The American Standard Version of the Holy Bible is in the Public Domain. Copy freely.", eBible.org; the 1901 copyright of Thomas Nelson & Sons has expired). Limitations: the transcription is the distributor's and has not been checked here against a printed 1901 page; the 1901 marginal notes are absent from this distribution except the notes on the verses the text omits.
+
+Counts: 66 books, 1,189 chapters, 31,102 verses (16 of them omitted by the edition), 143 headings, 4,283 italic spans. The verse count is what the edition has, not an assumed versification.
 
 ### Canonical reference format
 
-`asv_{book}_{chapter}_{verse}` or `asv_{book}_{chapter}_{start_verse}-{end_verse}`. Use one documented canonical book-key vocabulary; e.g. `matthew`, `1kings`. Version 1 uses inclusive single-chapter ranges; cross-chapter selections can use multiple references. A range resolves to each constituent verse, not a separately duplicated text entry. Validate bounds, order and completeness. Normalize selected verse ranges to verse IDs when checking coverage so an accessible broader selection can satisfy a narrower required passage.
+`asv_{book}_{chapter}_{verse}` or `asv_{book}_{chapter}_{first}-{last}`: an inclusive range within one chapter, with `first < last`. Numbers have no leading zeros, and a one-verse range is written as a single verse, so every passage has exactly one ID. Anything else is refused with a reason: a malformed string, an unknown book, a reversed range, a chapter or verse the edition does not have, a range across chapters. A cross-chapter selection is several references. A range stands for each of its verses; no text is stored for it.
 
-Illustrative single-entry dataset shape (not a complete transcription):
+Book keys, in canonical order (`ScriptureCorpus.BOOK_KEYS`):
+`genesis exodus leviticus numbers deuteronomy joshua judges ruth 1samuel 2samuel 1kings 2kings 1chronicles 2chronicles ezra nehemiah esther job psalms proverbs ecclesiastes songofsolomon isaiah jeremiah lamentations ezekiel daniel hosea joel amos obadiah jonah micah nahum habakkuk zephaniah haggai zechariah malachi` (Old Testament, 39), then `matthew mark luke john acts romans 1corinthians 2corinthians galatians ephesians philippians colossians 1thessalonians 2thessalonians 1timothy 2timothy titus philemon hebrews james 1peter 2peter 1john 2john 3john jude revelation` (New Testament, 27). References are shown to the player as people write them: "Matthew 2:22–23", "Psalm 23:1".
+
+### Dataset shape
 
 ```json
 {
   "schema_version": 1,
+  "id": "scripture_asv_1901",
   "translation": "ASV_1901",
-  "verses": {
-    "asv_matthew_2_22": {
-      "book": "Matthew",
-      "chapter": 2,
-      "verse": 22,
-      "text": "But when he heard that Archelaus was reigning over Judaea in the room of his father Herod, he was afraid to go thither; and being warned of God in a dream, he withdrew into the parts of Galilee,"
-    }
-  }
+  "title": "American Standard Version (1901)",
+  "source": {"distributor": "eBible.org", "archive_sha256": "…", "rights": "…", "…": "…"},
+  "counts": {"books": 66, "chapters": 1189, "verses": 31102, "omitted_verses": 16, "headings": 143, "italic_spans": 4283},
+  "books": [
+    {"key": "matthew", "name": "Matthew", "code": "MAT", "testament": "new", "chapters": [
+      [ {"v": 1, "text": "…", "para": true}, … ],
+      [ …, {"v": 22, "text": "But when he heard that Archelaus was reigning over Judæa in the room of his father Herod, he was afraid to go thither; and being warned of God in a dream, he withdrew into the parts of Galilee,", "italic": [[136, 6]]}, … ]
+    ]}
+  ]
 }
 ```
 
-The full dataset must be verified before the example inquiry can run. Access through the Bible resource `book_asv_1901` is required to submit its verses; ordinary books may link to passages but do not grant access to a locked resource by themselves.
+Books are in canonical order under their keys; a chapter's number is its position, and each verse's `v` must equal its position (no gaps, no renumbering). Per verse:
+
+- `text`: the verse's words. A line break (`\n`) separates lines of poetry, or a paragraph that begins inside a verse.
+- `italic`: `[start, length]` spans (in characters of `text`) of the words the edition supplies (printed in italics in 1901). They are presentation, not text.
+- `para`: the verse begins a paragraph or stanza. `poetry`: it is set as poetry.
+- `before`: headings that precede the verse and are not part of it: Psalm titles (`title`, e.g. "A Psalm of David." before Psalm 23:1), the Psalms' five book divisions (`division`, "BOOK II"), and the Hebrew letters of Psalm 119 (`section`, "ALEPH."). The direction that ends Habakkuk 3 stands inside verse 19 in the source and stays in its text.
+- `omitted`, `notes`: the 16 verses the ASV omits from its text (Matthew 17:21, 18:11, 23:14; Mark 7:16, 9:44, 9:46, 11:26, 15:28; Luke 17:36, 23:17; John 5:4; Acts 8:37, 15:34, 24:7, 28:29; Romans 16:24) keep their number, have empty `text`, are marked `omitted`, and carry the edition's note: parts of kind `text` (the note's words) and `alternative` (the reading it quotes). Notes are annotation, never verse text, and only these verses have them.
+
+Strong's numbers, added by the distributor, are dropped. The dataset is validated completely on load (`ScriptureCorpus.parse_dictionary`): order and keys, numbering, non-empty text except for omitted verses, spans, headings, notes, the source record and the declared counts. A dataset with any problem is not used, and the Bible that points at it is not loaded.
+
+### Access and coverage
+
+The Bible is a `scripture_volume` book (§3), `book_asv_1901`; a library has at most one. Its passages are evidence like pages, and the volume must be available for them to be submitted. Reading a chapter in the Bible makes that whole chapter encountered (`encountered_scripture`, a whole-chapter reference such as `asv_matthew_2_1-23`); a passage can be collected and submitted only from an encountered chapter. Ordinary pages may cite passages in `linked_scripture`; with a Bible in the library each citation must resolve, and a citation never grants access.
+
+Coverage is checked verse by verse: a required passage is satisfied when every one of its verses is in some submitted passage, so a broader passage (`asv_matthew_2_19-23` for `asv_matthew_2_22-23`) or several passages together (`asv_matthew_2_22` and `asv_matthew_2_23`) satisfy it. Content may not require an omitted verse.
 
 ## 3. Books & Documents (`content/books/`)
 
-Reference books, letters, field journals, clippings and museum catalogs share an addressable reading structure. Bible volumes can use a separate resource type pointing to the Scripture dataset instead of copying its text. A page can be relevant to several inquiries or none at all.
+Reference books, letters, field journals, clippings and museum catalogs share an addressable reading structure. A Bible is a separate resource type pointing to the Scripture dataset instead of copying its text. A page can be relevant to several inquiries or none at all.
 
 ```json
 {
@@ -84,6 +109,21 @@ Reference books, letters, field journals, clippings and museum catalogs share an
 ```
 
 Book/document types for future use: `reference_book`, `scripture_volume`, `letter`, `field_journal`, `newspaper_clipping`, `museum_catalog`. A Scripture volume points to an edition; other readable documents contain pages. Page numbers determine display order, not identity. In-game letters may arrive through events without being on a shelf.
+
+Implemented Scripture volume (Build 007): `type: "scripture_volume"` with `edition`, the `res://` path of the dataset (§2), and no `pages`; `edition` is refused on any other type, and `pages` on a volume. The dataset is loaded and validated with the volume. A volume is kept on the bookshelf. At most one per library (a second is reported and not loaded). The demo's is `content/books/book_asv_1901.json`, available from the start.
+
+```json
+{
+  "schema_version": 1,
+  "id": "book_asv_1901",
+  "type": "scripture_volume",
+  "title": "The Holy Bible (American Standard Version, 1901)",
+  "edition": "res://content/scripture/asv_1901.json",
+  "storage": "bookshelf",
+  "shelf_location": "bookshelf_scripture",
+  "unlocked_by_default": true
+}
+```
 
 Implemented home storage (Build 005, `engine/book_loader.gd`): optional `storage` names where a resource is kept when it is not on the desk. `reference_book`, `field_journal` and `museum_catalog` are kept on the `"bookshelf"`; a `letter` in `"correspondence"` (the tray beside the desk); a `newspaper_clipping` on the bookshelf unless authored as correspondence. The first allowed storage is the default; any other combination is an error. `shelf_location: "desk"` means a resource available from the start begins on the desk; it is refused on a resource that arrives later (it is delivered to its storage) and correspondence takes no other `shelf_location`. A letter is never shown as a shelf spine. Letters keep the same reading, page and evidence contract as books.
 
@@ -242,13 +282,13 @@ Implemented (`engine/case_loader.gd`, `engine/inquiry_validator.gd`). The loader
 - Fields: `schema_version`, `id` (`case_`), `title`, `visitor_id` (`char_`), `delivery_method`, optional `availability`, `task_summary`, `opening_dialogue`, optional `waiting_dialogue` (what the visitor says while the inquiry is open), optional `doorway_dialogue` (Build 006: a brief greeting and request spoken on the threshold at the first visit, before they are invited in; the question itself stays in `opening_dialogue`, told once seated; without it the doorway uses a generic line), `validation`, optional `hints`, `on_success`, `on_failure`, optional `provenance` and `tags`. Any other field is an error ("… is not supported in this build"), as are unknown fields inside `availability`, solutions and `on_success`.
 - `delivery_method`: `"visitor"` only. The case's visitor comes to the office door; the inquiry is received once, when the player accepts it.
 - `availability` is the predicate of §8. Without it the case is eligible only through an explicit `unlock_cases` effect; `{}` makes it eligible at once. `min_day` is a positive integer, `required_resolved_cases` must name loaded cases and `required_flags` uses snake_case flag names with boolean, number or string values. Unknown predicate fields are errors.
-- `validation.type`: `"evidence_and_location"` only. `required_evidence` lists book page IDs (`page_…`), each once. Scripture references (`asv_…`) are diagnosed as unsupported rather than treated as verified. `location` needs both `map_id` and `pin_id`. `establish_connections` are `connection_` IDs.
+- `validation.type`: `"evidence_and_location"` only. `required_evidence` lists book page IDs (`page_…`) and canonical Scripture passages (`asv_…`, §2), each once; mixed evidence is allowed. A Scripture reference must be canonically written (the case loader checks the form; the library checks it against the edition), the library must have a Bible, and the passage may not include a verse the edition omits. `location` needs both `map_id` and `pin_id`. `establish_connections` are `connection_` IDs.
 - `hints`: `{tier, text}` with unique positive tiers, shown in tier order and only when the player asks.
 - `on_success`: `dialogue` (required) plus the effect vocabulary of §8: `unlock_items` (book or map IDs), `unlock_cases` (case IDs, not the case itself) and `set_flags`. `on_failure.dialogue` is required and should be non-revealing.
 
-Submission rules as implemented: every submitted reference is checked first, and any malformed, unknown, unsupported (Scripture) or inaccessible page, or an unknown or inaccessible map/pin, **rejects** the submission even beside correct evidence. Otherwise solutions are tried in authored order (OR); the first whose evidence is all present (AND, any order, extras allowed) with the same map and pin resolves the case. A rejected or incorrect submission keeps the inquiry open and the findings unchanged, and gives `on_failure.dialogue`. Resolution records the case, only the matched solution's connections, and the success effects, once.
+Submission rules as implemented: every submitted reference is checked first, and any malformed, unknown or inaccessible page, any malformed, reversed, non-canonical or nonexistent Scripture reference, a passage when the Bible is not accessible, a page never viewed or a passage from a chapter never read, or an unknown or inaccessible map/pin, **rejects** the submission even beside correct evidence. Otherwise solutions are tried in authored order (OR); the first whose evidence is all present (AND, any order, extras allowed: pages by exact ID, Scripture by verse coverage, §2) with the same map and pin resolves the case. A rejected or incorrect submission keeps the inquiry open and the findings unchanged, and gives `on_failure.dialogue`. Resolution records the case, only the matched solution's connections, and the success effects, once.
 
-Pages can be added to findings only after they have been viewed, and a place only after it has been inspected on the map, so every submission is one the interface can produce. Findings, hints and status are kept per case: several inquiries can be open at once, the same page may be collected for more than one of them, and a submission is always judged by the case it is made to. The demo inquiries' intended reasoning is documented in [demo_inquiry.md](demo_inquiry.md) and [demo_inquiry_honest_measure.md](demo_inquiry_honest_measure.md).
+Pages can be added to findings only after they have been viewed, a Scripture passage only from a chapter opened in the Bible, and a place only after it has been inspected on the map, so every submission is one the interface can produce. Findings, hints and status are kept per case: several inquiries can be open at once, the same page or passage may be collected for more than one of them, overlapping passages are separate findings, and a submission is always judged by the case it is made to. The demo inquiries' intended reasoning is documented in [demo_inquiry.md](demo_inquiry.md), [demo_inquiry_honest_measure.md](demo_inquiry_honest_measure.md) and [demo_inquiry_road_from_egypt.md](demo_inquiry_road_from_egypt.md).
 
 ## 8. Availability, Events and Progression (`content/events/`)
 
@@ -336,5 +376,6 @@ An explicit list of the books, maps, characters, cases and events present in the
 - Invalid or missing entries are reported together. Valid entries still load, so one broken file does not hide the rest of the office.
 - Order is presentation order (shelf order). A book's `shelf_location` decides where it starts: `"desk"` puts it on the desk, any other value on the bookshelf.
 - `characters`, `cases` and `events` are optional lists in the same form. Event order is processing order (§8). `content_version` is an optional string recorded in saves; the library `id` must match a save's `library_id` for the save to load.
-- `unlocked_by_default` is honoured (§8). The office hangs one map; additional maps are reported and ignored.
-- Cross-file checks: page IDs are unique across all books (a later book reusing one is not loaded); a case's visitor, evidence pages, map and pin, and the items, cases and resolved cases named by its predicate and effects must exist (otherwise the case is not loaded); the same applies to an event's predicate and effects; the reachability check (§9) then reports anything that can never become available, eligible, solvable or happen.
+- `unlocked_by_default` is honoured (§8). Several maps may be listed (Build 007): the wall shows the one last looked at (at first, the first available), and the map view offers "Next map".
+- At most one `scripture_volume` (§2, §3); a second is reported and not loaded.
+- Cross-file checks: page IDs are unique across all books (a later book reusing one is not loaded); a case's visitor, evidence pages and Scripture passages (which need the library's Bible), map and pin, and the items, cases and resolved cases named by its predicate and effects must exist (otherwise the case is not loaded); the same applies to an event's predicate and effects; the reachability check (§9) then reports anything that can never become available, eligible, solvable or happen.

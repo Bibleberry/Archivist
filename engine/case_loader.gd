@@ -10,8 +10,8 @@ extends RefCounted
 ##   only when an explicit `unlock_cases` effect names it; LibraryLoader reports a
 ##   case that nothing can make eligible;
 ## - validation type "evidence_and_location" only, whose evidence is book pages
-##   (`page_…`). Scripture references (`asv_…`) are diagnosed as unsupported, not
-##   treated as verified;
+##   (`page_…`) and canonical Scripture passages (`asv_…`, schema §2). A passage is
+##   checked for form here and against the library's Bible by LibraryLoader;
 ## - on_success: `dialogue` plus the shared effect vocabulary (Effects:
 ##   unlock_items, unlock_cases, set_flags).
 ## Unknown fields in these records are errors. References to other content (pages,
@@ -135,14 +135,14 @@ static func _parse_solution(raw: Variant, where: String, errors: PackedStringArr
 
 	var evidence: Variant = data.get("required_evidence")
 	if not (evidence is Array and not evidence.is_empty()):
-		errors.append("%s.required_evidence must be a non-empty array of page IDs." % where)
+		errors.append("%s.required_evidence must be a non-empty array of page IDs and Scripture references." % where)
 	else:
 		for reference: Variant in evidence:
-			if reference is String and (reference as String).begins_with("asv_"):
-				errors.append("%s.required_evidence \"%s\": Scripture evidence is not supported in this build; only book pages (page_…) can be required." % [
+			if ScriptureCorpus.is_reference(reference) and not ScriptureCorpus.has_reference_form(reference):
+				errors.append("%s.required_evidence \"%s\" is not a canonical Scripture reference (asv_{book}_{chapter}_{verse} or asv_{book}_{chapter}_{first}-{last})." % [
 					where, reference])
-			elif not ContentChecks.is_stable_id(reference, "page"):
-				errors.append("%s.required_evidence entry %s must be a page ID (page_…)." % [
+			elif not (ContentChecks.is_stable_id(reference, "page") or ScriptureCorpus.has_reference_form(reference)):
+				errors.append("%s.required_evidence entry %s must be a page ID (page_…) or a Scripture reference (asv_…)." % [
 					where, ContentChecks.describe(reference)])
 			elif solution.required_evidence.has(StringName(reference)):
 				errors.append("%s.required_evidence lists \"%s\" twice." % [where, reference])

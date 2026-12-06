@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 4 and reads versions 1 to 4.
+## Save-format policy: this build writes version 5 and reads versions 1 to 5.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 4 save. Nothing is
-## written while loading; the next autosave writes version 4, and the older file
+## functions; the result is then validated like any version 5 save. Nothing is
+## written while loading; the next autosave writes version 5, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -34,6 +34,11 @@ extends RefCounted
 ##   a seated visitor (first or return consultation) had already been let in and
 ##   stays seated across the desk, consultation open; an expected visitor's arrival
 ##   is presented again; no Build 005 save holds a doorway view.
+## - `migrate_v4()` (Build 006, before the Bible): no chapter of Scripture has been
+##   read (`encountered_scripture` is empty), so no finding cites Scripture. The
+##   Bible itself is available by default, so the session makes it available to the
+##   migrated game like any resource added to the content after a save; it starts on
+##   the bookshelf, unopened, with no reading position.
 ## Every other field, stable ID, finding and desk position is kept as it was.
 ##
 ## Invariants checked: resolved cases were received; received cases could have been
@@ -49,12 +54,14 @@ extends RefCounted
 ## visitor cases that could have been eligible; known contacts are exactly the
 ## contacts of received and deferred inquiries' visitors; the open view and the view
 ## it returns to are a possible combination (see GameSession.view_problem): a visitor
-## view shows the seated visitor, a doorway view someone at the door.
+## view shows the seated visitor, a doorway view someone at the door; chapters read
+## are whole chapters of the available Bible; Scripture in findings is a canonical
+## passage in a chapter that was read; the Bible's reading position is one verse.
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
-	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_locations",
+	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
 	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
 ]
@@ -127,6 +134,7 @@ static func encode(session: GameSession) -> Dictionary:
 			"available_resources": _sorted(progress.available_resources.keys()),
 			"encountered_resources": _sorted(progress.encountered_resources.keys()),
 			"encountered_evidence": _sorted(progress.encountered_evidence.keys()),
+			"encountered_scripture": _sorted(progress.encountered_scripture.keys()),
 			"encountered_locations": locations,
 			"explicitly_unlocked_cases": _strings(progress.explicitly_unlocked_cases),
 			"applied_events": _strings(progress.applied_events),
@@ -186,6 +194,8 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v2(root, content)
 	if int(root["save_version"]) == 3:
 		root = migrate_v3(root)
+	if int(root["save_version"]) == 4:
+		root = migrate_v4(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
@@ -285,6 +295,17 @@ static func migrate_v3(root: Dictionary) -> Dictionary:
 	return data
 
 
+## Converts a version 4 save (Build 006) to version 5. Pure and deterministic: the
+## input is not modified. Build 006 had no Bible, so no chapter had been read.
+static func migrate_v4(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 5
+	var progress: Variant = data.get("progress")
+	if progress is Dictionary:
+		progress["encountered_scripture"] = []
+	return data
+
+
 ## Whether Build 004 showed this unreceived visitor case at the door: explicitly
 ## unlocked, or its predicate held for the saved day, resolutions and flags.
 static func _was_at_door_v2(inquiry: CaseData, progress: Dictionary) -> bool:
@@ -324,6 +345,8 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 		if not progress.available_resources.has(content.book_of_page(page_id)):
 			errors.append("encountered page \"%s\" is not a page of an available book." % page_id)
 		progress.encountered_evidence[page_id] = true
+
+	_decode_scripture_read(data.get("encountered_scripture"), content, progress, errors)
 
 	var locations: Variant = data.get("encountered_locations", {})
 	if not locations is Dictionary:
@@ -420,6 +443,25 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 	return progress
 
 
+## Chapters read: canonical whole-chapter references of the library's Bible, which
+## must be available.
+static func _decode_scripture_read(raw: Variant, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> void:
+	if not raw is Array:
+		errors.append("progress.encountered_scripture must be an array of chapter references.")
+		return
+	var corpus := content.scripture()
+	for value: Variant in raw:
+		var passage := corpus.resolve(value) if corpus else null
+		if passage == null or not passage.is_valid() or passage.id() != passage.chapter_id() or StringName(value) != passage.id():
+			errors.append("chapter read %s is not a whole chapter of this archive's Bible." % ContentChecks.describe(value))
+		elif not progress.available_resources.has(content.scripture_volume_id):
+			errors.append("chapter read \"%s\" is in %s, which is not available." % [value, content.scripture_volume_id])
+		elif progress.encountered_scripture.has(passage.id()):
+			errors.append("chapter read \"%s\" is listed twice." % value)
+		else:
+			progress.encountered_scripture[passage.id()] = true
+
+
 ## Deferred cases: unreceived visitor cases whose visitor could have come by the
 ## saved day (explicitly unlocked, or the predicate could have held), each once.
 static func _decode_deferred(raw: Variant, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> void:
@@ -505,6 +547,12 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 			var page_id: Variant = pages[book_id]
 			if book == null or not progress.available_resources.has(book.id):
 				errors.append("reading position for %s, which is not an available book." % ContentChecks.describe(book_id))
+			elif book.is_scripture():
+				var place := book.scripture.resolve(page_id)
+				if not place.is_valid() or place.first != place.last or StringName(page_id) != place.id():
+					errors.append("reading position %s is not a verse of %s." % [ContentChecks.describe(page_id), book_id])
+				else:
+					workspace.remember_page(book.id, place.id())
 			elif not (page_id is String and book.index_of_page(StringName(page_id)) >= 0):
 				errors.append("reading position %s is not a page of %s." % [ContentChecks.describe(page_id), book_id])
 			else:
@@ -526,7 +574,7 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 		errors.append("workspace.findings must be an object.")
 	else:
 		for case_id: Variant in findings:
-			_decode_findings(case_id, findings[case_id], progress, workspace, errors)
+			_decode_findings(case_id, findings[case_id], content, progress, workspace, errors)
 
 	var selected: Variant = data["selected_case"]
 	if not selected is String:
@@ -581,7 +629,8 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 	return workspace
 
 
-static func _decode_findings(case_id: Variant, raw: Variant, progress: ProgressState, workspace: WorkspaceState, errors: PackedStringArray) -> void:
+static func _decode_findings(case_id: Variant, raw: Variant, content: LibraryLoader.Result, progress: ProgressState,
+		workspace: WorkspaceState, errors: PackedStringArray) -> void:
 	if not (case_id is String and progress.received_cases.has(StringName(case_id))):
 		errors.append("findings for %s, which was not received." % ContentChecks.describe(case_id))
 		return
@@ -589,10 +638,13 @@ static func _decode_findings(case_id: Variant, raw: Variant, progress: ProgressS
 		errors.append("findings for \"%s\" must be an object." % case_id)
 		return
 	var record := workspace.findings_for(StringName(case_id))
-	for page_id in _id_list(raw.get("evidence", []), "findings.%s.evidence" % case_id, ["page"], errors):
-		if not progress.encountered_evidence.has(page_id):
-			errors.append("findings for \"%s\" include page \"%s\", which was never viewed." % [case_id, page_id])
-		record.evidence.append(page_id)
+	for evidence_id in _evidence_list(raw.get("evidence", []), "findings.%s.evidence" % case_id, content, errors):
+		if ScriptureCorpus.is_reference(evidence_id):
+			if not progress.encountered_scripture.has(content.scripture().resolve(evidence_id).chapter_id()):
+				errors.append("findings for \"%s\" include %s, from a chapter that was never read." % [case_id, evidence_id])
+		elif not progress.encountered_evidence.has(evidence_id):
+			errors.append("findings for \"%s\" include page \"%s\", which was never viewed." % [case_id, evidence_id])
+		record.evidence.append(evidence_id)
 	var location: Variant = raw.get("location")
 	if location == null:
 		return
@@ -603,6 +655,30 @@ static func _decode_findings(case_id: Variant, raw: Variant, progress: ProgressS
 		return
 	record.map_id = StringName(location["map_id"])
 	record.pin_id = StringName(location["pin_id"])
+
+
+## Findings evidence: distinct page IDs and canonical Scripture passages of this
+## archive's Bible.
+static func _evidence_list(raw: Variant, label: String, content: LibraryLoader.Result, errors: PackedStringArray) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	if not raw is Array:
+		errors.append("%s must be an array of page IDs and Scripture references." % label)
+		return ids
+	var corpus := content.scripture()
+	for value: Variant in raw:
+		if ScriptureCorpus.is_reference(value):
+			var passage := corpus.resolve(value) if corpus else null
+			if passage == null or not passage.is_valid() or StringName(value) != passage.id():
+				errors.append("%s contains %s, which is not a passage of this archive's Bible." % [label, ContentChecks.describe(value)])
+				continue
+		elif not ContentChecks.is_stable_id(value, "page"):
+			errors.append("%s contains %s, which is not a page ID or Scripture reference." % [label, ContentChecks.describe(value)])
+			continue
+		if ids.has(StringName(value)):
+			errors.append("%s lists \"%s\" twice." % [label, value])
+		else:
+			ids.append(StringName(value))
+	return ids
 
 
 ## Records what one set of effects could have caused; its unlocked items must be available.

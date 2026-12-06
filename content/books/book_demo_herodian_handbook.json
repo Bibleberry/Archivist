@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_herodian_handbook",
+  "type": "reference_book",
+  "title": "The Herods and Their Kingdoms",
+  "author": "Archivist demonstration text, after Josephus",
+  "year_published": 1924,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo_sourced",
+    "notes": "An invented student's handbook. Its historical statements follow Josephus (Antiquities of the Jews; The Jewish War), cited on each page in the period's book-and-chapter form; see docs/demo_inquiry_road_from_egypt.md for the section numbers checked."
+  },
+  "shelf_location": "bookshelf_history",
+  "cover_artwork": null,
+  "unlocked_by_default": true,
+  "tags": ["demo", "history", "herod", "josephus"],
+  "pages": [
+    {
+      "id": "page_demo_herods_foreword",
+      "page_number": 1,
+      "heading": "To the Student",
+      "body": "This handbook sets out, in order, who governed the Jewish lands under Rome, from Herod the Great to the first Roman governors of Judaea. Dates follow the usual reckoning, which places Herod's death in 4 B.C.\n\nOur chief ancient authority is the Jewish historian Flavius Josephus, in his Antiquities of the Jews and The Jewish War. The book and chapter of Josephus are given at the foot of each page, so that every statement may be checked.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_herods_herod_the_great",
+      "page_number": 2,
+      "heading": "Herod the Great",
+      "body": "Herod was named king of Judaea by the Roman Senate in 40 B.C. and took Jerusalem in 37 B.C. His kingdom came to include Judaea, Idumaea, Samaria, Galilee and Perea beyond the Jordan, with districts to the north-east of the Sea of Galilee. He rebuilt the Temple at Jerusalem, built the harbour city of Caesarea on the coast, and rebuilt Samaria as Sebaste.\n\nHerod changed his will more than once. He died at Jericho in 4 B.C., leaving his kingdom to be divided among his sons, subject to the emperor's consent.\n\n(Josephus, Antiquities XIV.14; XV.8; XVII.8.)",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_herods_division",
+      "page_number": 3,
+      "heading": "The Division of Herod's Kingdom",
+      "body": "After Herod's death his sons went to Rome, and the emperor Augustus decided between them. Archelaus received half of the kingdom: Judaea, with Jerusalem, together with Samaria and Idumaea. He was given the title of ethnarch, not king. Herod Antipas became tetrarch of Galilee and of Perea beyond the Jordan. Philip became tetrarch of Batanea, Trachonitis and Auranitis, in the north-east.\n\nJudaea and Galilee were thus governed separately, by two brothers. Antipas had himself argued against Archelaus's claim to the kingdom before Augustus.\n\n(Josephus, Antiquities XVII.9; XVII.11; Jewish War II.2; II.6.)",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_herods_archelaus",
+      "page_number": 4,
+      "heading": "Archelaus, Ethnarch of Judaea",
+      "body": "Archelaus's rule began in bloodshed. At the first Passover after his father's death, a disturbance in the Temple courts was put down by his soldiers, and some three thousand people were killed.\n\nHe governed Judaea and Samaria harshly. In A.D. 6, the leading men of both countries accused him before Augustus, who banished him to Vienne in Gaul. From then on Judaea was ruled by Roman governors, the first of whom was Coponius.\n\n(Josephus, Antiquities XVII.9; XVII.13; XVIII.1; Jewish War II.1; II.7; II.8.)",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_herods_antipas",
+      "page_number": 5,
+      "heading": "Herod Antipas, Tetrarch of Galilee and Perea",
+      "body": "Antipas ruled Galilee and Perea for more than forty years, from 4 B.C. to A.D. 39. He rebuilt Sepphoris, a few miles from Nazareth, as his capital, and later founded Tiberias on the shore of the Sea of Galilee, naming it after the emperor Tiberius.\n\nHe is the Herod who imprisoned John the Baptist and put him to death. In A.D. 39 the emperor Gaius took his tetrarchy from him and sent him into exile.\n\n(Josephus, Antiquities XVIII.2; XVIII.5; XVIII.7.)",
+      "illustration": null,
+      "linked_scripture": ["asv_luke_3_1"]
+    },
+    {
+      "id": "page_demo_herods_philip",
+      "page_number": 6,
+      "heading": "Philip, Tetrarch of the North-East",
+      "body": "Philip governed the districts north and east of the Sea of Galilee, among them Batanea, Trachonitis, Auranitis and the country about Paneas, from 4 B.C. until his death in A.D. 34. He was the mildest of the brothers.\n\nHe rebuilt Paneas, at the springs of the Jordan, and named it Caesarea. It was called Caesarea Philippi, to tell it from Caesarea on the coast.\n\n(Josephus, Antiquities XVIII.2; XVIII.4; Jewish War II.9.)",
+      "illustration": null,
+      "linked_scripture": ["asv_luke_3_1"]
+    }
+  ]
+}

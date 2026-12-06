@@ -12,6 +12,8 @@ const EDITH := &"case_demo_kells_crossing"
 const HENRY := &"case_demo_honest_measure"
 const EDITH_VISITOR := &"char_demo_edith_carrow"
 const HENRY_VISITOR := &"char_demo_henry_ashdown"
+## The Bible inquiry's visitor, first expected on day 4.
+const ARTHUR := &"case_demo_road_from_egypt"
 const DAYBOOK := &"book_demo_market_daybook"
 const SURVEY := &"book_demo_valley_survey_notebook"
 const MAPS_BOOK := &"book_demo_reading_old_maps"
@@ -156,12 +158,12 @@ func _test_deferral_and_first_consultations() -> void:
 		"her contact offers a first consultation, not a return")
 	for day in [1, 2, 3]:
 		session.advance_day(day)
-	t._check(session.visit_stage(EDITH) == &"" and session.expected_arrivals() == [HENRY] and session.is_deferred_away(EDITH),
+	t._check(session.visit_stage(EDITH) == &"" and _without_arthur(session.expected_arrivals()) == [HENRY] and session.is_deferred_away(EDITH),
 		"days pass: she does not come back on her own (no automatic reoffer), while Henry is expected as usual")
 	t._check(session.request_initial_consultation(HENRY) == GameSession.ReturnRequest.NOT_DEFERRED,
 		"a visitor who was never deferred cannot be called before they have come")
 	t._check(session.request_visit(EDITH) == GameSession.ReturnRequest.REQUESTED and session.request_visit(EDITH) == GameSession.ReturnRequest.ALREADY_EXPECTED
-		and session.expected_arrivals() == [HENRY, EDITH] and session.is_deferred(EDITH) and not session.is_deferred_away(EDITH),
+		and _without_arthur(session.expected_arrivals()) == [HENRY, EDITH] and session.is_deferred(EDITH) and not session.is_deferred_away(EDITH),
 		"a call arranges one first consultation; she is expected after Henry, still unreceived")
 	session.announce_arrival(HENRY)
 	session.announce_arrival(EDITH)
@@ -273,8 +275,8 @@ func _test_version4_validation() -> void:
 	session.announce_arrival(HENRY)
 	session.set_open_view(WorkspaceState.VIEW_DOORWAY, HENRY)
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == 4 and encoded["progress"]["deferred_cases"] == [String(EDITH)]
-		and encoded["workspace"]["open_view"] == {"kind": "doorway", "id": String(HENRY), "from": ""}, "version 4 records deferral and the doorway")
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["progress"]["deferred_cases"] == [String(EDITH)]
+		and encoded["workspace"]["open_view"] == {"kind": "doorway", "id": String(HENRY), "from": ""}, "the save records deferral and the doorway")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
 	t._check(decoded.is_ok() and decoded.progress.deferred_cases == [EDITH] and decoded.progress.known_contacts == [EDITH_VISITOR]
 		and decoded.workspace.open_view == WorkspaceState.VIEW_DOORWAY, "the base version 4 save decodes: %s" % "; ".join(decoded.errors))
@@ -306,8 +308,8 @@ func _test_version4_validation() -> void:
 		t._check(result.status == SaveCodec.Status.INVALID and not result.errors.is_empty() and result.progress == null,
 			"a save with %s is refused, never treated as a fresh game (%s)" % [label, "; ".join(result.errors)])
 	var newer: Dictionary = JSON.parse_string(JSON.stringify(encoded))
-	newer["save_version"] = 5
-	t._check(SaveCodec.decode(newer, _library).status == SaveCodec.Status.NEWER_VERSION, "a version 5 save is from a newer build and is not read")
+	newer["save_version"] = SaveCodec.SAVE_VERSION + 1
+	t._check(SaveCodec.decode(newer, _library).status == SaveCodec.Status.NEWER_VERSION, "a save from a newer build is not read")
 
 
 ## Encodes, decodes and re-encodes at each new stage: nothing duplicates.
@@ -671,8 +673,8 @@ func _test_build005_saves_in_office() -> void:
 	await t._frames(2)
 	var first_save: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
-	t._check(first_save is Dictionary and first_save["save_version"] == 4 and first_save["progress"]["deferred_cases"] == [String(HENRY)]
-		and backup is Dictionary and backup["save_version"] == 3, "the first save writes version 4 and keeps the Build 005 file as the backup")
+	t._check(first_save is Dictionary and first_save["save_version"] == SaveCodec.SAVE_VERSION and first_save["progress"]["deferred_cases"] == [String(HENRY)]
+		and backup is Dictionary and backup["save_version"] == 3, "the first save writes the current version and keeps the Build 005 file as the backup")
 	t._click(t._centre(office.visitor_view.close_button()))
 	await t._frames(1)
 	await t.answer_door(office, EDITH)
@@ -989,3 +991,7 @@ func _copy(from: String, to: String) -> void:
 	var file := FileAccess.open(to, FileAccess.WRITE)
 	file.store_string(FileAccess.get_file_as_string(from))
 	file.close()
+
+
+func _without_arthur(ids: Array[StringName]) -> Array[StringName]:
+	return ids.filter(func(case_id: StringName) -> bool: return case_id != ARTHUR)

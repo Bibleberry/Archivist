@@ -1,18 +1,25 @@
 class_name FindingsSummary
 extends VBoxContainer
 ## A readable summary of one inquiry's findings: each collected page (book title,
-## page heading and number, and the opening of its text) and the proposed place.
-## Shown read-only to the visitor, and editable (Remove / Clear) in the notebook.
+## page heading and number, and the opening of its text), each Scripture passage (its
+## reference and its text, which can be shown in full) and the proposed place.
+## Shown read-only to the visitor, and editable (Remove / Clear) in the notebook,
+## where a passage can also be opened in the Bible when the office allows it.
 ## It reads the session to render and only emits requests; it changes nothing.
 
-signal remove_requested(page_id: StringName)
+## `evidence_id` is a page ID or a canonical Scripture reference.
+signal remove_requested(evidence_id: StringName)
 signal clear_location_requested
+## "Read in the Bible" on a collected passage.
+signal read_passage_requested(passage_id: StringName)
 
 const PREVIEW_LENGTH := 170
 const INK := Color(0.13, 0.1, 0.07)
 const MUTED_INK := Color(0.38, 0.28, 0.18)
 
 var _remove_buttons: Dictionary[StringName, Button] = {}
+var _read_buttons: Dictionary[StringName, Button] = {}
+var _expand_buttons: Dictionary[StringName, Button] = {}
 var _clear_button: Button
 var _row_style: StyleBoxFlat
 
@@ -27,19 +34,25 @@ func _init() -> void:
 	_row_style.set_content_margin_all(10)
 
 
-func show_findings(session: GameSession, case_id: StringName, editable: bool) -> void:
+## `can_read`: offer "Read in the Bible" on each passage (the notebook at the desk).
+func show_findings(session: GameSession, case_id: StringName, editable: bool, can_read := false) -> void:
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
 	_remove_buttons.clear()
+	_read_buttons.clear()
+	_expand_buttons.clear()
 	_clear_button = null
 	var content := session.content
 	var record := session.findings(case_id)
 
-	_add_label("Pages collected (%d)" % record.evidence.size(), 22, INK)
+	_add_label("Evidence collected (%d)" % record.evidence.size(), 22, INK)
 	if record.evidence.is_empty():
-		_add_label("None yet. Open a book and press \"Add to findings\" on any page you want to show.", 19, MUTED_INK)
+		_add_label("None yet. Open a book and press \"Add to findings\" on any page you want to show, or select verses in the Bible.", 19, MUTED_INK)
 	for page_id in record.evidence:
+		if ScriptureCorpus.is_reference(page_id):
+			_add_passage(content, page_id, editable, can_read and session.is_available(content.scripture_volume_id))
+			continue
 		var book := content.book(content.book_of_page(page_id))
 		var page := content.page(page_id)
 		if book == null or page == null:
@@ -71,8 +84,64 @@ func show_findings(session: GameSession, case_id: StringName, editable: bool) ->
 		_clear_button.pressed.connect(clear_location_requested.emit)
 
 
-func remove_button(page_id: StringName) -> Button:
-	return _remove_buttons.get(page_id)
+func remove_button(evidence_id: StringName) -> Button:
+	return _remove_buttons.get(evidence_id)
+
+
+func read_button(passage_id: StringName) -> Button:
+	return _read_buttons.get(passage_id)
+
+
+func expand_button(passage_id: StringName) -> Button:
+	return _expand_buttons.get(passage_id)
+
+
+## A Scripture passage: its reference, then its text (the opening, or all of it).
+func _add_passage(content: LibraryLoader.Result, passage_id: StringName, editable: bool, can_read: bool) -> void:
+	var corpus := content.scripture()
+	var passage := corpus.resolve(passage_id) if corpus else null
+	if passage == null or not passage.is_valid():
+		return
+	var row := _add_row()
+	_add_label("%s (%s)" % [passage.label(), corpus.short_title], 20, INK, row)
+	var full := passage_text(passage)
+	var short := full if full.length() <= PREVIEW_LENGTH else full.left(PREVIEW_LENGTH).strip_edges() + "..."
+	var text := _add_label(short, 18, MUTED_INK, row)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(buttons)
+	if short != full:
+		var expand := _add_button("Show all", "Show all of %s" % passage.label(), buttons)
+		expand.toggle_mode = true
+		expand.toggled.connect(func(on: bool) -> void:
+			text.text = full if on else short
+			expand.text = "Show less" if on else "Show all")
+		_expand_buttons[passage_id] = expand
+	if can_read:
+		var read := _add_button("Read in the Bible", "Open the Bible at %s" % passage.label(), buttons)
+		read.custom_minimum_size.x = 220
+		read.pressed.connect(read_passage_requested.emit.bind(passage_id))
+		_read_buttons[passage_id] = read
+	if editable:
+		var remove := _add_button("Remove", "Remove %s from findings" % passage.label(), buttons)
+		remove.pressed.connect(remove_requested.emit.bind(passage_id))
+		_remove_buttons[passage_id] = remove
+	if buttons.get_child_count() == 0:
+		buttons.queue_free()
+
+
+## A passage's words as plain text, each verse after its number. An omitted verse
+## shows its number and the edition's note in brackets.
+static func passage_text(passage: ScriptureCorpus.Passage) -> String:
+	var parts: PackedStringArray = []
+	for verse in range(passage.first, passage.last + 1):
+		var data := passage.verse_data(verse)
+		var words: String = data.get("text", "")
+		if data.get("omitted", false):
+			words = "[%s]" % ScriptureCorpus.note_text(data)
+		parts.append("%d %s" % [verse, words.replace("\n", " ")])
+	return " ".join(parts)
 
 
 func clear_button() -> Button:

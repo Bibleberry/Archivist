@@ -15,6 +15,10 @@ var available_resources: Dictionary[StringName, bool] = {}
 var encountered_resources: Dictionary[StringName, bool] = {}
 ## Page IDs the player actually viewed. Not proof of understanding.
 var encountered_evidence: Dictionary[StringName, bool] = {}
+## Chapters of Scripture the player actually opened in the Bible, each as the
+## canonical reference of the whole chapter (asv_matthew_2_1-23). Reading a chapter
+## shows its verses; it is not proof of understanding, and it is not evidence.
+var encountered_scripture: Dictionary[StringName, bool] = {}
 ## Map ID -> pin IDs the player actually inspected.
 var encountered_locations: Dictionary[StringName, Dictionary] = {}
 ## Cases made eligible by an explicit `unlock_cases` effect, in unlock order.

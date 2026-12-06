@@ -194,8 +194,8 @@ static func _solvable(library: LibraryLoader.Result, inquiry: CaseData, availabl
 static func _missing(library: LibraryLoader.Result, solution: CaseData.Solution, available: Dictionary[StringName, bool]) -> Array[StringName]:
 	var missing: Array[StringName] = []
 	var needed: Array[StringName] = [solution.map_id]
-	for page_id in solution.required_evidence:
-		needed.append(library.book_of_page(page_id))
+	for evidence_id in solution.required_evidence:
+		needed.append(library.evidence_resource(evidence_id))
 	for resource_id in needed:
 		if not available.has(resource_id) and not missing.has(resource_id):
 			missing.append(resource_id)

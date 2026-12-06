@@ -9,9 +9,11 @@ const DELIVERY_VISITOR := "visitor"
 
 
 ## One accepted conclusion. A submission matches when it contains every required
-## page (in any order, alongside any other accessible pages) and names this location.
+## page, covers every verse of each required Scripture passage (in any order,
+## alongside any other accessible evidence) and names this location.
 class Solution:
 	extends RefCounted
+	## Page IDs and canonical Scripture references (schema §2).
 	var required_evidence: Array[StringName] = []
 	var map_id: StringName
 	var pin_id: StringName

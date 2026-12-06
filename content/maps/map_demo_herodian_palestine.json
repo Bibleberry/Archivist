@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "map_demo_herodian_palestine",
+  "title": "Palestine under the Sons of Herod (sketch)",
+  "artwork": "res://assets/maps/map_demo_herodian_palestine_placeholder.svg",
+  "provenance": {
+    "kind": "historical_geography_sketch",
+    "editorial_status": "illustrative_unverified",
+    "notes": "Placeholder artwork drawn for the demonstration from approximate modern latitudes and longitudes, not to scale (east-west distances drawn about 1.6 times too wide so names stay legible); positions are rough, region names mark general areas only, and no boundaries are drawn. Pin notes state widely attested facts (sources in docs/demo_inquiry_road_from_egypt.md)."
+  },
+  "unlocked_by_default": true,
+  "tags": [
+    "demo",
+    "herodian",
+    "palestine"
+  ],
+  "pins": [
+    {
+      "id": "loc_demo_nazareth",
+      "label": "Nazareth",
+      "region": "Galilee",
+      "details": "A village in the hills of lower Galilee, above the plain of Esdraelon.",
+      "coordinates": {
+        "x": 0.562,
+        "y": 0.292
+      }
+    },
+    {
+      "id": "loc_demo_caesarea_philippi",
+      "label": "Caesarea Philippi",
+      "region": "North of the Sea of Galilee",
+      "details": "Paneas, at the springs of the Jordan, rebuilt and renamed Caesarea; called Caesarea Philippi to tell it from the city on the coast.",
+      "coordinates": {
+        "x": 0.809,
+        "y": 0.063
+      }
+    },
+    {
+      "id": "loc_demo_caesarea",
+      "label": "Caesarea",
+      "region": "Coast of Samaria",
+      "details": "Herod the Great's harbour city on the coast.",
+      "coordinates": {
+        "x": 0.306,
+        "y": 0.375
+      }
+    },
+    {
+      "id": "loc_demo_jerusalem",
+      "label": "Jerusalem",
+      "region": "Judaea",
+      "details": "The chief city of Judaea, and the site of the Temple.",
+      "coordinates": {
+        "x": 0.522,
+        "y": 0.676
+      }
+    },
+    {
+      "id": "loc_demo_machaerus",
+      "label": "Machaerus",
+      "region": "Perea",
+      "details": "A hill fortress east of the Salt Sea.",
+      "coordinates": {
+        "x": 0.764,
+        "y": 0.764
+      }
+    }
+  ]
+}

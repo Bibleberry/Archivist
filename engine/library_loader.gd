@@ -18,6 +18,11 @@ extends RefCounted
 ##   required cases exist; a case with a broken reference is not loaded, so it can
 ##   never be received. The same goes for an event's unlocked items and cases and
 ##   required cases;
+## - at most one Bible (a `scripture_volume`); Scripture evidence cites its edition
+##   by canonical passage reference (schema §2). A case citing Scripture needs the
+##   Bible in the library, and every passage it requires must exist in the edition
+##   and have text (the edition omits a few verses). Pages' linked_scripture must
+##   resolve too when there is a Bible;
 ## - reachability (schema §9): ProgressionCheck simulates days, events and case
 ##   resolutions to report resources, cases and events that can never be reached,
 ##   and cases none of whose solutions can be accessible before they are resolved.
@@ -35,6 +40,8 @@ class Result:
 	## One-shot events in manifest order, which is also their processing order.
 	var events: Array[EventData] = []
 	var errors: PackedStringArray = []
+	## The library's Bible (a scripture volume), or &"" when it has none.
+	var scripture_volume_id: StringName = &""
 	var _page_books: Dictionary[StringName, StringName] = {}
 
 	func is_ok() -> bool:
@@ -73,6 +80,19 @@ class Result:
 	## The ID of the loaded book containing the page, or &"" if no book does.
 	func book_of_page(page_id: StringName) -> StringName:
 		return _page_books.get(page_id, &"")
+
+	## The edition of the library's Bible, or null when it has none.
+	func scripture() -> ScriptureCorpus:
+		var volume := book(scripture_volume_id) if scripture_volume_id != &"" else null
+		return volume.scripture if volume else null
+
+	## The resource that holds a piece of evidence: the book of a page, or the Bible
+	## for a valid Scripture reference; &"" when nothing in this library holds it.
+	func evidence_resource(evidence_id: StringName) -> StringName:
+		if ScriptureCorpus.is_reference(evidence_id):
+			var corpus := scripture()
+			return scripture_volume_id if corpus and corpus.resolve(evidence_id).is_valid() else &""
+		return book_of_page(evidence_id)
 
 	func page(page_id: StringName) -> BookPage:
 		var holder := book(book_of_page(page_id))
@@ -150,9 +170,15 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			result.errors.append_array(loaded.errors)
 		elif loaded.book.id != entry.id:
 			result.errors.append(_mismatch(source, "book", entry, loaded.book.id))
+		elif loaded.book.is_scripture() and result.scripture_volume_id != &"":
+			result.errors.append("%s: the library already has a Bible (%s); this build keeps one, so %s was not loaded." % [
+				source, result.scripture_volume_id, loaded.book.id])
 		elif _check_unique_pages(result, loaded.book):
 			result.books.append(loaded.book)
 			result._index_book(loaded.book)
+			if loaded.book.is_scripture():
+				result.scripture_volume_id = loaded.book.id
+	_check_linked_scripture(result)
 	for entry in map_entries:
 		var loaded := MapLoader.load_file(entry.path)
 		if not loaded.is_ok():
@@ -199,6 +225,8 @@ static func single_book(path: String) -> Result:
 	if loaded.is_ok():
 		result.books.append(loaded.book)
 		result._index_book(loaded.book)
+		if loaded.book.is_scripture():
+			result.scripture_volume_id = loaded.book.id
 		result.errors.append_array(ProgressionCheck.run(result))
 	else:
 		result.errors = loaded.errors
@@ -278,9 +306,11 @@ static func _check_cases(result: Result, parsed: Array[CaseData], entries: Array
 		for i in inquiry.solutions.size():
 			var solution := inquiry.solutions[i]
 			var where := "validation.solutions[%d]" % i
-			for page_id in solution.required_evidence:
-				if result.book_of_page(page_id) == &"":
-					problems.append("%s: evidence page \"%s\" is not a page of any book in this library." % [where, page_id])
+			for evidence_id in solution.required_evidence:
+				if ScriptureCorpus.is_reference(evidence_id):
+					_check_required_passage(result, evidence_id, where, problems)
+				elif result.book_of_page(evidence_id) == &"":
+					problems.append("%s: evidence page \"%s\" is not a page of any book in this library." % [where, evidence_id])
 			var solution_map := result.map(solution.map_id)
 			if solution_map == null:
 				problems.append("%s: map \"%s\" is not in this library." % [where, solution.map_id])
@@ -296,6 +326,37 @@ static func _check_cases(result: Result, parsed: Array[CaseData], entries: Array
 		else:
 			problems.append("This case was not loaded.")
 			result.errors.append_array(ContentChecks.prefixed(inquiry.source_path, problems))
+
+
+## A required Scripture passage must be in the library's Bible, and every verse of it
+## must have text: a verse the edition omits cannot be read, so it cannot be required.
+static func _check_required_passage(result: Result, reference: StringName, where: String, problems: PackedStringArray) -> void:
+	var corpus := result.scripture()
+	if corpus == null:
+		problems.append("%s: evidence \"%s\" is Scripture, but this library has no Bible (a scripture_volume book)." % [where, reference])
+		return
+	var passage := corpus.resolve(reference)
+	if not passage.is_valid():
+		problems.append("%s: evidence %s" % [where, passage.problem])
+		return
+	for verse in range(passage.first, passage.last + 1):
+		if passage.verse_data(verse).get("omitted") == true:
+			problems.append("%s: evidence \"%s\" includes %s %d:%d, which this edition omits from its text." % [
+				where, reference, passage.book.chapter_label, passage.chapter, verse])
+
+
+## Pages may cite Scripture (linked_scripture). With a Bible in the library, each
+## citation must be a passage of its edition.
+static func _check_linked_scripture(result: Result) -> void:
+	var corpus := result.scripture()
+	if corpus == null:
+		return
+	for candidate in result.books:
+		for book_page in candidate.pages:
+			for reference in book_page.linked_scripture:
+				var passage := corpus.resolve(reference)
+				if not passage.is_valid():
+					result.errors.append("%s: page \"%s\": linked_scripture %s" % [candidate.source_path, book_page.id, passage.problem])
 
 
 ## Loads the event when its references resolve; otherwise reports and drops it,

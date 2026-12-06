@@ -69,16 +69,16 @@ func run() -> void:
 
 func _test_inquiry_content() -> void:
 	t._check(_library.is_ok(), "the demo library with its visitor and inquiry loads cleanly: %s" % "; ".join(_library.errors))
-	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-4",
+	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-5",
 		"the library declares its ID and content version")
 	var visitor := _library.character(VISITOR_ID)
-	t._check(_library.characters.size() == 2 and visitor != null, "the library lists Edith Carrow among its two visitors")
+	t._check(_library.characters.size() == 3 and visitor != null, "the library lists Edith Carrow among its three visitors")
 	if visitor:
 		t._check(visitor.name == "Edith Carrow" and visitor.role.contains("Schoolteacher") and visitor.initials() == "EC",
 			"the visitor has a name, role and placeholder initials")
 		t._check(visitor.portrait().is_empty(), "the visitor's portrait is placeholder art")
 	var inquiry := _library.inquiry(CASE_ID)
-	t._check(_library.cases.size() == 2 and inquiry != null, "the library lists Edith Carrow's inquiry among its two")
+	t._check(_library.cases.size() == 3 and inquiry != null, "the library lists Edith Carrow's inquiry among its three")
 	if inquiry == null:
 		return
 	t._check(inquiry.visitor_id == VISITOR_ID and inquiry.delivery_method == "visitor" and inquiry.availability != null
@@ -154,7 +154,7 @@ func _test_case_and_character_validation() -> void:
 		"title": "X", "task_summary": "T", "opening_dialogue": "O",
 		"availability": {"min_day": 0, "weather": "rain", "required_flags": {"Bad Flag": true}},
 		"validation": {"type": "evidence_and_location", "solutions": [
-			{"required_evidence": ["asv_matthew_2_22-23", "page_a", "page_a", "Book Title"],
+			{"required_evidence": ["asv_Matthew_2_22", "page_a", "page_a", "Book Title"],
 				"location": {"map_id": "map_x"}, "establish_connections": ["link_x"], "weight": 2},
 			"nope",
 		]},
@@ -165,7 +165,7 @@ func _test_case_and_character_validation() -> void:
 	}, "case.json")
 	for expected: String in [
 		"min_day must be a positive integer", "availability.weather is not supported", "flag name \"Bad Flag\"",
-		"Scripture evidence is not supported", "lists \"page_a\" twice", "entry \"Book Title\" must be a page ID",
+		"is not a canonical Scripture reference", "lists \"page_a\" twice", "entry \"Book Title\" must be a page ID",
 		"location.pin_id must be", "starting with \"connection_\"", "weight is not supported",
 		"solutions[1] must be an object", "tier 1 is duplicated", "tier must be a positive integer",
 		"on_success.dialogue must be", "unlock_items entry \"case_x\"", "unlock_cases names the case itself",
@@ -252,8 +252,16 @@ func _test_validator() -> void:
 	t._check(malformed.outcome == InquiryValidator.Outcome.REJECTED and malformed.problems.size() == 3,
 		"malformed references are rejected, each diagnosed")
 	var scripture := _evaluate(solution_a + ["asv_matthew_2_22"], _ford)
-	t._check(scripture.outcome == InquiryValidator.Outcome.REJECTED and t._any_contains(scripture.problems, "Scripture evidence is not supported"),
-		"a Scripture reference is diagnosed as unsupported, not treated as verified")
+	t._check(scripture.is_resolved(), "an extra, valid Scripture passage beside the right evidence is allowed")
+	var reversed := _evaluate(solution_a + ["asv_matthew_2_23-22"], _ford)
+	t._check(reversed.outcome == InquiryValidator.Outcome.REJECTED and t._any_contains(reversed.problems, "reversed range"),
+		"a reversed Scripture range is rejected even beside the correct evidence")
+	var facts := ProgressState.new()
+	for page_id: StringName in solution_a:
+		facts.encountered_evidence[page_id] = true
+	var unread := InquiryValidator.evaluate(inquiry, solution_a + [&"asv_matthew_2_22"], _ford, _library, available, facts)
+	t._check(unread.outcome == InquiryValidator.Outcome.REJECTED and t._any_contains(unread.problems, "never read"),
+		"a passage from a chapter never opened is rejected when the player's record is given")
 	var locked := _evaluate(solution_a + [P_LETTER], _ford)
 	t._check(locked.outcome == InquiryValidator.Outcome.REJECTED and t._any_contains(locked.problems, "not accessible"),
 		"a page in an inaccessible book is rejected even beside the correct evidence")
@@ -415,7 +423,7 @@ func _test_session_rules() -> void:
 func _test_save_codec() -> void:
 	var session := _session_in_progress()
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-4",
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-5",
 		"a save records its version, content ID and content version")
 	t._check(encoded.has("progress") and encoded.has("workspace") and not JSON.stringify(encoded).contains("/root"),
 		"progress and workspace are separate records with no node paths")

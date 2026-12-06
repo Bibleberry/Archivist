@@ -5,14 +5,20 @@ extends RefCounted
 ## Validation covers what the reader depends on plus the identity rules of the
 ## schema: stable prefixed snake_case IDs, unique page IDs and page numbers, and
 ## well-formed optional fields. Every problem found is reported, not just the first.
-## Scripture references are checked for format only; no Scripture dataset exists yet.
+## Scripture references on pages are checked for format here; LibraryLoader resolves
+## them against the library's Bible when there is one.
+##
+## A `scripture_volume` (schema §3) has no `pages`: its `edition` names the res://
+## path of a Scripture dataset, which is loaded and fully validated (ScriptureCorpus)
+## before the volume is accepted. It is kept on the bookshelf.
 
 const SUPPORTED_SCHEMA_VERSION := ContentChecks.SUPPORTED_SCHEMA_VERSION
 ## Document types whose content is a sequence of pages. `scripture_volume` points
-## at the Scripture dataset instead and is not readable by this loader.
+## at a Scripture dataset instead.
 const PAGED_TYPES: PackedStringArray = [
 	"reference_book", "letter", "field_journal", "newspaper_clipping", "museum_catalog",
 ]
+const SCRIPTURE_TYPE := BookData.TYPE_SCRIPTURE_VOLUME
 const ASSET_PREFIX := ContentChecks.ASSET_PREFIX
 ## Which home storage each document type may use; the first is the default when a
 ## file does not name one. A letter is correspondence, never a shelf book.
@@ -22,6 +28,7 @@ const STORAGE_BY_TYPE: Dictionary[String, PackedStringArray] = {
 	"museum_catalog": [BookData.STORAGE_BOOKSHELF],
 	"newspaper_clipping": [BookData.STORAGE_BOOKSHELF, BookData.STORAGE_CORRESPONDENCE],
 	"letter": [BookData.STORAGE_CORRESPONDENCE],
+	"scripture_volume": [BookData.STORAGE_BOOKSHELF],
 }
 
 static var _scripture_ref_pattern := RegEx.create_from_string("^asv_[a-z0-9]+_[0-9]+_[0-9]+(-[0-9]+)?$")
@@ -63,9 +70,9 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	var type: Variant = data.get("type")
 	if not type is String:
 		errors.append("type must be a string.")
-	elif not PAGED_TYPES.has(type):
-		errors.append("type \"%s\" is not a paged document type (expected one of: %s)." % [
-			type, ", ".join(PAGED_TYPES)])
+	elif not PAGED_TYPES.has(type) and type != SCRIPTURE_TYPE:
+		errors.append("type \"%s\" is not a document type (expected one of: %s, or %s)." % [
+			type, ", ".join(PAGED_TYPES), SCRIPTURE_TYPE])
 	else:
 		book.type = type
 
@@ -90,8 +97,15 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	ContentChecks.check_string_array(data.get("tags"), "tags", errors)
 	ContentChecks.check_asset(data.get("cover_artwork"), "cover_artwork", errors)
 
+	if book.type == SCRIPTURE_TYPE:
+		_parse_edition(data, book, errors)
+	elif data.has("edition"):
+		errors.append("edition is only for a %s." % SCRIPTURE_TYPE)
 	var pages: Variant = data.get("pages")
-	if not (pages is Array and not pages.is_empty()):
+	if book.type == SCRIPTURE_TYPE:
+		if pages != null:
+			errors.append("a %s has no pages: its text is its edition's dataset." % SCRIPTURE_TYPE)
+	elif not (pages is Array and not pages.is_empty()):
 		errors.append("pages must be a non-empty array.")
 	else:
 		_parse_pages(pages, book, errors)
@@ -101,6 +115,23 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	var result := Result.new()
 	result.book = book
 	return result
+
+
+## The edition a scripture volume holds: a res:// path to a valid Scripture dataset.
+static func _parse_edition(data: Dictionary, book: BookData, errors: PackedStringArray) -> void:
+	var path: Variant = data.get("edition")
+	if not (path is String and (path as String).begins_with("res://") and (path as String).ends_with(".json")):
+		errors.append("edition must be the res:// path of a Scripture dataset (.json), found %s." % ContentChecks.describe(path))
+		return
+	var corpus := ScriptureCorpus.load_cached(path)
+	if not corpus.is_ok():
+		errors.append("its edition %s could not be used:" % path)
+		errors.append_array(corpus.errors.slice(0, 12))
+		if corpus.errors.size() > 12:
+			errors.append("(%d more problems in that dataset)" % (corpus.errors.size() - 12))
+		return
+	book.edition_path = path
+	book.scripture = corpus
 
 
 ## Home storage and starting place. Checked combinations:

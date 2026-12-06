@@ -1,6 +1,6 @@
 # Archivist — Foundational Game Design Document
 
-> **Status:** Foundational Vision (v0.2)
+> **Status:** Foundational Vision (v0.3)
 >
 > **Genre:** 2D Point-and-Click Historical Investigation / Narrative Research Simulation
 >
@@ -46,6 +46,8 @@ The Scripture edition is the 1901 American Standard Version (ASV). Use a verifie
 
 You are not a seasoned scholar. You took an administrative research job and were immediately thrown into the deep end.
 
+The protagonist is a **nameless, unspeaking intern**. The player inhabits this role without a named avatar, authored spoken replies or visible walking character. Interactions and submitted findings communicate the player's decisions.
+
 * **Natural onboarding:** The protagonist's ignorance mirrors the player's. Teach controls through the job and provide accessible help where needed, without pretending the player already knows biblical history. When you don't know where Moab is or why there are multiple rulers named Herod, neither does your character.
 
 * **Earned mastery:** Early in the game, you might struggle to distinguish the Sea of Galilee from the Dead Sea. Hours later, you are cross-referencing Assyrian invasions and untangling the divided monarchy—because you actually learned how the archive works.
@@ -61,6 +63,12 @@ Your employer is unreachable except through occasional letters and crates shippe
 The goal is to teach *what is actually in the Bible*, how its texts relate to one another, and the historical, geographical, and political world in which its events occurred. Theology may emerge naturally when a historical question demands it, but the tone remains scholarly, curious, and accessible to players of any background.
 
 ## 4. What It Feels Like (Player Experience)
+
+### Fixed Perspectives & Navigation
+
+The normal home view is composed as though the player were seated at the professor's own desk, with the working surface in the foreground and the office beyond it. The professor has told the intern to "just use my desk." The desk is the primary research workspace and the place from which the player receives visitors. Visitors sit in a chair across the desk, rather than standing to deliver a quest. The arrangement should feel like consulting someone in a professor's office.
+
+The office consists of interconnected, interactive fixed-perspective views. Selecting a bookshelf opens its own close-up frame; selecting a book opens the reading view. The same principle applies to other inspectable parts of the office. Navigation changes the view rather than depicting the intern walking, moving a free camera or simulating travel through physical space. Provide a clear way to return to the originating view and ultimately the desk; preserve useful research context across transitions. The precise compositions, transitions and controls remain subject to prototyping and mobile readability testing.
 
 ### Atmosphere & Tactility
 
@@ -97,13 +105,19 @@ Rather than building dozens of locations, we invest deeply in **one evolving env
 | Office Object | Functional Purpose | 
 | ----- | ----- | 
 | **Bookshelves** | Expanding reference library (Scripture, commentaries, histories, dictionaries). | 
-| **Writing Desk** | Primary workspace for comparing documents, reading mail, and assembling evidence. | 
+| **Writing Desk** | Primary workspace for comparing documents, reading mail, assembling evidence and receiving seated visitors; also a source of the professor's secrets. | 
 | **Wall Maps & Globe** | Geographical orientation, tracing journeys, and identifying shifting borders. | 
 | **Card Catalog** | Searchable index of the library's accumulated knowledge. | 
 | **Filing Cabinet** | Archived records and notes from previous investigations. | 
 | **Display Cabinet** | Physical archaeological artifacts (coins, pottery shards, inscriptions). | 
 | **Calendar** | Tracks narrative progression, appointments, and incoming shipments. | 
 | **Office Door & Mail Slot** | Brings the outside world in via visitors, letters, and telegrams. | 
+
+### The Desk as an Archive Within the Archive
+
+The professor's invitation to use his desk does not mean the intern has unrestricted access to it. Most drawers are locked initially. The desk itself contains secrets to discover as the game unfolds, and is a focal point of the professor's absence and mystery as well as the everyday research experience. Visible but inaccessible features can foster curiosity without announcing a quest or revealing hidden evidence. The mechanisms, contents and timing of discoveries are not yet decided.
+
+A closet or a second room behind an initially locked door is a possible extension, not an established location or release requirement. If included, it follows the same fixed-vantage interaction model; there is no walking simulation. The precise room layout, desk construction, locks, secret contents and final visual assets remain open creative decisions.
 
 ## 6. Core Gameplay & Investigation Systems
 
@@ -156,7 +170,7 @@ Track only what gameplay can observe. A connection can remain meaningful across 
 
 ### Engineering Philosophy
 
-From a software perspective, *Archivist* is a **2D, state-driven, data-driven application**. There is no 3D locomotion, complex physics, combat, or multiplayer networking. The interface *is* the game world.
+From a software perspective, *Archivist* is a **2D, state-driven, data-driven application**. There is no player locomotion, pathfinding, free camera, complex physics, combat, or multiplayer networking. The interface *is* the game world: a collection of fixed-perspective interactive views anchored by the desk. This is a design constraint for future scene navigation and art direction, not a requirement to interrupt the current grey-box investigation build.
 
 * **Data-Driven Content:** Cases, books, artifacts, characters, and dialogue are defined in structured data (JSON / Godot Resources), completely decoupled from engine code. Writers and historians can author content without modifying core systems.
 

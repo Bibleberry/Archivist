@@ -55,8 +55,9 @@ extends Control
 ##   --save=user://name.json                use this save slot instead of the
 ##                                          ordinary one (also saves overrides)
 ##   --no-save                              play without reading or writing a save
-##   --arrival-seconds=N                    seconds from a visitor passing the
-##                                          window to the knock (default 10)
+##   --arrival-seconds=N                    a visitor's whole arrival, from their
+##                                          profile appearing at the window to the
+##                                          knock (default 7.5: pass, then 4 s)
 ##   --fast-arrivals                        the same, 2 seconds (for playtesting)
 
 ## Emitted when the player inspects a map location. This is not a findings answer.
@@ -111,6 +112,8 @@ var _notice_actions: Array[Callable] = [Callable(), Callable()]
 var _reset_kept: PackedStringArray = []
 ## A fade between the doorway, the seated visitor and the empty chair is running.
 var _transition: Tween
+## The clean-up of the fade under way (called even if another fade replaces it).
+var _transition_done := Callable()
 ## The visitor whose figure stays in the chair while they say goodbye (they have
 ## already left as far as the rules are concerned), or null.
 var _departing: CharacterData
@@ -469,6 +472,9 @@ func invite_in(case_id: StringName) -> bool:
 	if not session.invite_in(case_id):
 		return false
 	doorway_view.set_busy(true)
+	# The consultation appears partway through the fade; it takes no input until the
+	# fade has finished (pointer, touch, keyboard and Escape alike).
+	visitor_view.set_busy(true)
 	var inquiry := session.content.inquiry(case_id)
 	var person := session.content.character(inquiry.visitor_id)
 	_refresh_inquiry_ui()
@@ -941,6 +947,7 @@ func _invitation_step(weight: float) -> void:
 
 func _finish_invitation() -> void:
 	_transition = null
+	_transition_done = Callable()
 	doorway_view.modulate.a = 1.0
 	visitor_view.modulate.a = 1.0
 	visitor_chair.seated().modulate.a = 1.0
@@ -948,14 +955,23 @@ func _finish_invitation() -> void:
 		doorway_view.hide()
 	if session.seated_case_id() != &"" and not visitor_view.is_open() and not notebook.is_open():
 		_show_seated()
+	visitor_view.set_busy(false)
 
 
 ## Runs `step` from 0 to 1 over the transition time, then `done`; at once when the
-## time is 0. Presentation only: the state has already changed.
+## time is 0. Presentation only: the state has already changed. A fade still running
+## is finished at once first, so its clean-up (re-enabling input) always happens.
 func _fade(step: Callable, done: Callable) -> void:
 	if _transition and _transition.is_valid():
 		_transition.kill()
+		_transition = null
+		if _transition_done.is_valid():
+			var unfinished := _transition_done
+			_transition_done = Callable()
+			unfinished.call()
+	_transition_done = done
 	if transition_seconds <= 0.0 or not is_inside_tree():
+		_transition_done = Callable()
 		step.call(1.0)
 		done.call()
 		return
@@ -986,6 +1002,7 @@ func _empty_chair() -> void:
 
 func _finish_departure() -> void:
 	_transition = null
+	_transition_done = Callable()
 	_render_chair()
 	if not is_modal_open():
 		_set_office_interactive(true)
@@ -1054,6 +1071,8 @@ func _on_doorway_closed() -> void:
 
 
 func _on_receive_requested(case_id: StringName) -> void:
+	if is_transitioning():
+		return
 	var inquiry := session.content.inquiry(case_id)
 	var visitor := session.content.character(inquiry.visitor_id)
 	if not session.receive_case(case_id):
@@ -1069,6 +1088,8 @@ func _on_receive_requested(case_id: StringName) -> void:
 
 ## "Not now" at a first consultation: the visitor leaves word and goes home, unreceived.
 func _on_consultation_deferred(case_id: StringName) -> void:
+	if is_transitioning():
+		return
 	var inquiry := session.content.inquiry(case_id)
 	if inquiry == null or not session.defer_consultation(case_id):
 		return
@@ -1079,6 +1100,8 @@ func _on_consultation_deferred(case_id: StringName) -> void:
 
 
 func _on_submit_requested(case_id: StringName) -> void:
+	if is_transitioning():
+		return
 	var inquiry := session.content.inquiry(case_id)
 	var visitor := session.content.character(inquiry.visitor_id)
 	var result := session.submit_findings(case_id)
@@ -1129,7 +1152,7 @@ func _on_visitor_closed() -> void:
 ## closing the notebook comes back to them.
 func _open_notebook_from_visitor() -> void:
 	var seated := session.seated_case_id()
-	if seated == &"":
+	if seated == &"" or is_transitioning():
 		return
 	visitor_view.step_away()
 	_notebook_from = VIEW_VISITOR

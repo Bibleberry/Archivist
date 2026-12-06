@@ -673,8 +673,9 @@ func _test_door_and_receipt() -> void:
 	t._check(not office.office_window.is_passer_visible() and session.visit_stage(CASE_ID) == ProgressState.VISIT_ARRIVING
 		and door.state == OfficeDoor.State.QUIET, "away from the desk, the arrival waits: no knock while the notebook is open")
 	office.notebook.close()
-	office.arrivals.advance(ArrivalDirector.DEFAULT_ARRIVAL_SECONDS - 0.5)
-	t._check(door.state == OfficeDoor.State.QUIET, "back at the desk the arrival starts again from the window")
+	office.arrivals.advance(ArrivalDirector.POST_PASS_SECONDS - 0.5)
+	t._check(door.state == OfficeDoor.State.QUIET and not office.office_window.is_passer_visible() and office.arrivals.current_arrival() == CASE_ID,
+		"back at the desk the profile does not pass again; the wait after it resumes")
 	office.arrivals.advance(1.0)
 	await t._frames(1)
 	t._check(door.state == OfficeDoor.State.KNOCKING and (door.get_node("%Badge") as Control).visible and door.knock_count == 1

@@ -42,6 +42,10 @@ var mode: Mode = Mode.ARRIVAL
 ## The control left undimmed: the visitor's chair, with them in it.
 var spotlight: Control
 var _case_id: StringName = &""
+## While the office's invitation fade is still running, the panel is shown but takes
+## no input: its buttons are disabled, Escape is swallowed and nothing has focus.
+var _busy := false
+var _focus_target: Button
 
 @onready var _frame: MarginContainer = %Frame
 @onready var _name: Label = %VisitorName
@@ -104,7 +108,7 @@ func show_resolved(inquiry: CaseData, visitor: CharacterData, dialogue: String, 
 
 
 func close() -> void:
-	if not visible:
+	if not visible or _busy:
 		return
 	hide()
 	closed.emit()
@@ -118,6 +122,24 @@ func step_away() -> void:
 
 func is_open() -> bool:
 	return visible
+
+
+## Blocks (true) or restores (false) every input to the consultation. Restoring gives
+## focus to the button the current mode offers first.
+func set_busy(busy: bool) -> void:
+	_busy = busy
+	for button: Button in [_primary, _secondary, _close_button]:
+		button.disabled = busy
+	if busy:
+		var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+		if focused and is_ancestor_of(focused):
+			focused.release_focus()
+	elif visible and _focus_target and _focus_target.is_visible_in_tree():
+		_focus_target.grab_focus(true)
+
+
+func is_busy() -> bool:
+	return _busy
 
 
 func case_id() -> StringName:
@@ -174,10 +196,14 @@ func _present(new_mode: Mode, inquiry: CaseData, visitor: CharacterData, dialogu
 
 func _focus(button: Button) -> void:
 	# Hidden focus: keyboard users can act at once; the ring appears when they navigate.
-	button.grab_focus(true)
+	_focus_target = button
+	if not _busy:
+		button.grab_focus(true)
 
 
 func _on_primary() -> void:
+	if _busy:
+		return
 	match mode:
 		Mode.ARRIVAL:
 			receive_requested.emit(_case_id)
@@ -186,13 +212,15 @@ func _on_primary() -> void:
 
 
 func _on_secondary() -> void:
-	if mode == Mode.OPEN:
+	if not _busy and mode == Mode.OPEN:
 		notebook_requested.emit()
 
 
 ## The way out of the panel: "Not now" (a first consultation, deferred), otherwise
 ## closing it (the office then sees a seated visitor out).
 func _on_close_pressed() -> void:
+	if _busy:
+		return
 	if mode == Mode.ARRIVAL:
 		defer_requested.emit(_case_id)
 	else:

@@ -642,7 +642,8 @@ func _test_view_return_context() -> void:
 	await t._free(office)
 
 
-## Arrivals begin only at the desk; leaving it abandons the presentation, never the visitor.
+## Arrivals begin only at the desk; leaving it suspends the presentation (one profile
+## per visit, never replayed), never the visitor.
 func _test_arrivals_wait_for_the_desk() -> void:
 	var office: HistorianOffice = await t._new_office()
 	var session := office.session
@@ -661,21 +662,31 @@ func _test_arrivals_wait_for_the_desk() -> void:
 		"the tray": office.inbox_view.close, "the telephone": office.telephone_view.close,
 		"the notebook": office.notebook.close, "the calendar": office.calendar_view.close,
 	}
+	var started: Array[StringName] = []
+	arrivals.arrival_started.connect(func(case_id: StringName) -> void: started.append(case_id))
+	var first := true
 	for label: String in openers:
 		t._check((openers[label] as Callable).call(), "%s opens" % label)
-		t._check(arrivals.advance(1000.0) == &"" and not arrivals.is_presenting() and not office.office_window.is_passer_visible()
-			and session.visit_stage(EDITH) == ProgressState.VISIT_ARRIVING, "no arrival begins while %s is open" % label)
+		t._check(arrivals.advance(1000.0) == &"" and not office.office_window.is_passer_visible()
+			and session.visit_stage(EDITH) == ProgressState.VISIT_ARRIVING and office.door.state == OfficeDoor.State.QUIET,
+			"no profile and no knock while %s is open" % label)
+		if first:
+			t._check(not arrivals.is_presenting(), "nothing begins while %s is open" % label)
 		(closers[label] as Callable).call()
 		await t._frames(1)
-		arrivals.advance(1.0)
-		t._check(office.office_window.is_passer_visible() and arrivals.current_arrival() == EDITH, "back at the desk, a profile passes the window (after %s)" % label)
-		(openers[label] as Callable).call()
-		arrivals.advance(1000.0)
-		t._check(not arrivals.is_presenting() and not office.office_window.is_passer_visible() and session.visit_stage(EDITH) == ProgressState.VISIT_ARRIVING
-			and office.door.state == OfficeDoor.State.QUIET, "opening %s mid-arrival defers it: no knock, nobody lost" % label)
-		(closers[label] as Callable).call()
-		await t._frames(1)
-	var started: Array[StringName] = []
+		arrivals.advance(0.5)
+		t._check(office.office_window.is_passer_visible() == first and arrivals.current_arrival() == EDITH,
+			("back at the desk, the profile passes the window (after %s)" if first
+				else "back at the desk (after %s), the profile already seen does not pass again") % label)
+		first = false
+	t._check(started == [EDITH] and arrivals.profile_presented() and arrivals.seconds_to_knock() > 0.0,
+		"one arrival started across all those interruptions, its profile shown once")
+	await t._free(office)
+
+	office = await t._new_office()
+	session = office.session
+	arrivals = office.arrivals
+	started.clear()
 	arrivals.arrival_started.connect(func(case_id: StringName) -> void: started.append(case_id))
 	arrivals.arrival_seconds = ArrivalDirector.FAST_ARRIVAL_SECONDS
 	arrivals.advance(1.0)
@@ -694,8 +705,9 @@ func _test_arrivals_wait_for_the_desk() -> void:
 	t._check(arrivals.advance(1000.0) == HENRY and _ids(session.visitors_at_door()) == [EDITH, HENRY]
 		and office.door.visitor_count == 2, "the next visitor arrives while the first still waits")
 	await t._free(office)
-	t._check(ArrivalDirector.DEFAULT_ARRIVAL_SECONDS == 10.0 and ArrivalDirector.FAST_ARRIVAL_SECONDS < ArrivalDirector.DEFAULT_ARRIVAL_SECONDS,
-		"the default delay is about ten seconds, with a faster setting for playtests")
+	t._check(ArrivalDirector.DEFAULT_ARRIVAL_SECONDS == 7.5 and ArrivalDirector.PASSING_SECONDS == 3.5 and ArrivalDirector.POST_PASS_SECONDS == 4.0
+		and ArrivalDirector.FAST_ARRIVAL_SECONDS < ArrivalDirector.DEFAULT_ARRIVAL_SECONDS,
+		"the default arrival is a pass of 3.5 seconds then 4 seconds to the knock, with a faster setting for playtests")
 
 
 ## Repeated presses (double click, touch plus emulated mouse) act once.

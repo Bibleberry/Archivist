@@ -66,6 +66,8 @@ var _map_artwork: Texture2D
 var _visitor_replies: Dictionary[StringName, String] = {}
 var _pending_notice: Callable
 var _notice_actions: Array[Callable] = [Callable(), Callable()]
+## Old save files that "Start over" has moved to a set-aside path in this session.
+var _reset_kept: PackedStringArray = []
 
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var reader: BookReader = %Reader
@@ -354,14 +356,40 @@ func _show_recovery_choice(loaded: SaveStore.LoadResult) -> void:
 
 func _continue_without_saving() -> void:
 	autosaver.enabled = false
-	_set_save_status("Not saving this session. Your save files were not changed.")
+	if _reset_kept.is_empty():
+		_set_save_status("Not saving this session. Your save files were not changed.")
+	else:
+		_set_save_status("Not saving this session. Old save files are kept at: %s" % ", ".join(_reset_kept))
 
 
+## A fresh save is written only after every existing save file has been moved
+## aside. If that fails, saving stays off and the player is told where each file is.
 func _start_over() -> void:
-	var kept := save_store.reset()
+	var reset := save_store.reset()
+	_reset_kept.append_array(reset.kept)
+	if not reset.ok:
+		autosaver.enabled = false
+		_set_save_status("Not saving: your old save files could not be moved aside, so nothing new was written.")
+		_show_save_notice("Could not start over", _reset_failure_text(reset),
+			["Play without saving", "Try again"], [_continue_without_saving, _start_over])
+		return
 	autosaver.enabled = true
 	if autosaver.save_now() == OK:
-		_set_save_status("Started over. The previous save files were kept at: %s" % ", ".join(kept) if not kept.is_empty() else "")
+		_set_save_status("Started over. The previous save files were kept at: %s" % ", ".join(_reset_kept) if not _reset_kept.is_empty() else "")
+
+
+func _reset_failure_text(reset: SaveStore.ResetResult) -> String:
+	var lines: PackedStringArray = []
+	for original in reset.locations:
+		var now := reset.locations[original]
+		lines.append("- %s: %s" % [original.get_file(), "unchanged, still at %s" % original if now == original else "moved to %s" % now])
+	for earlier in _reset_kept:
+		if not reset.kept.has(earlier):
+			lines.append("- kept from an earlier attempt at %s" % earlier)
+	var text := "Starting over first moves your old save files aside, and that did not work. Nothing new has been saved, and nothing was deleted.\n\nProblem: %s" % " ".join(reset.problems)
+	text += "\n\nYour save files now:\n" + "\n".join(lines)
+	text += "\n\nYou can try again (for example after freeing disk space or fixing the folder's permissions), or play without saving."
+	return text
 
 
 func _restore_open_view() -> void:

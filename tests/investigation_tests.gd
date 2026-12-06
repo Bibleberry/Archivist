@@ -51,6 +51,7 @@ func run() -> void:
 	_test_session_rules()
 	_test_save_codec()
 	_test_save_store()
+	_test_save_store_reset()
 	await _test_door_and_receipt()
 	await _test_collecting_evidence()
 	await _test_map_answer_versus_inspection()
@@ -59,6 +60,7 @@ func run() -> void:
 	await _test_restart_unfinished_and_resolved()
 	await _test_recovery_in_office()
 	await _test_failed_autosave_in_office()
+	await _test_failed_reset_in_office()
 	for size: Vector2i in [t.BASE_SIZE, PHONE_LANDSCAPE, WIDE]:
 		await _test_loop_at_size(size)
 
@@ -554,12 +556,95 @@ func _test_save_store() -> void:
 	var invalid := {"save_version": 1, "library_id": "library_demo_office", "progress": "broken", "workspace": {}}
 	t._check(store.write(invalid) == ERR_FILE_CORRUPT and FileAccess.get_md5(path) == good, "a save that fails validation is never installed")
 
-	var kept := store.reset()
-	t._check(kept.size() == 2 and not FileAccess.file_exists(path) and store.load_slot().status == SaveStore.LoadStatus.FRESH,
+	var reset := store.reset()
+	var kept := reset.kept
+	t._check(reset.ok and reset.problems.is_empty() and kept.size() == 2 and not FileAccess.file_exists(path)
+		and not FileAccess.file_exists(store.backup_path) and store.load_slot().status == SaveStore.LoadStatus.FRESH,
 		"an explicit reset moves the files aside")
-	t._check(FileAccess.get_md5(kept[0]) == good, "reset keeps the old save's contents")
+	t._check(FileAccess.get_md5(kept[0]) == good and reset.locations[path] == kept[0] and reset.locations[store.backup_path] == kept[1],
+		"reset keeps the old save's contents and says where each file went")
 	_write_text(path, "again")
 	t._check(store.set_aside(path, "unreadable").ends_with("slot.unreadable-2.json"), "setting aside never overwrites an earlier copy")
+
+
+## Reset is all or nothing: a fresh save may follow only if every existing file was
+## moved aside. Failed and partial resets leave every file recoverable, and say where.
+func _test_save_store_reset() -> void:
+	var path: String = t.save_slot("reset")
+	var store := SaveStore.new(path, SaveCodec.decode.bind(_library))
+	var directory := path.get_base_dir()
+	var empty := store.reset()
+	t._check(empty.ok and empty.kept.is_empty() and empty.locations.is_empty(), "resetting an empty slot succeeds and moves nothing")
+
+	# Each failure case starts from the same two files.
+	var prepare := func() -> Array:
+		_remove_set_aside(directory)
+		_write_json(path, SaveCodec.encode(_session_in_progress()))
+		_write_text(store.backup_path, "an older backup")
+		return [FileAccess.get_md5(path), FileAccess.get_md5(store.backup_path)]
+
+	var hashes: Array = prepare.call()
+	store.fail_step = &"reset_primary"
+	var first := store.reset()
+	store.fail_step = &""
+	t._check(not first.ok and t._any_contains(first.problems, "slot.json could not be moved aside"), "a reset that cannot move the primary fails")
+	t._check(_slot_hashes(store) == hashes and _set_aside_files(directory).is_empty() and first.kept.is_empty()
+		and first.locations == {path: path, store.backup_path: store.backup_path}, "nothing was moved, and the result says so")
+
+	hashes = prepare.call()
+	store.fail_step = &"reset_primary,reset_rollback"
+	var stopped := store.reset()
+	store.fail_step = &""
+	t._check(not stopped.ok and _slot_hashes(store) == hashes and _set_aside_files(directory).is_empty(),
+		"a reset stops at the first file it cannot move, so no other file is disturbed")
+
+	hashes = prepare.call()
+	store.fail_step = &"reset_backup"
+	var partial := store.reset()
+	store.fail_step = &""
+	t._check(not partial.ok and t._any_contains(partial.problems, "slot.backup.json could not be moved aside"),
+		"a reset that moves the primary but not the backup fails")
+	t._check(_slot_hashes(store) == hashes and _set_aside_files(directory).is_empty() and partial.kept.is_empty()
+		and partial.locations[path] == path, "the primary already moved is put back, so the slot is exactly as before")
+	t._check(store.load_slot().status == SaveStore.LoadStatus.LOADED, "the save still loads after the failed reset")
+
+	hashes = prepare.call()
+	store.fail_step = &"reset_backup,reset_rollback"
+	var stuck := store.reset()
+	store.fail_step = &""
+	var kept_at := path.get_basename() + ".reset.json"
+	t._check(not stuck.ok and stuck.kept == PackedStringArray([kept_at]) and stuck.locations[path] == kept_at
+		and stuck.locations[store.backup_path] == store.backup_path, "if the primary cannot be put back, the result says where it is")
+	t._check(t._any_contains(stuck.problems, "could not be put back; it is kept, unchanged, at " + kept_at)
+		and FileAccess.get_md5(kept_at) == hashes[0] and FileAccess.get_md5(store.backup_path) == hashes[1],
+		"both files are intact: the primary at its set-aside path, the backup in place")
+	var retry := store.reset()
+	t._check(retry.ok and FileAccess.get_md5(kept_at) == hashes[0] and FileAccess.get_md5(retry.kept[0]) == hashes[1]
+		and store.load_slot().status == SaveStore.LoadStatus.FRESH, "a later successful reset keeps the earlier set-aside file too")
+
+	hashes = prepare.call()
+	DirAccess.remove_absolute(path)
+	store.fail_step = &"reset_backup"
+	var backup_only := store.reset()
+	store.fail_step = &""
+	t._check(not backup_only.ok and FileAccess.get_md5(store.backup_path) == hashes[1] and _set_aside_files(directory).is_empty(),
+		"with only a backup, a failed reset leaves it in place")
+
+	# A real failure: the slot's folder is read-only, so nothing can be renamed.
+	hashes = prepare.call()
+	FileAccess.set_unix_permissions(directory, 365)
+	var probe_target := directory.path_join("probe.json")
+	var enforced := DirAccess.rename_absolute(store.backup_path, probe_target) != OK
+	if not enforced:
+		DirAccess.rename_absolute(probe_target, store.backup_path)
+	var refused := store.reset()
+	FileAccess.set_unix_permissions(directory, 493)
+	if enforced:
+		t._check(not refused.ok and _slot_hashes(store) == hashes and _set_aside_files(directory).is_empty(),
+			"a reset in a read-only folder fails and leaves both files untouched")
+	else:
+		print("SKIP: folder permissions are not enforced for this user, so the read-only reset case cannot run")
+	_remove_set_aside(directory)
 
 
 # --- Office scene: receiving the inquiry -----------------------------------------------
@@ -980,6 +1065,77 @@ func _test_recovery_in_office() -> void:
 	await t._free(blocked)
 
 
+## "Start over" must not write a fresh save unless every old file was moved aside.
+func _test_failed_reset_in_office() -> void:
+	var path: String = t.save_slot("failed_reset")
+	var store := SaveStore.new(path, SaveCodec.decode.bind(_library))
+	var title := func(office: HistorianOffice) -> String:
+		return (office.get_node("%SaveNoticeTitle") as Label).text if not office.save_notice_text().is_empty() else ""
+
+	# Partial reset of an unreadable save: the primary is put back, nothing is written.
+	_write_text(path, "garbage")
+	_write_text(store.backup_path, "{}")
+	var hashes := _slot_hashes(store)
+	var office: HistorianOffice = await t._new_office(path)
+	office.save_store.fail_step = &"reset_backup"
+	t._click(t._centre(office.save_notice_button(1)))
+	await t._frames(1)
+	t._check(title.call(office) == "Could not start over" and office.save_notice_text().contains("Nothing new has been saved")
+		and office.save_notice_text().contains("slot.json: unchanged, still at " + path)
+		and office.save_notice_text().contains("slot.backup.json: unchanged, still at " + store.backup_path),
+		"a failed Start over says so, and where each file is")
+	t._check(_slot_hashes(store) == hashes and _set_aside_files(path.get_base_dir()).is_empty()
+		and not office.autosaver.enabled and office.autosaver.write_count == 0, "no fresh save is written after a partial reset")
+	t._check(office.save_status_text().begins_with("Not saving") and office.save_notice_button(0).text == "Play without saving"
+		and office.save_notice_button(1).text == "Try again" and office.is_modal_open(), "saving stays off, and the player chooses what next")
+	t._click(t._centre(office.save_notice_button(0)))
+	await _receive_through_door(office)
+	await t._frames(1)
+	t._check(_slot_hashes(store) == hashes and office.autosaver.write_count == 0
+		and office.save_status_text() == "Not saving this session. Your save files were not changed.",
+		"playing on after a failed reset never writes, and says the files were not changed")
+	await t._free(office)
+
+	# The primary cannot be put back: the player is told where it is, then Try again succeeds.
+	office = await t._new_office(path)
+	office.save_store.fail_step = &"reset_backup,reset_rollback"
+	t._click(t._centre(office.save_notice_button(1)))
+	await t._frames(1)
+	var kept_at := path.get_basename() + ".reset.json"
+	t._check(office.save_notice_text().contains("slot.json: moved to " + kept_at) and office.save_notice_text().contains("could not be put back")
+		and FileAccess.get_md5(kept_at) == hashes[0] and FileAccess.get_md5(store.backup_path) == hashes[1]
+		and not FileAccess.file_exists(path) and office.autosaver.write_count == 0,
+		"when a file stays at its set-aside path the notice gives that path, and nothing is written")
+	office.save_store.fail_step = &""
+	t._click(t._centre(office.save_notice_button(1)))
+	await t._frames(1)
+	var backup_kept := store.backup_path.get_basename() + ".reset.json"
+	t._check(not office.is_modal_open() and office.autosaver.enabled and store.load_slot().status == SaveStore.LoadStatus.LOADED,
+		"Try again succeeds once every file can be moved, and a fresh save is written")
+	t._check(FileAccess.get_md5(kept_at) == hashes[0] and FileAccess.get_md5(backup_kept) == hashes[1]
+		and office.save_status_text().contains(kept_at) and office.save_status_text().contains(backup_kept),
+		"both old files are kept, and the status lists them")
+	await t._free(office)
+
+	# A newer save is never replaced by a failed Start over.
+	_remove_set_aside(path.get_base_dir())
+	var newer := SaveCodec.encode(GameSession.new(_library))
+	newer["save_version"] = 2
+	_write_json(path, newer)
+	_write_json(store.backup_path, SaveCodec.encode(GameSession.new(_library)))
+	hashes = _slot_hashes(store)
+	office = await t._new_office(path)
+	office.save_store.fail_step = &"reset_backup"
+	t._click(t._centre(office.save_notice_button(1)))
+	await t._frames(1)
+	t._click(t._centre(office.save_notice_button(0)))
+	await _receive_through_door(office)
+	await t._frames(1)
+	t._check(_slot_hashes(store) == hashes and office.autosaver.write_count == 0 and store.load_slot().status == SaveStore.LoadStatus.BLOCKED,
+		"a failed Start over leaves a newer save exactly as it was")
+	await t._free(office)
+
+
 func _test_failed_autosave_in_office() -> void:
 	var path: String = t.save_slot("failing")
 	var office: HistorianOffice = await t._new_office(path)
@@ -1184,6 +1340,25 @@ func _press_visible(control: Control) -> void:
 		(scroll as ScrollContainer).ensure_control_visible(control)
 	await t._frames(2)
 	t._click(t._centre(control))
+
+
+func _slot_hashes(store: SaveStore) -> Array:
+	return [store.primary_path, store.backup_path].map(
+		func(p: String) -> String: return FileAccess.get_md5(p) if FileAccess.file_exists(p) else "")
+
+
+## Files that reset or recovery moved aside in a slot's folder.
+func _set_aside_files(directory: String) -> PackedStringArray:
+	var found: PackedStringArray = []
+	for file in DirAccess.get_files_at(directory):
+		if file.contains(".reset") or file.contains(".unreadable"):
+			found.append(file)
+	return found
+
+
+func _remove_set_aside(directory: String) -> void:
+	for file in _set_aside_files(directory):
+		DirAccess.remove_absolute(directory.path_join(file))
 
 
 func _load_unchanged(store: SaveStore, what: String) -> SaveStore.LoadResult:

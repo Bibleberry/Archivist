@@ -25,11 +25,19 @@ extends RefCounted
 ##   - primary missing or invalid, valid backup: RECOVERED (the caller sets the bad
 ##     primary aside and writes the recovered state);
 ##   - otherwise UNREADABLE. Nothing is ever modified while loading.
+##
+## Resetting (`reset`, an explicit player choice): moves the primary and the backup
+## aside to `*.reset.json`. It succeeds only if every existing file was moved; if
+## any move fails, the files already moved are put back, so the slot is left as it
+## was. The result says where every file is, and a caller must not write a fresh
+## save unless the reset succeeded.
 
 enum LoadStatus { FRESH, LOADED, RECOVERED, BLOCKED, UNREADABLE }
 
-## Test-only fault injection: make the named write step fail as if the disk had
-## refused it. One of &"", &"temp", &"backup", &"replace".
+## Test-only fault injection: make the named steps fail as if the disk had refused
+## them. Comma-separated; write steps &"temp", &"backup", &"replace"; reset steps
+## &"reset_primary", &"reset_backup" (moving that file aside) and &"reset_rollback"
+## (putting a moved file back after a failed reset).
 var fail_step: StringName = &""
 
 var primary_path: String
@@ -46,6 +54,20 @@ class LoadResult:
 	## For BLOCKED: the reason the primary (or backup) cannot be used.
 	var blocked_status: SaveCodec.Status = SaveCodec.Status.OK
 	## Human-readable problems with the files that could not be used.
+	var problems: PackedStringArray = []
+
+
+class ResetResult:
+	extends RefCounted
+	## True only when every existing primary and backup file was moved aside, so the
+	## slot is empty and a fresh save may be written.
+	var ok := false
+	## Where each file that existed before the reset is now: original path -> path.
+	var locations: Dictionary[String, String] = {}
+	## Files sitting at a set-aside path (all of them on success; on failure, any
+	## that could not be put back).
+	var kept: PackedStringArray = []
+	## What went wrong, for the player. Empty on success.
 	var problems: PackedStringArray = []
 
 
@@ -101,7 +123,7 @@ func write(data: Dictionary) -> Error:
 	var text := JSON.stringify(data, "  ", false)
 
 	# 1. Temporary file, read back and validated.
-	if fail_step == &"temp":
+	if _fails(&"temp"):
 		return ERR_FILE_CANT_WRITE
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
@@ -120,7 +142,7 @@ func write(data: Dictionary) -> Error:
 	# 2. Keep the current primary as the known-good backup, or set it aside.
 	if FileAccess.file_exists(primary_path):
 		if _read(primary_path).is_ok():
-			error = ERR_FILE_CANT_WRITE if fail_step == &"backup" else DirAccess.copy_absolute(primary_path, backup_path)
+			error = ERR_FILE_CANT_WRITE if _fails(&"backup") else DirAccess.copy_absolute(primary_path, backup_path)
 			if error != OK:
 				DirAccess.remove_absolute(temp_path)
 				return error
@@ -129,7 +151,7 @@ func write(data: Dictionary) -> Error:
 			return ERR_FILE_CANT_WRITE
 
 	# 3. Atomic replace.
-	error = ERR_FILE_CANT_WRITE if fail_step == &"replace" else DirAccess.rename_absolute(temp_path, primary_path)
+	error = ERR_FILE_CANT_WRITE if _fails(&"replace") else DirAccess.rename_absolute(temp_path, primary_path)
 	if error != OK:
 		DirAccess.remove_absolute(temp_path)
 	return error
@@ -150,14 +172,47 @@ func set_aside(path: String, label: String) -> String:
 
 
 ## Explicit player-chosen reset: moves the primary and backup aside (nothing is
-## deleted) so a fresh game can be saved. Returns the paths they were kept at.
-func reset() -> PackedStringArray:
-	var kept: PackedStringArray = []
-	for path in [primary_path, backup_path]:
-		var target := set_aside(path, "reset")
-		if not target.is_empty():
-			kept.append(target)
-	return kept
+## deleted) so a fresh game can be saved. All or nothing: if any existing file
+## cannot be moved, those already moved are put back and `ok` is false. Only a
+## put-back that itself fails leaves a file at its set-aside path, reported in
+## `kept`, `locations` and `problems`. Nothing is ever deleted or overwritten.
+func reset() -> ResetResult:
+	var result := ResetResult.new()
+	var moved: Array[PackedStringArray] = []
+	for path: String in [primary_path, backup_path]:
+		if FileAccess.file_exists(path):
+			result.locations[path] = path
+	for path: String in result.locations.keys():
+		var step := &"reset_primary" if path == primary_path else &"reset_backup"
+		var target := "" if _fails(step) else set_aside(path, "reset")
+		if target.is_empty() or FileAccess.file_exists(path) or not FileAccess.file_exists(target):
+			result.problems.append("%s could not be moved aside, so it was left where it is." % path.get_file())
+			break
+		moved.append(PackedStringArray([path, target]))
+		result.locations[path] = target
+
+	if result.problems.is_empty():
+		result.ok = true
+		for pair in moved:
+			result.kept.append(pair[1])
+		return result
+
+	# Partial reset: put back whatever was moved, so the slot is exactly as before.
+	for pair in moved:
+		var original := pair[0]
+		var target := pair[1]
+		if not _fails(&"reset_rollback") and not FileAccess.file_exists(original) \
+				and DirAccess.rename_absolute(target, original) == OK and FileAccess.file_exists(original):
+			result.locations[original] = original
+		else:
+			result.kept.append(target)
+			result.problems.append("%s could not be put back; it is kept, unchanged, at %s." % [
+				original.get_file(), target])
+	return result
+
+
+func _fails(step: StringName) -> bool:
+	return not fail_step.is_empty() and String(fail_step).split(",").has(String(step))
 
 
 func _read(path: String) -> SaveCodec.Decoded:

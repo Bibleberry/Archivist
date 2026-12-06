@@ -23,7 +23,9 @@ extends Control
 ## It renders from the session and emits requests; the office applies them and
 ## calls `refresh()`.
 
-signal remove_evidence_requested(case_id: StringName, page_id: StringName)
+signal remove_evidence_requested(case_id: StringName, evidence_id: StringName)
+## "Read in the Bible" on a collected passage (offered while `can_read_scripture`).
+signal read_passage_requested(case_id: StringName, passage_id: StringName)
 signal clear_location_requested(case_id: StringName)
 signal hint_requested(case_id: StringName)
 signal select_requested(case_id: StringName)
@@ -37,6 +39,9 @@ const MUTED_INK := Color(0.38, 0.28, 0.18)
 const SELECTED_TEXT := "Selected for research: pages you add and places you choose go to this inquiry."
 
 var _summaries: Dictionary[StringName, FindingsSummary] = {}
+## Whether collected passages offer "Read in the Bible" (the office sets it: only
+## for the notebook opened at the desk, not during a consultation).
+var can_read_scripture := false
 var _hint_buttons: Dictionary[StringName, Button] = {}
 var _presence_labels: Dictionary[StringName, Label] = {}
 var _select_buttons: Dictionary[StringName, Button] = {}
@@ -179,8 +184,9 @@ func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:
 	_label(_entries, "Your findings" if open else "The findings you presented", 24, Color(0.35, 0.22, 0.12))
 	var summary := FindingsSummary.new()
 	_entries.add_child(summary)
-	summary.show_findings(session, inquiry.id, open)
-	summary.remove_requested.connect(func(page_id: StringName) -> void: remove_evidence_requested.emit(inquiry.id, page_id))
+	summary.show_findings(session, inquiry.id, open, can_read_scripture)
+	summary.remove_requested.connect(func(evidence_id: StringName) -> void: remove_evidence_requested.emit(inquiry.id, evidence_id))
+	summary.read_passage_requested.connect(func(passage_id: StringName) -> void: read_passage_requested.emit(inquiry.id, passage_id))
 	summary.clear_location_requested.connect(func() -> void: clear_location_requested.emit(inquiry.id))
 	_summaries[inquiry.id] = summary
 

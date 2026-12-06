@@ -19,6 +19,11 @@ extends Control
 ## - An invited visitor sits in the visitor's chair across the desk, in this home
 ##   view; VisitorView lays the consultation beside them (one at a time).
 ## - A book or letter on the desk -> its reader, which returns to the desk.
+## - The Bible (a book on the shelf or the desk) opens in the ScriptureReader instead;
+##   the notebook, opened at the desk, can also open it at a collected passage, and
+##   closing it then returns to the notebook.
+## - With several maps, the wall map opens the one last looked at, and the map view
+##   offers the next.
 ## One view is open at a time; everything beneath it is inert (pointer and focus).
 ## Which view is open, and what it returns to, is saved and restored.
 ##
@@ -66,6 +71,7 @@ signal location_selected(map_id: StringName, pin_id: StringName)
 const DEFAULT_LIBRARY_PATH := "res://content/library.json"
 const DEFAULT_SAVE_PATH := "user://save_slot_1.json"
 const BOOK_OBJECT_SCENE := preload("res://scenes/objects/book_object.tscn")
+const SCRIPTURE_READER_SCRIPT := preload("res://scenes/workspace/scripture_reader.gd")
 const VIEW_NONE := WorkspaceState.VIEW_NONE
 const VIEW_SHELF := WorkspaceState.VIEW_SHELF
 const VIEW_INBOX := WorkspaceState.VIEW_INBOX
@@ -99,10 +105,15 @@ var _books: Dictionary[StringName, BookData] = {}
 var _book_objects: Dictionary[StringName, BookObject] = {}
 ## Each book's cover style, shared by its desk object and its shelf spine.
 var _style_index: Dictionary[StringName, int] = {}
+## The map the wall shows and opens (the one last looked at), and every map's artwork.
 var _map: MapData
-var _map_artwork: Texture2D
-## Where the open reader returns to (VIEW_NONE, VIEW_SHELF or VIEW_INBOX).
+var _maps: Array[MapData] = []
+var _map_artwork: Dictionary[StringName, Texture2D] = {}
+## Where the open reader returns to (VIEW_NONE, VIEW_SHELF, VIEW_INBOX, or for the
+## Bible also VIEW_NOTEBOOK).
 var _reader_from: StringName = VIEW_NONE
+## The Bible's reader (made in code, above the book reader).
+var scripture_reader: ScriptureReader
 ## Where the open notebook returns to (VIEW_NONE or VIEW_VISITOR).
 var _notebook_from: StringName = VIEW_NONE
 var _knock_player: AudioStreamPlayer
@@ -198,6 +209,16 @@ func _ready() -> void:
 	notebook.hint_requested.connect(_on_hint_requested)
 	notebook.select_requested.connect(_on_notebook_select_requested)
 	notebook.closed.connect(_on_notebook_closed)
+	notebook.read_passage_requested.connect(_on_read_passage_requested)
+	map_view.map_requested.connect(_on_map_requested)
+	scripture_reader = SCRIPTURE_READER_SCRIPT.new()
+	scripture_reader.name = "ScriptureReader"
+	reader.add_sibling(scripture_reader)
+	scripture_reader.location_changed.connect(_on_scripture_location_changed)
+	scripture_reader.selection_changed.connect(_on_scripture_selection_changed)
+	scripture_reader.collect_toggled.connect(_on_scripture_collect_toggled)
+	scripture_reader.switch_inquiry_requested.connect(_on_switch_inquiry)
+	scripture_reader.closed.connect(_on_scripture_closed)
 	_dismiss_button.pressed.connect(_dismiss_diagnostics)
 	for i in _save_notice_buttons.size():
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
@@ -264,7 +285,7 @@ func selected_location() -> Dictionary:
 
 
 func is_modal_open() -> bool:
-	return reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
+	return reader.is_open() or scripture_reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
 		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible
 
@@ -336,11 +357,15 @@ func put_away(book_id: StringName) -> bool:
 
 ## Opens a book or letter in the reader. From the desk (`from` VIEW_NONE) nothing
 ## else may be open; from the shelf or the tray, that close-up must be open and hold
-## the resource, and closing the reader goes back to it.
+## the resource, and closing the reader goes back to it. The Bible opens in the
+## Scripture reader, at its reading position; it may also be opened from the notebook
+## (opened at the desk), and closing it then goes back to the notebook.
 func open_book(book_id: StringName, from: StringName = VIEW_NONE) -> bool:
 	var book: BookData = _books.get(book_id)
 	if book == null or not session.is_available(book_id):
 		return false
+	if book.is_scripture():
+		return _open_scripture(book, from, session.workspace.page_for(book_id))
 	match from:
 		VIEW_NONE:
 			if is_modal_open():
@@ -363,6 +388,50 @@ func open_book(book_id: StringName, from: StringName = VIEW_NONE) -> bool:
 	session.record_page_viewed(book_id, reader.current_page().id)
 	session.set_open_view(WorkspaceState.VIEW_BOOK, book_id, from)
 	_refresh_collect()
+	_render_markers()
+	return true
+
+
+## Opens the Bible from the notebook at a passage collected for `case_id`. When that
+## inquiry is the one research goes to, the passage is shown selected.
+func open_passage(case_id: StringName, passage_id: StringName) -> bool:
+	var corpus := session.content.scripture()
+	var passage := corpus.resolve(passage_id) if corpus else null
+	if passage == null or not passage.is_valid() or not notebook.is_open() or _notebook_from != VIEW_NONE:
+		return false
+	var book: BookData = _books.get(session.content.scripture_volume_id)
+	if book == null or not session.is_available(book.id):
+		return false
+	if not _open_scripture(book, WorkspaceState.VIEW_NOTEBOOK, ScriptureCorpus.make_id(passage.book.key, passage.chapter, passage.first)):
+		return false
+	if case_id == session.active_case_id():
+		scripture_reader.select_passage(passage.id())
+	return true
+
+
+func _open_scripture(book: BookData, from: StringName, verse_id: StringName) -> bool:
+	match from:
+		VIEW_NONE:
+			if is_modal_open():
+				return false
+		VIEW_SHELF:
+			if not shelf_view.is_open():
+				return false
+			shelf_view.hide()
+		WorkspaceState.VIEW_NOTEBOOK:
+			if not notebook.is_open() or _notebook_from != VIEW_NONE:
+				return false
+			notebook.hide()
+		_:
+			return false
+	_set_office_interactive(false)
+	_reader_from = from
+	var back: Array = {VIEW_NONE: ["Back to desk", "the desk"], VIEW_SHELF: ["Back to shelf", "the bookshelf"],
+		WorkspaceState.VIEW_NOTEBOOK: ["Back to notebook", "the research notebook"]}[from]
+	scripture_reader.open_volume(book, verse_id, back[0], back[1])
+	session.record_scripture_viewed(book.id, scripture_reader.position_id())
+	session.set_open_view(WorkspaceState.VIEW_BOOK, book.id, from)
+	_refresh_scripture()
 	_render_markers()
 	return true
 
@@ -394,15 +463,42 @@ func open_telephone() -> bool:
 	return true
 
 
-func open_map() -> bool:
-	if _map == null or is_modal_open() or not session.is_available(_map.id):
+## Opens a map: the one named, or the one the wall shows (the last looked at).
+func open_map(map_id: StringName = &"") -> bool:
+	var map := _map_named(map_id) if map_id != &"" else _map
+	if map == null or is_modal_open() or not session.is_available(map.id):
 		return false
 	_set_office_interactive(false)
-	session.record_map_viewed(_map.id)
-	map_view.open_map(_map, _map_artwork, session.workspace.pin_for(_map.id))
-	session.set_open_view(WorkspaceState.VIEW_MAP, _map.id)
-	_refresh_map_findings()
+	_show_map(map)
 	return true
+
+
+## Maps available now, in manifest order.
+func available_map_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for map in _maps:
+		if session.is_available(map.id):
+			ids.append(map.id)
+	return ids
+
+
+func _show_map(map: MapData) -> void:
+	_map = map
+	wall_map.set_map(map, _map_artwork.get(map.id))
+	session.record_map_viewed(map.id)
+	map_view.open_map(map, _map_artwork.get(map.id), session.workspace.pin_for(map.id))
+	session.set_open_view(WorkspaceState.VIEW_MAP, map.id)
+	var ids := available_map_ids()
+	var next := ids[(ids.find(map.id) + 1) % ids.size()] if ids.size() > 1 else &""
+	map_view.set_other_map(next, _map_named(next).title if next != &"" else "")
+	_refresh_map_findings()
+
+
+func _map_named(map_id: StringName) -> MapData:
+	for map in _maps:
+		if map.id == map_id:
+			return map
+	return null
 
 
 ## Opens the calendar: today's date and the choice to end the day.
@@ -419,6 +515,7 @@ func open_notebook() -> bool:
 		return false
 	_set_office_interactive(false)
 	_notebook_from = VIEW_NONE
+	notebook.can_read_scripture = true
 	notebook.open_notebook(session)
 	session.set_open_view(WorkspaceState.VIEW_NOTEBOOK)
 	return true
@@ -650,12 +747,16 @@ func _restore_open_view() -> void:
 				open_shelf()
 			elif from == VIEW_INBOX:
 				open_inbox()
+			elif from == WorkspaceState.VIEW_NOTEBOOK and seated == &"":
+				open_notebook()
 			if not open_book(resource_id, from):
 				shelf_view.close()
 				inbox_view.close()
+				notebook.close()
 				open_book(resource_id)
 		WorkspaceState.VIEW_MAP:
-			open_map()
+			if not open_map(resource_id):
+				open_map()
 		WorkspaceState.VIEW_NOTEBOOK:
 			if from == VIEW_VISITOR and seated != &"":
 				show_seated_visitor()
@@ -674,6 +775,7 @@ func _restore_open_view() -> void:
 			open_telephone()
 	if seated != &"" and not visitor_view.is_open() and not notebook.is_open():
 		reader.close()
+		scripture_reader.close()
 		map_view.close()
 		shelf_view.close()
 		inbox_view.close()
@@ -686,25 +788,32 @@ func _populate(library: LibraryLoader.Result) -> void:
 	for i in library.books.size():
 		var book := library.books[i]
 		_books[book.id] = book
-		_style_index[book.id] = i
+		_style_index[book.id] = BookObject.SCRIPTURE_STYLE_INDEX if book.is_scripture() else i
 		var object: BookObject = BOOK_OBJECT_SCENE.instantiate()
 		object.name = "Book_%s" % book.id
 		object.visible = false
 		workspace.add_child(object)
-		object.set_book(book, i)
+		object.set_book(book, _style_index[book.id])
 		workspace.register_object(object)
 		object.moved.connect(_on_object_moved.bind(object))
 		object.put_away_requested.connect(put_away.bind(book.id))
 		_book_objects[book.id] = object
 
-	if library.maps.is_empty():
-		return
-	if library.maps.size() > 1:
-		push_warning("This build hangs one map; showing %s and ignoring %d more." % [
-			library.maps[0].id, library.maps.size() - 1])
-	_map = library.maps[0]
-	_map_artwork = load(_map.artwork) as Texture2D if not _map.artwork.is_empty() else null
-	wall_map.set_map(_map, _map_artwork)
+	for map in library.maps:
+		_maps.append(map)
+		_map_artwork[map.id] = load(map.artwork) as Texture2D if not map.artwork.is_empty() else null
+	_choose_wall_map()
+
+
+## The wall shows the map last looked at, or else the first available one.
+func _choose_wall_map() -> void:
+	var ids := available_map_ids()
+	if _map == null or not ids.has(_map.id):
+		var first := _map_named(ids[0]) if not ids.is_empty() else (_maps[0] if not _maps.is_empty() else null)
+		var saved := _map_named(session.workspace.open_view_id) if session.workspace.open_view == WorkspaceState.VIEW_MAP else null
+		_map = saved if saved and ids.has(saved.id) else first
+	if _map:
+		wall_map.set_map(_map, _map_artwork.get(_map.id))
 
 
 func _start_arrivals() -> void:
@@ -725,6 +834,7 @@ func _render_room() -> void:
 	_render_desk()
 	_render_chair()
 	_render_markers()
+	_choose_wall_map()
 	if _map:
 		wall_map.visible = session.is_available(_map.id)
 	_refresh_inquiry_ui()
@@ -862,6 +972,7 @@ func _refresh_collect() -> void:
 func _on_switch_inquiry() -> void:
 	session.select_next_case()
 	_refresh_collect()
+	_refresh_scripture()
 	_refresh_map_findings()
 
 
@@ -890,14 +1001,89 @@ func _refresh_map_findings() -> void:
 		return
 	var case_id := session.active_case_id()
 	var record := session.findings(case_id)
-	map_view.set_findings_state(case_id != &"", record.pin_id if record.map_id == _map.id else &"",
+	map_view.set_findings_state(case_id != &"", record.pin_id if record.map_id == map_view.current_map().id else &"",
 		_case_title(case_id), session.open_case_ids().size())
+
+
+func _on_map_requested(map_id: StringName) -> void:
+	var map := _map_named(map_id)
+	if map and map_view.is_open() and session.is_available(map_id):
+		_show_map(map)
 
 
 func _on_map_closed(_map_id: StringName) -> void:
 	session.set_open_view(VIEW_NONE)
 	_set_office_interactive(true)
 	wall_map.grab_focus(true)
+
+
+## The Bible's chapter changed: the new chapter is read, and the place kept.
+func _on_scripture_location_changed(verse_id: StringName) -> void:
+	session.record_scripture_viewed(scripture_reader.volume_id(), verse_id)
+	_refresh_scripture()
+
+
+func _on_scripture_selection_changed(_passage_id: StringName) -> void:
+	_refresh_scripture_collect()
+
+
+func _on_scripture_collect_toggled(passage_id: StringName) -> void:
+	var case_id := session.active_case_id()
+	if session.is_collected(case_id, passage_id):
+		session.release_evidence(case_id, passage_id)
+	else:
+		session.collect_evidence(case_id, passage_id)
+	_refresh_scripture()
+
+
+## Selection is possible while an inquiry is selected for research; the passages
+## already in its findings are marked; the collect control follows the selection.
+func _refresh_scripture() -> void:
+	if not scripture_reader.is_open():
+		return
+	var case_id := session.active_case_id()
+	scripture_reader.set_selectable(case_id != &"")
+	scripture_reader.set_marked(session.collected_passages(case_id))
+	_refresh_scripture_collect()
+
+
+func _refresh_scripture_collect() -> void:
+	if not scripture_reader.is_open():
+		return
+	var case_id := session.active_case_id()
+	var passage_id := scripture_reader.selection_id()
+	var collected := passage_id != &"" and session.is_collected(case_id, passage_id)
+	scripture_reader.set_collect_state(passage_id != &"" and (collected or session.can_collect(case_id, passage_id)), collected)
+	var also: PackedStringArray = []
+	if passage_id != &"":
+		for other in session.open_case_ids():
+			if other != case_id and session.is_collected(other, passage_id):
+				also.append(session.content.inquiry(other).title)
+	scripture_reader.set_inquiry_state(_case_title(case_id), session.open_case_ids().size(), also)
+	scripture_reader.set_marked(session.collected_passages(case_id))
+
+
+func _on_scripture_closed() -> void:
+	var volume_id := scripture_reader.volume_id()
+	session.record_scripture_viewed(volume_id, scripture_reader.position_id())
+	var from := _reader_from
+	_reader_from = VIEW_NONE
+	_render_markers()
+	match from:
+		VIEW_SHELF:
+			shelf_view.show_shelf(session, _style_index)
+			session.set_open_view(VIEW_SHELF)
+		WorkspaceState.VIEW_NOTEBOOK:
+			notebook.open_notebook(session)
+			session.set_open_view(WorkspaceState.VIEW_NOTEBOOK)
+		_:
+			session.set_open_view(VIEW_NONE)
+			_set_office_interactive(true)
+			var object := book_object_for(volume_id)
+			if object and object.visible:
+				object.grab_focus(true)
+			else:
+				bookcase.grab_focus(true)
 
 
 # --- Events: visitors ------------------------------------------------------------------
@@ -1156,6 +1342,7 @@ func _open_notebook_from_visitor() -> void:
 		return
 	visitor_view.step_away()
 	_notebook_from = VIEW_VISITOR
+	notebook.can_read_scripture = false
 	var visitor := session.content.character(session.content.inquiry(seated).visitor_id)
 	notebook.open_notebook(session, "Back to %s" % visitor.name)
 	session.set_open_view(WorkspaceState.VIEW_NOTEBOOK, &"", VIEW_VISITOR)
@@ -1180,9 +1367,13 @@ func _on_return_requested(case_id: StringName) -> void:
 	telephone_view.show_directory(session, confirmation)
 
 
-func _on_remove_evidence(case_id: StringName, page_id: StringName) -> void:
-	session.release_evidence(case_id, page_id)
+func _on_remove_evidence(case_id: StringName, evidence_id: StringName) -> void:
+	session.release_evidence(case_id, evidence_id)
 	notebook.refresh(session)
+
+
+func _on_read_passage_requested(case_id: StringName, passage_id: StringName) -> void:
+	open_passage(case_id, passage_id)
 
 
 func _on_clear_location(case_id: StringName) -> void:

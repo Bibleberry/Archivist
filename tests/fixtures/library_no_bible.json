@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "library_test_no_bible",
+  "content_version": "test-1",
+  "books": [
+    {"id": "book_demo_herodian_handbook", "path": "res://content/books/book_demo_herodian_handbook.json"}
+  ],
+  "maps": [
+    {"id": "map_demo_herodian_palestine", "path": "res://content/maps/map_demo_herodian_palestine.json"}
+  ],
+  "characters": [
+    {"id": "char_demo_arthur_penrose", "path": "res://content/characters/char_demo_arthur_penrose.json"}
+  ],
+  "cases": [
+    {"id": "case_demo_road_from_egypt", "path": "res://content/cases/case_demo_road_from_egypt.json"}
+  ]
+}

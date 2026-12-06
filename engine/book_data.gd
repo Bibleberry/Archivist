@@ -4,11 +4,17 @@ extends RefCounted
 ## docs/schema.md §3): a book, journal or letter. Pages are held in display order
 ## (ascending page_number). Books and correspondence share this reading and evidence
 ## structure; `storage` says where each is kept in the office.
+##
+## A `scripture_volume` (the office Bible) has no pages of its own: it points at a
+## Scripture dataset (`scripture`, the edition's ScriptureCorpus), so the text is
+## stored once and the volume on the shelf is only where it is read. Its evidence
+## is canonical passage references rather than page IDs.
 
 const STORAGE_BOOKSHELF := "bookshelf"
 const STORAGE_CORRESPONDENCE := "correspondence"
 ## `shelf_location` value for a resource that starts the game on the desk.
 const START_ON_DESK := "desk"
+const TYPE_SCRIPTURE_VOLUME := "scripture_volume"
 
 var id: StringName
 var type: String
@@ -26,6 +32,13 @@ var shelf_location: String
 var unlocked_by_default := false
 var source_path: String
 var pages: Array[BookPage] = []
+## For a scripture volume: the res:// path of its edition's dataset, and the dataset.
+var edition_path: String
+var scripture: ScriptureCorpus
+
+
+func is_scripture() -> bool:
+	return type == TYPE_SCRIPTURE_VOLUME and scripture != null
 
 
 func is_correspondence() -> bool:

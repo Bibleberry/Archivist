@@ -16,7 +16,7 @@ extends RefCounted
 ##   changes only that place: reading positions, encounters, findings, inquiries and
 ##   connections are untouched. There is one of each resource.
 ## - Encounters are recorded only from actual examination: opening a book at a page,
-##   opening a map, inspecting a pin. Receiving an inquiry records none. A resource
+##   opening a chapter of the Bible, opening a map, inspecting a pin. Receiving an inquiry records none. A resource
 ##   that arrived later and has never been opened is new (unread, for a letter),
 ##   wherever it lies.
 ## - Time passes only by the explicit advance_day() action, one day at a time. It
@@ -57,8 +57,12 @@ extends RefCounted
 ##   selected. Selection changes only by the player's choice, or automatically when
 ##   exactly one inquiry is open (or the selected one was just resolved). A page
 ##   can be collected only once it has been viewed and while its book is available,
-##   and may be collected for several inquiries; a place can be proposed only once
-##   its pin has been inspected. These are the selections the interface makes possible.
+##   and may be collected for several inquiries; a Scripture passage (one verse, or
+##   a range within one chapter, by canonical reference) only from a chapter the
+##   player has opened in the available Bible; a place can be proposed only once its
+##   pin has been inspected. These are the selections the interface makes possible.
+##   Reading the Bible never collects anything, and with no open inquiry it is free
+##   reading.
 ## - Submitting evaluates that inquiry's own findings with InquiryValidator, and only
 ##   while its visitor is seated. Incorrect or rejected findings change nothing but
 ##   the visitor's presence. Resolution, the selected solution's connections and the
@@ -104,6 +108,8 @@ class Submission:
 
 ## The row (normalized height) where resources are first laid on the desk.
 const DESK_ROW := 0.45
+## How many books available from the start lie side by side when first taken out.
+const DESK_COLUMNS := 4
 const VISIT_ARRIVING := ProgressState.VISIT_ARRIVING
 const VISIT_AT_DOOR := ProgressState.VISIT_AT_DOOR
 const VISIT_SEATED := ProgressState.VISIT_SEATED
@@ -275,7 +281,15 @@ func _first_desk_spot(resource_id: StringName) -> Vector2:
 				own_later = later
 			later += 1
 	if own_starting >= 0:
-		return Vector2(0.5 if starting <= 1 else lerpf(0.02, 0.98, float(own_starting) / (starting - 1)), DESK_ROW)
+		# Up to DESK_COLUMNS side by side; any more start a lower row, set half a
+		# place to the right so the covers beneath stay visible.
+		var columns := mini(starting, DESK_COLUMNS)
+		var column := own_starting % DESK_COLUMNS
+		var row := int(own_starting / float(DESK_COLUMNS))
+		var x := 0.5 if columns <= 1 else lerpf(0.02, 0.98, float(column) / (columns - 1))
+		if row > 0:
+			x = minf(0.98, x + 0.48 / maxf(1.0, columns - 1))
+		return Vector2(x, DESK_ROW if row == 0 else 0.95)
 	return Vector2(maxf(0.08, 0.78 - 0.28 * maxi(own_later, 0)), DESK_ROW)
 
 
@@ -295,6 +309,32 @@ func record_page_viewed(book_id: StringName, page_id: StringName) -> bool:
 	if dirty:
 		changed.emit()
 	return true
+
+
+## Records that the player is reading the Bible at a verse (`verse_id`, a single-verse
+## reference): the volume and the verse's whole chapter become encountered (the
+## reader shows every verse of it) and the volume's reading position moves there.
+## Reading is not collecting: no findings change.
+func record_scripture_viewed(volume_id: StringName, verse_id: StringName) -> bool:
+	var volume := content.book(volume_id)
+	if volume == null or not volume.is_scripture() or not is_available(volume_id):
+		return false
+	var passage := volume.scripture.resolve(verse_id)
+	if not passage.is_valid() or passage.first != passage.last:
+		return false
+	var dirty := _mark(progress.encountered_resources, volume_id)
+	dirty = _mark(progress.encountered_scripture, passage.chapter_id()) or dirty
+	if workspace.page_for(volume_id) != passage.id():
+		workspace.remember_page(volume_id, passage.id())
+		dirty = true
+	if dirty:
+		changed.emit()
+	return true
+
+
+## Whether the player has opened this chapter of the Bible (by any verse in it).
+func has_read_chapter(passage: ScriptureCorpus.Passage) -> bool:
+	return passage != null and passage.is_valid() and progress.encountered_scripture.has(passage.chapter_id())
 
 
 func record_map_viewed(map_id: StringName) -> bool:
@@ -745,26 +785,51 @@ func is_collected(case_id: StringName, page_id: StringName) -> bool:
 	return workspace.has_findings(case_id) and workspace.findings_for(case_id).evidence.has(page_id)
 
 
-func can_collect(case_id: StringName, page_id: StringName) -> bool:
-	var book_id := content.book_of_page(page_id)
-	return is_open(case_id) and book_id != &"" and is_available(book_id) \
-		and progress.encountered_evidence.has(page_id)
-
-
-func collect_evidence(case_id: StringName, page_id: StringName) -> bool:
-	if not can_collect(case_id, page_id) or is_collected(case_id, page_id):
+## Whether this evidence can be added to an open inquiry's findings: a page the player
+## has viewed in an available book, or a canonically written Scripture passage in a
+## chapter the player has opened in the available Bible.
+func can_collect(case_id: StringName, evidence_id: StringName) -> bool:
+	if not is_open(case_id):
 		return false
-	workspace.findings_for(case_id).evidence.append(page_id)
+	if ScriptureCorpus.is_reference(evidence_id):
+		var corpus := content.scripture()
+		var passage := corpus.resolve(evidence_id) if corpus else null
+		return passage != null and passage.is_valid() and passage.id() == evidence_id \
+			and is_available(content.scripture_volume_id) and has_read_chapter(passage)
+	var book_id := content.book_of_page(evidence_id)
+	return book_id != &"" and is_available(book_id) and progress.encountered_evidence.has(evidence_id)
+
+
+## Adds a page or a Scripture passage to an inquiry's findings. The same passage is
+## held once; different (even overlapping) passages are separate findings.
+func collect_evidence(case_id: StringName, evidence_id: StringName) -> bool:
+	if not can_collect(case_id, evidence_id) or is_collected(case_id, evidence_id):
+		return false
+	workspace.findings_for(case_id).evidence.append(evidence_id)
 	changed.emit()
 	return true
 
 
-func release_evidence(case_id: StringName, page_id: StringName) -> bool:
-	if not is_open(case_id) or not is_collected(case_id, page_id):
+func release_evidence(case_id: StringName, evidence_id: StringName) -> bool:
+	if not is_open(case_id) or not is_collected(case_id, evidence_id):
 		return false
-	workspace.findings_for(case_id).evidence.erase(page_id)
+	workspace.findings_for(case_id).evidence.erase(evidence_id)
 	changed.emit()
 	return true
+
+
+## The Scripture passages in an inquiry's findings, in the order they were added.
+func collected_passages(case_id: StringName) -> Array[ScriptureCorpus.Passage]:
+	var found: Array[ScriptureCorpus.Passage] = []
+	var corpus := content.scripture()
+	if corpus == null or not workspace.has_findings(case_id):
+		return found
+	for evidence_id in workspace.findings_for(case_id).evidence:
+		if ScriptureCorpus.is_reference(evidence_id):
+			var passage := corpus.resolve(evidence_id)
+			if passage.is_valid():
+				found.append(passage)
+	return found
 
 
 func can_propose_location(case_id: StringName, map_id: StringName, pin_id: StringName) -> bool:
@@ -811,7 +876,7 @@ func submit_findings(case_id: StringName) -> Submission:
 		return submission
 	var record := findings(case_id)
 	submission.verdict = InquiryValidator.evaluate(inquiry, record.evidence, record.location(),
-		content, progress.available_resources)
+		content, progress.available_resources, progress)
 	match submission.verdict.outcome:
 		InquiryValidator.Outcome.RESOLVED:
 			submission.outcome = SubmitOutcome.RESOLVED
@@ -878,6 +943,7 @@ func reveal_next_hint(case_id: StringName) -> String:
 ## reopen both. The ID names a book or map, or the seated visitor's case. Refuses
 ## unknown, unavailable or impossible combinations:
 ## - a book read from its storage returns to that storage (bookshelf or tray);
+## - the Bible, opened at a passage from the notebook (at the desk), returns to it;
 ## - the notebook may return to the seated visitor's consultation;
 ## - the doorway shows a visitor at the door while nobody is seated;
 ## - every other view returns to the desk.
@@ -921,9 +987,10 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 				return "not an available book"
 			if from == WorkspaceState.VIEW_NONE \
 					or (from == WorkspaceState.VIEW_SHELF and book.storage == BookData.STORAGE_BOOKSHELF) \
-					or (from == WorkspaceState.VIEW_INBOX and book.storage == BookData.STORAGE_CORRESPONDENCE):
+					or (from == WorkspaceState.VIEW_INBOX and book.storage == BookData.STORAGE_CORRESPONDENCE) \
+					or (from == WorkspaceState.VIEW_NOTEBOOK and book.is_scripture()):
 				return ""
-			return "a book returns to the desk or to its own storage"
+			return "a book returns to the desk or to its own storage (the Bible also to the notebook)"
 		WorkspaceState.VIEW_MAP:
 			if library.map(resource_id) == null or not facts.available_resources.has(resource_id):
 				return "not an available map"

@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "id": "book_test_second_bible",
+  "type": "scripture_volume",
+  "title": "Test: A Second Bible",
+  "edition": "res://content/scripture/asv_1901.json",
+  "unlocked_by_default": true
+}

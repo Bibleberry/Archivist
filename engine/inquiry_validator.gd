@@ -4,13 +4,21 @@ extends RefCounted
 ## `evidence_and_location` solutions (docs/schema.md §7). Pure: no scene, no state
 ## change. The caller applies the consequences of the verdict.
 ##
+## Evidence is book pages (stable page IDs) and Scripture passages (canonical
+## references, schema §2), freely mixed.
+##
 ## 1. Every submitted reference is checked first. A malformed, unknown or
-##    inaccessible page, an unsupported Scripture reference, or a location that is
-##    not an accessible map's pin, rejects the whole submission, even when the
-##    correct evidence is also present.
+##    inaccessible page; a malformed, reversed, cross-chapter or nonexistent
+##    Scripture reference, or one whose Bible is not accessible; or, when the
+##    player's facts are given, a page never viewed or a passage in a chapter never
+##    read; or a location that is not an accessible map's pin, rejects the whole
+##    submission, even when the correct evidence is also present.
 ## 2. Otherwise each solution is tried in authored order (OR). A solution matches
-##    when the submission contains all of its required pages, in any order and
-##    alongside any other accessible pages, and names its map and pin (AND).
+##    when the submission contains all of its required pages, covers every verse of
+##    each required passage, and names its map and pin (AND). Coverage is by
+##    constituent verses: submitted passages are pooled, so a broader passage, or
+##    several passages together, satisfy a narrower requirement. Order and other
+##    accessible evidence do not matter.
 ## 3. No match is an incorrect submission.
 
 
@@ -29,23 +37,29 @@ class Verdict:
 		return outcome == Outcome.RESOLVED
 
 
-## `evidence` holds the submitted page references (any values, so malformed input
-## can be diagnosed). `location` is {} or {"map_id", "pin_id"}. `available` is the
-## set of accessible resource IDs.
+## `evidence` holds the submitted references (any values, so malformed input can be
+## diagnosed). `location` is {} or {"map_id", "pin_id"}. `available` is the set of
+## accessible resource IDs. `facts`, when given, is the player's progress: then every
+## page must have been viewed and every passage must lie in a chapter the player read.
 static func evaluate(inquiry: CaseData, evidence: Array, location: Dictionary,
-		content: LibraryLoader.Result, available: Dictionary) -> Verdict:
+		content: LibraryLoader.Result, available: Dictionary, facts: ProgressState = null) -> Verdict:
 	var verdict := Verdict.new()
 	if inquiry.validation_type != CaseData.EVIDENCE_AND_LOCATION:
 		verdict.outcome = Outcome.REJECTED
 		verdict.problems.append("validation type \"%s\" is not supported." % inquiry.validation_type)
 		return verdict
 
-	var submitted: Dictionary[StringName, bool] = {}
+	var pages: Dictionary[StringName, bool] = {}
+	var verses: Dictionary[StringName, bool] = {}
 	for reference: Variant in evidence:
-		var problem := _evidence_problem(reference, content, available)
-		if problem.is_empty():
-			submitted[StringName(reference)] = true
+		var problem := ""
+		if ScriptureCorpus.is_reference(reference):
+			problem = _passage_problem(reference, content, available, facts, verses)
 		else:
+			problem = _page_problem(reference, content, available, facts)
+			if problem.is_empty():
+				pages[StringName(reference)] = true
+		if not problem.is_empty():
 			verdict.problems.append(problem)
 	var place := _location_problem(location, content, available)
 	if not place.is_empty():
@@ -55,7 +69,7 @@ static func evaluate(inquiry: CaseData, evidence: Array, location: Dictionary,
 		return verdict
 
 	for i in inquiry.solutions.size():
-		if _matches(inquiry.solutions[i], submitted, location):
+		if _matches(inquiry.solutions[i], pages, verses, location, content):
 			verdict.outcome = Outcome.RESOLVED
 			verdict.solution_index = i
 			return verdict
@@ -63,19 +77,37 @@ static func evaluate(inquiry: CaseData, evidence: Array, location: Dictionary,
 	return verdict
 
 
-static func _evidence_problem(reference: Variant, content: LibraryLoader.Result, available: Dictionary) -> String:
+static func _page_problem(reference: Variant, content: LibraryLoader.Result, available: Dictionary, facts: ProgressState) -> String:
 	if not (reference is String or reference is StringName):
-		return "evidence %s is not a page ID." % ContentChecks.describe(reference)
+		return "evidence %s is not a page ID or Scripture reference." % ContentChecks.describe(reference)
 	var text := str(reference)
-	if text.begins_with("asv_"):
-		return "evidence \"%s\" is a Scripture reference; Scripture evidence is not supported in this build." % text
 	if not ContentChecks.is_stable_id(text, "page"):
-		return "evidence \"%s\" is not a page ID." % text
+		return "evidence \"%s\" is not a page ID or Scripture reference." % text
 	var book_id := content.book_of_page(StringName(text))
 	if book_id == &"":
 		return "evidence \"%s\" is not a page in this archive." % text
 	if not available.has(book_id):
 		return "evidence \"%s\" is in %s, which is not accessible." % [text, book_id]
+	if facts and not facts.encountered_evidence.has(StringName(text)):
+		return "evidence \"%s\" was never viewed." % text
+	return ""
+
+
+## Checks a Scripture reference; when it is valid, adds its verses to `verses`.
+static func _passage_problem(reference: Variant, content: LibraryLoader.Result, available: Dictionary,
+		facts: ProgressState, verses: Dictionary[StringName, bool]) -> String:
+	var corpus := content.scripture()
+	if corpus == null:
+		return "evidence \"%s\" is Scripture, but this archive has no Bible." % reference
+	var passage := corpus.resolve(reference)
+	if not passage.is_valid():
+		return "evidence " + passage.problem
+	if not available.has(content.scripture_volume_id):
+		return "evidence \"%s\" is in %s, which is not accessible." % [reference, content.scripture_volume_id]
+	if facts and not facts.encountered_scripture.has(passage.chapter_id()):
+		return "evidence \"%s\" is in %s, which was never read." % [reference, corpus.chapter_label(passage.book.key, passage.chapter)]
+	for verse_id in passage.verse_ids():
+		verses[verse_id] = true
 	return ""
 
 
@@ -97,12 +129,21 @@ static func _location_problem(location: Dictionary, content: LibraryLoader.Resul
 	return ""
 
 
-static func _matches(solution: CaseData.Solution, submitted: Dictionary[StringName, bool], location: Dictionary) -> bool:
+static func _matches(solution: CaseData.Solution, pages: Dictionary[StringName, bool], verses: Dictionary[StringName, bool],
+		location: Dictionary, content: LibraryLoader.Result) -> bool:
 	if location.is_empty():
 		return false
 	if StringName(location["map_id"]) != solution.map_id or StringName(location["pin_id"]) != solution.pin_id:
 		return false
-	for page_id in solution.required_evidence:
-		if not submitted.has(page_id):
+	for evidence_id in solution.required_evidence:
+		if ScriptureCorpus.is_reference(evidence_id):
+			var corpus := content.scripture()
+			var required := corpus.resolve(evidence_id) if corpus else null
+			if required == null or not required.is_valid():
+				return false
+			for verse_id in required.verse_ids():
+				if not verses.has(verse_id):
+					return false
+		elif not pages.has(evidence_id):
 			return false
 	return true

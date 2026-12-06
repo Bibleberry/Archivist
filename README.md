@@ -9,6 +9,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Collaboration and continuity](docs/continuity.md)
 - [Demo inquiry: intended reasoning](docs/demo_inquiry.md) (contains the solution)
 - [Second demo inquiry: intended reasoning](docs/demo_inquiry_honest_measure.md) (contains the solution)
+- [Third demo inquiry, the Bible: intended reasoning and sources](docs/demo_inquiry_road_from_egypt.md) (contains the solution)
 
 ## Development
 
@@ -29,7 +30,27 @@ Command-line options (after `--`):
 | `--arrival-seconds=N` | A visitor's whole arrival, from their profile appearing at the window to their knock (default 7.5: a pass of up to 3.5 seconds, then 4 seconds). |
 | `--fast-arrivals` | The same, 2 seconds, for playtesting. |
 
-Authored, public-safe demonstration content lives under `content/`. `content/library.json` lists the books, map, visitors, inquiries and events in the office. Every book, person, place and record in it is synthetic.
+Authored, public-safe demonstration content lives under `content/`. `content/library.json` lists the books, maps, visitors, inquiries and events in the office. Every person, place, book and record in it is synthetic, except the Bible: the complete 1901 American Standard Version (see [The Bible text](#the-bible-text)). The history of the Herods is an invented handbook whose statements follow Josephus, with its sources listed in the developer notes.
+
+### The Bible text
+
+`content/scripture/asv_1901.json` is the complete ASV 1901 (66 books, 1,189 chapters, 31,102 verses, of which 16 are verses the edition omits from its text and shows only as a note). It is generated from the eBible.org distribution by `tools/import_asv.py` and never edited by hand: no text is retyped, reconstructed, paraphrased or taken from another translation. The game reads it from the project and never uses the network. Rights: public domain ("The American Standard Version of the Holy Bible is in the Public Domain. Copy freely.", eBible.org). The source record, checksums and counts are in the file itself and in [schema §2](docs/schema.md#2-scripture-references-1901-asv).
+
+To reproduce it (Python 3.9 or later, standard library only; the downloads are the only network use, and nothing is installed):
+
+```sh
+mkdir -p /tmp/asv && cd /tmp/asv
+curl -fLO https://ebible.org/Scriptures/eng-asv_usfx.zip
+curl -fLO https://ebible.org/Scriptures/eng-asv_usfm.zip
+curl -fLO https://ebible.org/Scriptures/eng-asv_vpl.zip
+cd -   # back to the repository
+python3 -I tools/import_asv.py --usfx /tmp/asv/eng-asv_usfx.zip --usfm /tmp/asv/eng-asv_usfm.zip \
+    --vpl /tmp/asv/eng-asv_vpl.zip --retrieved 2026-12-06 \
+    --expect-sha256 ef54be42be5eba7a0a40a132007df00d0e1fd56fca3a7d172355a97d1b5ad7bd --check
+python3 -I tools/test_import_asv.py
+```
+
+`--check` imports into memory and compares with the committed file (exit status 0: identical); without it the file is written. The USFM and verse-per-line archives are parsed independently and every verse is compared with the USFX import; any difference, unexpected markup or gap in the numbering stops the import. eBible.org updates its archives from time to time: if the SHA-256 no longer matches, the distribution has changed, and a new import is a deliberate content change to review (drop `--expect-sha256`, compare, and record the new date and checksum). Known limitations: the transcription is the distributor's and has not been compared with a printed 1901 page; the 1901 marginal notes are not in this distribution except on the omitted verses; the distributor's text is kept exactly, including its spelling ("Judæa") and the abbreviation "Mrk" in some notes.
 
 ### Using the office
 
@@ -39,7 +60,9 @@ Everything works with a mouse or a touch screen. Keyboard focus and Escape are e
 - **Bookshelf (top left).** Opens the shelf close-up with every book's title. Press a book to read it there (closing it returns to the shelf), or **Take to desk**. A book already on the desk is drawn as an outline; pressing it goes back to the desk with that book on top.
 - **Correspondence tray (left of the desk).** Opens the tray close-up. Letters arrive here, not on the desk, and are marked **Unread** until opened, wherever they are. Read one there or take it to the desk.
 - **Reader.** **Previous/Next** turn pages; **A-/A+** change text size; the back button (or Escape) returns to where you opened it. Each book reopens at the page you last viewed. While an inquiry is open, **Add to findings** adds the current page to your findings; on a page already added it reads **In findings: remove**.
-- **Wall map.** Press it to open the map. Press a marker to inspect that place's note. Inspecting does not answer anything: while an inquiry is open, **Use in findings** makes the inspected place the one in your findings (a blue frame and flag mark it), choosing another replaces it, and **Remove from findings** clears it.
+- **The Bible.** It stands on the bookshelf from the first day and can be read there or taken to the desk like any book. It opens where you last left it. **Books & chapters** chooses a testament, book, chapter and verse; the buttons at the foot go to the previous or next chapter (on into the next book); **A−/A+** change the text size; the back button (or Escape) returns to where you opened it. On a keyboard, PageUp/PageDown change chapter. Reading is free: nothing in the Bible points to what an inquiry needs.
+- **Passages as evidence.** While an inquiry is open (named at the foot of the Bible, "Findings for: …", with **Switch inquiry**), press a verse to select it, then another verse in the same chapter to select the run between them; pressing the first verse again narrows to it or clears it, and **Clear** clears. **Add to findings** adds the selection to that inquiry ("Matthew 2:22–23 (ASV)"); verses already in its findings are marked, and **Remove from findings** takes the selected passage out. A wider passage that includes what is needed serves as well. In the notebook each passage shows its words, **Read in the Bible** (which comes back to the notebook) and **Remove**.
+- **Wall map.** Press it to open the map. When there is more than one map, **Next map** shows the next; the wall shows the one you looked at last. Press a marker to inspect that place's note. Inspecting does not answer anything: while an inquiry is open, **Use in findings** makes the inspected place the one in your findings (a blue frame and flag mark it), choosing another replaces it, and **Remove from findings** clears it.
 - **Calendar.** Shows the day. Press it to end the day: it asks first, and **Not yet** changes nothing. A new day may bring visitors or post, and the calendar says what arrived and where it is. Days never close or fail an inquiry; nothing has a deadline.
 - **Window and door (top right).** When someone is coming, and only while you are at the desk, a figure passes the window and, a few seconds later, the door shows "Knock, knock!" (with a knock sound). They wait until you answer; nothing interrupts your reading, and nobody else arrives while you are at the door or with a visitor. If you open something while someone is on the way, the knock waits until you are back at the desk; their profile passes the window only once per visit, so it does not pass again when you return.
 - **The door.** Press the door to answer it: you see who is there (their portrait, name and a few words), with several waiting you choose whom to see first. Answering does not let them in. **Invite … in** shows them to the chair across the desk; **Another time** asks them to come back later (they leave word of how to reach them and go home); **Someone else** goes back to the others; **Ask them to wait** closes the door with them still outside.
@@ -59,9 +82,25 @@ The ordinary slot is `user://save_slot_1.json`. On Linux that is `~/.local/share
 - `save_slot_1.tmp`: exists only while a save is being written and checked.
 - `save_slot_1.unreadable.json` and `save_slot_1.reset.json`: earlier files kept aside by recovery or by **Start over**. They are never deleted automatically.
 
-Saves record the day, which deliveries have happened (so nothing arrives twice), what is on the desk and what is put away, which letters are unread, each inquiry's findings, the inquiry research is going to, which visitors are expected, at the door or seated, who you asked to come another time, whose contact details you have, and the view that was open (including an answered door). A visitor's walk past the window is not saved: after a restart it simply happens again, once. Saves from Build 003 and Build 004 load with everything they held: an open inquiry's visitor is at home with their contact known, so you can telephone them. Saves from Build 005 load too: a visitor who was seated is still in the chair, and one waiting at the door is met in the doorway when you answer it. The first new save writes the new format and keeps the older file as the backup. A build never overwrites a save from a newer version.
+Saves record the day, which deliveries have happened (so nothing arrives twice), what is on the desk and what is put away, which letters are unread, each inquiry's findings, the inquiry research is going to, which visitors are expected, at the door or seated, who you asked to come another time, whose contact details you have, and the view that was open (including an answered door). A visitor's walk past the window is not saved: after a restart it simply happens again, once. Saves from Build 003 and Build 004 load with everything they held: an open inquiry's visitor is at home with their contact known, so you can telephone them. Saves from Build 005 load too: a visitor who was seated is still in the chair, and one waiting at the door is met in the doorway when you answer it. Saves from Build 006 load with everything they held, and the Bible is on the shelf, unread, opening at Genesis 1; nothing is marked read or collected for you. Saves also record which Bible chapters you have read (a passage can be added only from a chapter you have opened), the passages in each inquiry's findings, and where the Bible was open. The first new save writes the new format and keeps the older file as the backup. A build never overwrites a save from a newer version.
 
 If the save cannot be read, the office restores the backup and says so. If neither file can be used, or the save comes from a newer version or different content, nothing is changed: you choose **Play without saving** (the files stay exactly as they are) or **Start over** (the old files are moved aside, not deleted). If any old file cannot be moved aside, Start over saves nothing, puts back what it moved, and tells you where every file is; you can try again or play without saving. The bottom bar reports when saving is off or a save failed.
+
+### Playtesting the Scriptures (Build 007)
+
+This script gives no answers; the solution is in the developer notes linked above. Use a new slot so your ordinary progress is never touched:
+
+1. `godot --path . -- --save=user://playtest007.json --fast-arrivals` (delete `playtest007.json` and `playtest007.backup.json` from the save folder first if they exist, or pick a new name).
+2. **Free reading.** Before taking on any inquiry, find the Bible on the bookshelf and read it there; take it to the desk and open it again. Try **Books & chapters** in both testaments, a psalm, the end of one book and on into the next with the footer buttons, and **A−/A+**. Pressing a verse should do nothing yet. Close it, reopen it: it should open where you left it. Quit and run the same command: still there.
+3. **The first days.** Play the first three days as you like (or simply end them). The third visitor comes on day 4. Take on the inquiry.
+4. **Finding and choosing.** Work the inquiry out from the shelf, the Bible and the maps (**Next map** on the map view). In the Bible, select a single verse, extend it to a range, narrow it, clear it; add a passage, remove it, add it again. Check what the notebook shows for it and that **Read in the Bible** takes you there and back.
+5. **More than one inquiry.** With another inquiry still open, use **Switch inquiry** in the Bible and add a passage to it; check each inquiry's findings in the notebook stay separate.
+6. **Presenting.** Ask the visitor back by telephone, try an incomplete answer first, then a full one. The reward should come once.
+7. **Restart at awkward moments:** with the Bible open from the shelf, from the desk and from the notebook, with verses selected, and just after adding a passage. Run the same command again each time; nothing collected should be lost.
+8. **Narrow window and touch.** Run once with `godot --path . --resolution 800x360 -- --save=user://playtest007.json` (or resize the window by hand) or on a touch screen: reading, the chapter picker, selecting by tap, scrolling with a drag (which should not select), the notebook and the consultation should all be readable and pressable.
+9. Please note whether finding your way around the Bible felt natural, whether selecting verses was clear by touch and by mouse, whether the text size range was enough, whether anything seemed to point at the answer, and whether day 4 felt like the right moment.
+
+**A Build 006 save.** Copy `tests/fixtures/save_build006_open_inquiry.json` to the save folder as `build006_open.json` and run `godot --path . -- --save=user://build006_open.json`: it should open on day 2 with a book open from the shelf, the first inquiry still open with its findings intact, and the Bible on the shelf, unread.
 
 ### Playtesting the human encounter (Build 006)
 

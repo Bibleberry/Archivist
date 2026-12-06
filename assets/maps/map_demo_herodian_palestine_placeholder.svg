@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1000" viewBox="0 0 900 1000">
+  <!-- Placeholder sketch of Palestine in the time of Herod's sons (Archivist demonstration).
+       Original drawing made for this repository from approximate modern latitudes and
+       longitudes (34.4-36.0 E, 31.0-33.4 N). Not to scale: east-west distances are drawn
+       about 1.6 times too wide, so that place names stay legible. Coasts, rivers and lakes
+       are simplified; region names mark only rough areas, with no boundaries drawn.
+       Not a verified historical map. -->
+  <rect width="900" height="1000" fill="#eadfbf"/>
+  <polygon points="0,0 450,0 444,54 394,129 377,200 321,238 309,283 293,329 276,375 253,458 197,563 135,667 84,721 28,783 0,854 0,1000" fill="#a9c2c4" stroke="#5d7f86" stroke-width="3"/>
+  <polygon points="675,208 698,225 703,258 686,287 658,292 636,271 630,238 647,217" fill="#a9c2c4" stroke="#5d7f86" stroke-width="3"/>
+  <polygon points="647,679 664,708 658,792 647,875 619,958 585,979 562,917 602,813 602,729 619,687" fill="#a9c2c4" stroke="#5d7f86" stroke-width="3"/>
+  <g fill="none" stroke="#5d7f86" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M726,62 L686,104 L686,146 L675,208"/>
+    <path d="M658,292 L658,354 L647,417 L653,500 L636,583 L647,646 L647,679"/>
+  </g>
+  <g font-family="serif" font-size="28" letter-spacing="6" fill="#7a5a33" fill-opacity="0.7" text-anchor="middle">
+    <text x="506" y="179">GALILEE</text>
+    <text x="394" y="533">SAMARIA</text>
+    <text x="309" y="792">JUDAEA</text>
+    <text x="180" y="950">IDUMAEA</text>
+    <text x="799" y="563">PEREA</text>
+    <text x="821" y="354">DECAPOLIS</text>
+    <text x="326" y="42">PHOENICIA</text>
+  </g>
+  <g font-family="serif" font-style="italic" font-size="22" fill="#3f5f66" text-anchor="middle">
+    <text x="84" y="500">The Great Sea</text>
+    <text x="787" y="896">Salt Sea</text>
+  </g>
+  <rect x="10" y="10" width="880" height="980" fill="none" stroke="#7a5a33" stroke-width="5"/>
+  <rect x="22" y="22" width="856" height="956" fill="none" stroke="#7a5a33" stroke-width="2"/>
+  <text x="860" y="960" font-family="serif" font-size="20" fill="#7a5a33" text-anchor="end">Sketch, not to scale. North at top.</text>
+</svg>

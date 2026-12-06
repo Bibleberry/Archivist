@@ -116,6 +116,14 @@ Rather than building dozens of locations, we invest deeply in **one evolving env
 | **Candlestick Telephone** | Beside the desk: a directory of the contacts visitors have left, used to ask them back. | 
 | **Window** | Shows the world outside; a visitor's profile passes it before they knock. | 
 
+### The Bible on the Shelf
+
+From the first day the shelf holds a complete Bible, the 1901 American Standard Version: the edition the whole game uses, every book, chapter and verse of it, with nothing abridged or paraphrased. It is an ordinary resource of the office, not a menu: it can be taken to the desk, put back, and read whenever the intern likes. Reading it is free. It opens where it was last left, moves by testament, book, chapter and verse or simply on to the next chapter (across the end of a book), and its type can be made larger. It never points at an answer: no verse is highlighted, marked or suggested because an inquiry needs it, and opening it to the right chapter is the player's own finding.
+
+A passage becomes evidence only when the player chooses it. With an inquiry under way, the intern selects a verse, or a run of verses within one chapter, and adds it to that inquiry's findings, exactly as a page or a place on the map is added. The notebook and the visitor's chair show the passage with its words and a way back to it in the Bible. A broader passage that includes what is needed serves as well as the exact verses; extra evidence costs nothing; and what was never read cannot be presented. Verses the 1901 edition leaves out of its text keep their numbers and show the edition's note, never the missing words.
+
+The demo inquiry that uses it, "The Road from Egypt", comes on the fourth day, a day after the professor's letter, so that each new thing has a day of its own. It needs a passage of Matthew, a page of a history of the Herods and a place on a sketch map of Palestine, and it is independent of the other two demo inquiries. Its reasoning and sources are in [demo_inquiry_road_from_egypt.md](demo_inquiry_road_from_egypt.md).
+
 ### A Working Desk, Not a Display
 
 The desktop belongs to the player's research. Nothing fixed occupies it: no navigation hotspot, tray, telephone, lamp or decorative stationery may cover or intercept the usable surface. Fixed things (shelf, tray, telephone, calendar, window, door) stand around it, and their placement is provisional, to be rearranged with final artwork. Books and letters can be laid anywhere on the desk, stacked, moved, and put back in their home storage (the bookshelf, or the correspondence tray) with an explicit action that works with touch; dragging is an extra. Putting something away never loses what was learned from it. Whether a letter has been read is a fact about the letter, not about where it lies.

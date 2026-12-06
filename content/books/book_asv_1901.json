@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "book_asv_1901",
+  "type": "scripture_volume",
+  "title": "The Holy Bible (American Standard Version, 1901)",
+  "author": "American Revision Committee",
+  "year_published": 1901,
+  "edition": "res://content/scripture/asv_1901.json",
+  "provenance": {
+    "kind": "historical_text",
+    "editorial_status": "imported_public_domain",
+    "notes": "The office's reference Bible. Its text is the dataset named in edition, imported from eBible.org by tools/import_asv.py; see that file's source record."
+  },
+  "storage": "bookshelf",
+  "shelf_location": "bookshelf_scripture",
+  "cover_artwork": null,
+  "unlocked_by_default": true,
+  "tags": ["scripture", "bible", "asv"]
+}

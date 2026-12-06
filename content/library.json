@@ -1,25 +1,30 @@
 {
   "schema_version": 1,
   "id": "library_demo_office",
-  "content_version": "demo-4",
+  "content_version": "demo-5",
   "books": [
     {"id": "book_demo_handling_old_books", "path": "res://content/books/book_demo_handling_old_books.json"},
     {"id": "book_demo_reading_old_maps", "path": "res://content/books/book_demo_reading_old_maps.json"},
     {"id": "book_demo_valley_survey_notebook", "path": "res://content/books/book_demo_valley_survey_notebook.json"},
     {"id": "book_demo_market_daybook", "path": "res://content/books/book_demo_market_daybook.json"},
     {"id": "book_demo_carrow_letter", "path": "res://content/books/book_demo_carrow_letter.json"},
-    {"id": "book_demo_professor_letter", "path": "res://content/books/book_demo_professor_letter.json"}
+    {"id": "book_demo_professor_letter", "path": "res://content/books/book_demo_professor_letter.json"},
+    {"id": "book_demo_herodian_handbook", "path": "res://content/books/book_demo_herodian_handbook.json"},
+    {"id": "book_asv_1901", "path": "res://content/books/book_asv_1901.json"}
   ],
   "maps": [
-    {"id": "map_demo_valley", "path": "res://content/maps/map_demo_valley.json"}
+    {"id": "map_demo_valley", "path": "res://content/maps/map_demo_valley.json"},
+    {"id": "map_demo_herodian_palestine", "path": "res://content/maps/map_demo_herodian_palestine.json"}
   ],
   "characters": [
     {"id": "char_demo_edith_carrow", "path": "res://content/characters/char_demo_edith_carrow.json"},
-    {"id": "char_demo_henry_ashdown", "path": "res://content/characters/char_demo_henry_ashdown.json"}
+    {"id": "char_demo_henry_ashdown", "path": "res://content/characters/char_demo_henry_ashdown.json"},
+    {"id": "char_demo_arthur_penrose", "path": "res://content/characters/char_demo_arthur_penrose.json"}
   ],
   "cases": [
     {"id": "case_demo_kells_crossing", "path": "res://content/cases/case_demo_kells_crossing.json"},
-    {"id": "case_demo_honest_measure", "path": "res://content/cases/case_demo_honest_measure.json"}
+    {"id": "case_demo_honest_measure", "path": "res://content/cases/case_demo_honest_measure.json"},
+    {"id": "case_demo_road_from_egypt", "path": "res://content/cases/case_demo_road_from_egypt.json"}
   ],
   "events": [
     {"id": "event_demo_day_3_post", "path": "res://content/events/event_demo_day_3_post.json"}

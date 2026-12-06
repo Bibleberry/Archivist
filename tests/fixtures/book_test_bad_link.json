@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "book_test_bad_link",
+  "type": "reference_book",
+  "title": "Test: A Page Citing a Chapter That Does Not Exist",
+  "unlocked_by_default": true,
+  "pages": [
+    {"id": "page_test_bad_link", "page_number": 1, "heading": "Bad link", "body": "Text.", "linked_scripture": ["asv_matthew_29_1"]}
+  ]
+}

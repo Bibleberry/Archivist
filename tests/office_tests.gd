@@ -17,6 +17,8 @@ const SURVEY := &"book_demo_valley_survey_notebook"
 const DAYBOOK := &"book_demo_market_daybook"
 const CARROW_LETTER := &"book_demo_carrow_letter"
 const LETTER := &"book_demo_professor_letter"
+const HANDBOOK := &"book_demo_herodian_handbook"
+const BIBLE := &"book_asv_1901"
 const MAP_ID := &"map_demo_valley"
 const P_SPRING := &"page_demo_daybook_spring_rains"
 const P_FIRST_DAY := &"page_demo_survey_first_day"
@@ -78,7 +80,7 @@ func _test_storage_metadata() -> void:
 	t._check(_library.book(HANDLING).starts_on_desk() and not _library.book(DAYBOOK).starts_on_desk()
 		and not _library.book(LETTER).starts_on_desk(), "only the authored starting book begins on the desk")
 	t._check(_library.books_in_storage(TRAY) == [CARROW_LETTER, LETTER]
-		and _library.books_in_storage(SHELF) == [HANDLING, MAPS_BOOK, SURVEY, DAYBOOK], "storage lists its resources in manifest order")
+		and _library.books_in_storage(SHELF) == [HANDLING, MAPS_BOOK, SURVEY, DAYBOOK, HANDBOOK, BIBLE], "storage lists its resources in manifest order")
 
 	var base: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/books/book_demo_professor_letter.json"))
 	var cases := {
@@ -134,7 +136,7 @@ func _test_contacts_content() -> void:
 
 func _test_storage_rules() -> void:
 	var session := GameSession.new(_library)
-	t._check(session.desk_resources() == [HANDLING] and session.stored_resources(SHELF) == [MAPS_BOOK, SURVEY, DAYBOOK]
+	t._check(session.desk_resources() == [HANDLING] and session.stored_resources(SHELF) == [MAPS_BOOK, SURVEY, DAYBOOK, HANDBOOK, BIBLE]
 		and session.stored_resources(TRAY).is_empty(), "a new game has the starting book on the desk, the rest on the shelf, an empty tray")
 	t._check(session.home_storage(DAYBOOK) == SHELF and session.home_storage(LETTER) == TRAY, "each resource has its home storage")
 	t._check(session.retrieve_to_desk(DAYBOOK) and session.desk_resources() == [HANDLING, DAYBOOK] and not session.stored_resources(SHELF).has(DAYBOOK),
@@ -221,8 +223,9 @@ func _test_visit_lifecycle_rules() -> void:
 		and session.progress.deferred_cases.is_empty(), "Edith is seen and received in her turn; contacts are kept in the order they were given")
 	for day in [2, 3, 4]:
 		session.advance_day(day)
-	t._check(session.is_visitor_away(EDITH) and session.is_visitor_away(HENRY) and session.expected_arrivals().is_empty()
-		and session.visitors_at_door().is_empty(), "days pass while both are at home: nobody returns on their own")
+	# (A new visitor, with the Bible inquiry, is expected from day 4; that is a first visit.)
+	t._check(session.is_visitor_away(EDITH) and session.is_visitor_away(HENRY) and not session.expected_arrivals().has(EDITH)
+		and not session.expected_arrivals().has(HENRY) and session.visitors_at_door().is_empty(), "days pass while both are at home: nobody returns on their own")
 	t._check(session.submit_findings(EDITH).outcome == GameSession.SubmitOutcome.NOT_SEATED, "findings cannot be presented to someone at home")
 	var before := changes[0]
 	t._check(not session.announce_arrival(EDITH) and not session.seat_visitor(EDITH) and not session.dismiss_visitor(EDITH)
@@ -375,7 +378,7 @@ func _test_build004_migration() -> void:
 		t._check(session.is_visitor_away(EDITH) and session.is_visitor_away(HENRY) and session.can_request_return(EDITH) and session.can_request_return(HENRY),
 			"both visitors are at home and can be telephoned")
 		t._check(session.is_on_desk(LETTER) and session.is_unread(LETTER) and session.is_on_desk(SURVEY) and not session.is_on_desk(DAYBOOK)
-			and session.stored_resources(SHELF) == [MAPS_BOOK, DAYBOOK], "the letter stays on the desk, unread; a shelved book stays shelved")
+			and session.stored_resources(SHELF) == [MAPS_BOOK, DAYBOOK, HANDBOOK, BIBLE], "the letter stays on the desk, unread; a shelved book stays shelved (the new Bible and handbook join it)")
 		t._check(not session.started_with_changes() and session.progress.applied_events == [&"event_demo_day_3_post"],
 			"loading applies and delivers nothing again")
 
@@ -611,7 +614,7 @@ func _test_tray_in_office(window_size: Vector2i) -> void:
 	t._click(t._to_window(t._centre(letter.put_away_button())))
 	t._check(not letter.visible and office.session.stored_resources(TRAY) == [LETTER] and tray.has_focus(),
 		"Put away returns it to the tray, not the shelf, at %s" % window_size)
-	t._check(office.bookcase.book_count() == 3, "the shelf never holds a letter at %s" % window_size)
+	t._check(office.bookcase.book_count() == 5, "the shelf never holds a letter at %s" % window_size)
 	await t._free(office)
 
 

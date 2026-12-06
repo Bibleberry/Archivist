@@ -18,6 +18,8 @@ signal findings_location_chosen(map_id: StringName, pin_id: StringName)
 signal findings_location_cleared(map_id: StringName)
 ## The player asked to put research towards the next open inquiry.
 signal switch_inquiry_requested
+## The player asked to look at another of the office's maps.
+signal map_requested(map_id: StringName)
 
 const MAX_SHEET_WIDTH := 1500.0
 const EDGE_MARGIN := 16
@@ -33,6 +35,8 @@ var _inquiry_title := ""
 var _open_count := 0
 var _inquiry_label: Label
 var _switch_button: Button
+var _other_map_button: Button
+var _other_map_id: StringName = &""
 
 @onready var _frame: MarginContainer = %Frame
 @onready var _title: Label = %MapTitle
@@ -70,6 +74,14 @@ func _ready() -> void:
 	_switch_button.accessibility_name = "Put research towards another open inquiry"
 	_switch_button.pressed.connect(func() -> void: switch_inquiry_requested.emit())
 	_findings_box.add_child(_switch_button)
+	_other_map_button = Button.new()
+	_other_map_button.name = "OtherMapButton"
+	_other_map_button.custom_minimum_size = Vector2(260, 64)
+	_other_map_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_other_map_button.pressed.connect(func() -> void: map_requested.emit(_other_map_id))
+	_close_button.add_sibling(_other_map_button)
+	_close_button.get_parent().move_child(_other_map_button, _close_button.get_index())
+	_other_map_button.hide()
 
 
 ## Shows the map, with the pin of the given ID selected (none if empty or unknown).
@@ -83,6 +95,19 @@ func open_map(map: MapData, artwork: Texture2D, pin_id: StringName = &"") -> voi
 	show()
 	var focus_target: Control = _canvas.marker(_selected.id) if _selected else _close_button
 	focus_target.grab_focus(true)
+
+
+## Offers a way to another map (`map_id` &"" for none), as "Next map: title".
+func set_other_map(map_id: StringName, title := "") -> void:
+	_other_map_id = map_id
+	_other_map_button.visible = map_id != &""
+	_other_map_button.text = "Next map: %s" % title
+	_other_map_button.tooltip_text = title
+	_other_map_button.accessibility_name = "Look at another map: %s" % title
+
+
+func other_map_button() -> Button:
+	return _other_map_button if _other_map_button.visible else null
 
 
 func close() -> void:

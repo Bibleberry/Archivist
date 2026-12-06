@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "case_test_bad_scripture",
+  "title": "Test: Scripture the Edition Cannot Show",
+  "visitor_id": "char_demo_edith_carrow",
+  "delivery_method": "visitor",
+  "availability": {"min_day": 1},
+  "task_summary": "Every Scripture reference in this case is one the edition cannot show.",
+  "opening_dialogue": "Test.",
+  "validation": {
+    "type": "evidence_and_location",
+    "solutions": [
+      {
+        "required_evidence": ["asv_matthew_17_20-21", "asv_matthew_2_24", "asv_matthew_2_23-22"],
+        "location": {"map_id": "map_demo_valley", "pin_id": "loc_demo_north_ford"}
+      }
+    ]
+  },
+  "on_success": {"dialogue": "Test."},
+  "on_failure": {"dialogue": "Test."}
+}

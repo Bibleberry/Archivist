@@ -1,8 +1,8 @@
 class_name LibraryLoader
 extends RefCounted
 ## Loads the explicit library manifest (docs/schema.md §10) and every book, map,
-## character, case and event it lists, through their loaders, then checks references
-## between them.
+## artifact, character, case and event it lists, through their loaders, then checks
+## references between them.
 ##
 ## Each entry names the stable ID it expects and the file holding it. A file that
 ## declares a different ID is rejected rather than shown in its place, so a wrong
@@ -12,10 +12,10 @@ extends RefCounted
 ##
 ## Cross-file checks (all reported together):
 ## - page IDs are unique across books, because inquiry evidence cites pages by ID;
-##   a later book reusing a page ID is not loaded;
+##   a later book reusing a page ID is not loaded. Likewise view IDs across artifacts;
 ## - a case's visitor (with a contact, because a visitor is asked back by telephone),
-##   evidence pages, map and pin, unlocked items and cases, and
-##   required cases exist; a case with a broken reference is not loaded, so it can
+##   evidence pages and artifact views, competing evidence, map and pin (for a case
+##   that needs a place), unlocked items and cases, and required cases exist; a case with a broken reference is not loaded, so it can
 ##   never be received. The same goes for an event's unlocked items and cases and
 ##   required cases;
 ## - at most one Bible (a `scripture_volume`); Scripture evidence cites its edition
@@ -35,6 +35,8 @@ class Result:
 	var content_version: String
 	var books: Array[BookData] = []
 	var maps: Array[MapData] = []
+	## Photographs, illustrations and objects, in manifest order (cabinet order).
+	var artifacts: Array[ArtifactData] = []
 	var characters: Array[CharacterData] = []
 	var cases: Array[CaseData] = []
 	## One-shot events in manifest order, which is also their processing order.
@@ -43,6 +45,7 @@ class Result:
 	## The library's Bible (a scripture volume), or &"" when it has none.
 	var scripture_volume_id: StringName = &""
 	var _page_books: Dictionary[StringName, StringName] = {}
+	var _view_artifacts: Dictionary[StringName, StringName] = {}
 
 	func is_ok() -> bool:
 		return errors.is_empty()
@@ -58,6 +61,32 @@ class Result:
 			if candidate.id == map_id:
 				return candidate
 		return null
+
+	func artifact(artifact_id: StringName) -> ArtifactData:
+		for candidate in artifacts:
+			if candidate.id == artifact_id:
+				return candidate
+		return null
+
+	## The ID of the loaded artifact with this view, or &"" if none has it.
+	func artifact_of_view(view_id: StringName) -> StringName:
+		return _view_artifacts.get(view_id, &"")
+
+	func view(view_id: StringName) -> ArtifactView:
+		var holder := artifact(artifact_of_view(view_id))
+		return holder.view(view_id) if holder else null
+
+	## A resource that lies on the desk or in a storage: a book, letter or artifact.
+	func is_desk_resource(resource_id: StringName) -> bool:
+		return book(resource_id) != null or artifact(resource_id) != null
+
+	## Available-or-not artifact IDs kept in `storage`, in manifest order.
+	func artifacts_in_storage(storage: String) -> Array[StringName]:
+		var ids: Array[StringName] = []
+		for candidate in artifacts:
+			if candidate.storage == storage:
+				ids.append(candidate.id)
+		return ids
 
 	func character(character_id: StringName) -> CharacterData:
 		for candidate in characters:
@@ -86,12 +115,15 @@ class Result:
 		var volume := book(scripture_volume_id) if scripture_volume_id != &"" else null
 		return volume.scripture if volume else null
 
-	## The resource that holds a piece of evidence: the book of a page, or the Bible
-	## for a valid Scripture reference; &"" when nothing in this library holds it.
+	## The resource that holds a piece of evidence: the book of a page, the artifact of
+	## a view, or the Bible for a valid Scripture reference; &"" when nothing in this
+	## library holds it.
 	func evidence_resource(evidence_id: StringName) -> StringName:
 		if ScriptureCorpus.is_reference(evidence_id):
 			var corpus := scripture()
 			return scripture_volume_id if corpus and corpus.resolve(evidence_id).is_valid() else &""
+		if String(evidence_id).begins_with("view_"):
+			return artifact_of_view(evidence_id)
 		return book_of_page(evidence_id)
 
 	func page(page_id: StringName) -> BookPage:
@@ -99,6 +131,7 @@ class Result:
 		return holder.pages[holder.index_of_page(page_id)] if holder else null
 
 	## Available-or-not book IDs whose home storage is `storage`, in manifest order.
+	## (Artifacts: artifacts_in_storage.)
 	func books_in_storage(storage: String) -> Array[StringName]:
 		var ids: Array[StringName] = []
 		for candidate in books:
@@ -115,15 +148,18 @@ class Result:
 		return found
 
 	func has_resource(resource_id: StringName) -> bool:
-		return book(resource_id) != null or map(resource_id) != null
+		return book(resource_id) != null or map(resource_id) != null or artifact(resource_id) != null
 
-	## Resources (books then maps) that are accessible at the start of a game.
+	## Resources (books, maps, then artifacts) that are accessible at the start of a game.
 	func default_resources() -> Array[StringName]:
 		var ids: Array[StringName] = []
 		for candidate in books:
 			if candidate.unlocked_by_default:
 				ids.append(candidate.id)
 		for candidate in maps:
+			if candidate.unlocked_by_default:
+				ids.append(candidate.id)
+		for candidate in artifacts:
 			if candidate.unlocked_by_default:
 				ids.append(candidate.id)
 		return ids
@@ -140,6 +176,10 @@ class Result:
 	func _index_book(candidate: BookData) -> void:
 		for book_page in candidate.pages:
 			_page_books[book_page.id] = candidate.id
+
+	func _index_artifact(candidate: ArtifactData) -> void:
+		for candidate_view in candidate.views:
+			_view_artifacts[candidate_view.id] = candidate.id
 
 
 static func load_file(path: String) -> Result:
@@ -159,6 +199,7 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 		result.content_version = data["content_version"]
 	var book_entries := _entries(data, "books", "book", errors)
 	var map_entries := _entries(data, "maps", "map", errors)
+	var artifact_entries := _entries(data, "artifacts", "artifact", errors, true)
 	var character_entries := _entries(data, "characters", "char", errors, true)
 	var case_entries := _entries(data, "cases", "case", errors, true)
 	var event_entries := _entries(data, "events", "event", errors, true)
@@ -187,6 +228,15 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			result.errors.append(_mismatch(source, "map", entry, loaded.map.id))
 		else:
 			result.maps.append(loaded.map)
+	for entry in artifact_entries:
+		var loaded := ArtifactLoader.load_file(entry.path)
+		if not loaded.is_ok():
+			result.errors.append_array(loaded.errors)
+		elif loaded.artifact.id != entry.id:
+			result.errors.append(_mismatch(source, "artifact", entry, loaded.artifact.id))
+		elif _check_unique_views(result, loaded.artifact):
+			result.artifacts.append(loaded.artifact)
+			result._index_artifact(loaded.artifact)
 	for entry in character_entries:
 		var loaded := CharacterLoader.load_file(entry.path)
 		if not loaded.is_ok():
@@ -228,6 +278,22 @@ static func single_book(path: String) -> Result:
 		if loaded.book.is_scripture():
 			result.scripture_volume_id = loaded.book.id
 		result.errors.append_array(ProgressionCheck.run(result))
+	else:
+		result.errors = loaded.errors
+	return result
+
+
+## Builds a library from a single artifact file (the `--artifact=` override for
+## iterating on one object's art and views in the real office). It is made available
+## from the start whatever its file says, so it can be inspected at once.
+static func single_artifact(path: String) -> Result:
+	var result := Result.new()
+	result.library_id = &"library_single_artifact"
+	var loaded := ArtifactLoader.load_file(path)
+	if loaded.is_ok():
+		loaded.artifact.unlocked_by_default = true
+		result.artifacts.append(loaded.artifact)
+		result._index_artifact(loaded.artifact)
 	else:
 		result.errors = loaded.errors
 	return result
@@ -280,6 +346,17 @@ static func _mismatch(source: String, kind: String, entry: _Entry, found: String
 		source, kind, entry.id, entry.path, found]
 
 
+static func _check_unique_views(result: Result, candidate: ArtifactData) -> bool:
+	var unique := true
+	for candidate_view in candidate.views:
+		var holder := result.artifact_of_view(candidate_view.id)
+		if holder != &"":
+			result.errors.append("%s: view \"%s\" is already a view of %s; view IDs identify evidence and must be unique across artifacts, so this artifact was not loaded." % [
+				candidate.source_path, candidate_view.id, holder])
+			unique = false
+	return unique
+
+
 static func _check_unique_pages(result: Result, candidate: BookData) -> bool:
 	var unique := true
 	for book_page in candidate.pages:
@@ -307,15 +384,16 @@ static func _check_cases(result: Result, parsed: Array[CaseData], entries: Array
 			var solution := inquiry.solutions[i]
 			var where := "validation.solutions[%d]" % i
 			for evidence_id in solution.required_evidence:
-				if ScriptureCorpus.is_reference(evidence_id):
-					_check_required_passage(result, evidence_id, where, problems)
-				elif result.book_of_page(evidence_id) == &"":
-					problems.append("%s: evidence page \"%s\" is not a page of any book in this library." % [where, evidence_id])
+				_check_evidence_reference(result, evidence_id, where + ": evidence", problems)
+			if not inquiry.needs_location():
+				continue
 			var solution_map := result.map(solution.map_id)
 			if solution_map == null:
 				problems.append("%s: map \"%s\" is not in this library." % [where, solution.map_id])
 			elif solution_map.pin(solution.pin_id) == null:
 				problems.append("%s: map \"%s\" has no pin \"%s\"." % [where, solution.map_id, solution.pin_id])
+		for evidence_id in inquiry.competing_evidence:
+			_check_evidence_reference(result, evidence_id, "validation.competing_evidence", problems)
 		_check_effect_references(result, inquiry.effects, "on_success", listed, problems)
 		if inquiry.availability:
 			for required in inquiry.availability.required_resolved_cases:
@@ -326,6 +404,18 @@ static func _check_cases(result: Result, parsed: Array[CaseData], entries: Array
 		else:
 			problems.append("This case was not loaded.")
 			result.errors.append_array(ContentChecks.prefixed(inquiry.source_path, problems))
+
+
+## A page must be a page of a loaded book, a view a view of a loaded artifact, and a
+## Scripture passage a readable passage of the library's Bible.
+static func _check_evidence_reference(result: Result, evidence_id: StringName, where: String, problems: PackedStringArray) -> void:
+	if ScriptureCorpus.is_reference(evidence_id):
+		_check_required_passage(result, evidence_id, where.trim_suffix(": evidence"), problems)
+	elif String(evidence_id).begins_with("view_"):
+		if result.artifact_of_view(evidence_id) == &"":
+			problems.append("%s view \"%s\" is not a view of any artifact in this library." % [where, evidence_id])
+	elif result.book_of_page(evidence_id) == &"":
+		problems.append("%s page \"%s\" is not a page of any book in this library." % [where, evidence_id])
 
 
 ## A required Scripture passage must be in the library's Bible, and every verse of it
@@ -381,7 +471,7 @@ static func _check_effect_references(result: Result, effects: Effects, label: St
 		listed_cases: Dictionary[StringName, bool], problems: PackedStringArray) -> void:
 	for item in effects.unlock_items:
 		if not result.has_resource(item):
-			problems.append("%s.unlock_items: \"%s\" is not a book or map in this library." % [label, item])
+			problems.append("%s.unlock_items: \"%s\" is not a book, map or artifact in this library." % [label, item])
 	for case_id in effects.unlock_cases:
 		if not listed_cases.has(case_id):
 			problems.append("%s.unlock_cases: \"%s\" is not a case in this library." % [label, case_id])

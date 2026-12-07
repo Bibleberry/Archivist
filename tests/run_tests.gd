@@ -21,6 +21,7 @@ const LETTER := &"book_demo_carrow_letter"
 const PROFESSOR_LETTER := &"book_demo_professor_letter"
 const HANDBOOK := &"book_demo_herodian_handbook"
 const BIBLE := &"book_asv_1901"
+const MARKS := &"book_demo_valley_marks"
 const MAP_ID := &"map_demo_valley"
 const BASE_SIZE := Vector2i(1152, 648)
 ## Isolated persistence location for tests; removed at the end of the run.
@@ -79,6 +80,8 @@ func _run() -> void:
 	await encounter.run()
 	var scripture := ScriptureTests.new(self)
 	await scripture.run()
+	var visual := VisualObjectTests.new(self)
+	await visual.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)
@@ -177,7 +180,7 @@ func _test_touch_emulation_setting() -> void:
 func _test_library_loads() -> void:
 	var library := LibraryLoader.load_file(LIBRARY)
 	_check(library.is_ok(), "demo library loads without errors: %s" % "; ".join(library.errors))
-	_check(library.books.size() == 8, "library lists eight books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook and the Bible")
+	_check(library.books.size() == 9, "library lists nine books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks and the Bible")
 	var ids := {}
 	var titles := {}
 	for book in library.books:
@@ -189,7 +192,7 @@ func _test_library_loads() -> void:
 			_check(book.page_count() >= 2, "%s has readable pages" % book.id)
 	for original in [BOOK_A, BOOK_B, BOOK_C]:
 		_check(library.book(original).page_count() >= 3, "%s keeps at least three pages" % original)
-	_check(ids.size() == 8 and titles.size() == 8, "the library's books have distinct IDs and titles")
+	_check(ids.size() == 9 and titles.size() == 9, "the library's books have distinct IDs and titles")
 	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null
 		and library.book(BOOK_D) != null and library.book(LETTER) != null,
 		"books are indexed by their stable IDs, including the original demonstration book")
@@ -502,14 +505,14 @@ func _test_shelf_and_multiple_books() -> void:
 	var a := office.book_object_for(BOOK_A)
 	var b := office.book_object_for(BOOK_B)
 	var c := office.book_object_for(BOOK_C)
-	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, BIBLE], "office loads the library's books in manifest order")
-	_check(office.available_book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, HANDBOOK, BIBLE],
-		"the six books available from the start (the Bible among them) are presented in order; the letter is not")
+	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE], "office loads the library's books in manifest order")
+	_check(office.available_book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, HANDBOOK, MARKS, BIBLE],
+		"the seven books available from the start (the Bible among them) are presented in order; the letter is not")
 	_check(a.visible and not b.visible and not c.visible and not office.book_object_for(BOOK_D).visible,
 		"only the book authored for the desk starts there")
 	_check(office.spine_for(BOOK_A) == null, "no titles are shown on the wall: spines exist only in the shelf close-up")
-	_check(office.bookcase.book_count() == 5 and office.bookcase.text.is_empty(),
-		"the bookcase on the wall shows the five shelved books without titles")
+	_check(office.bookcase.book_count() == 6 and office.bookcase.text.is_empty(),
+		"the bookcase on the wall shows the six shelved books without titles")
 	var cover_titles := {}
 	for book: BookObject in [a, b, c]:
 		cover_titles[(book.get_node("%TitleLabel") as Label).text] = true
@@ -523,7 +526,7 @@ func _test_shelf_and_multiple_books() -> void:
 	var shelf := office.shelf_view
 	_check(shelf.is_open() and office.session.workspace.open_view == WorkspaceState.VIEW_SHELF,
 		"pressing the bookcase opens the shelf close-up")
-	_check(shelf.shown_books() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, HANDBOOK, BIBLE], "the shelf shows every available book, the Bible included, and no letter")
+	_check(shelf.shown_books() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, HANDBOOK, MARKS, BIBLE], "the shelf shows every available book, the Bible included, and no letter")
 	_check(office.spine_for(BOOK_A).is_on_desk() and not office.spine_for(BOOK_B).is_on_desk(),
 		"spines show which books are on the desk")
 	_check(shelf.spine_for(LETTER) == null and shelf.take_button(BOOK_A) == null and shelf.take_button(BOOK_B) != null,
@@ -602,7 +605,7 @@ func _test_shelf_and_multiple_books() -> void:
 	# Putting a book away: it leaves the desk for the shelf, and comes back where it lay.
 	var b_position := b.position
 	_click(_centre(b.put_away_button()))
-	_check(not b.visible and not office.session.is_on_desk(BOOK_B) and office.bookcase.book_count() == 4,
+	_check(not b.visible and not office.session.is_on_desk(BOOK_B) and office.bookcase.book_count() == 5,
 		"Put away returns a book to the shelf")
 	_check(office.bookcase.has_focus() and office.is_at_desk(), "after putting a book away, focus is on the bookcase")
 	_check(a.visible and c.visible and [a.position, c.position] == pile, "putting one book away leaves the others where they lie")

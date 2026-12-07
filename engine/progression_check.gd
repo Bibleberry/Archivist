@@ -10,8 +10,8 @@ extends RefCounted
 ##   has not been received becomes expected, as GameSession does; an expected case
 ##   stays receivable even if its predicate later stops holding (a flag changed);
 ## - from any state, either advance a day or resolve any unresolved case that is
-##   expected and has at least one solution whose books and map are all available
-##   at that moment. A visitor case, once expected, can always be received and its
+##   expected and has at least one solution whose books, artifacts and map (if it
+##   needs a place) are all available at that moment. A visitor case, once expected, can always be received and its
 ##   visitor asked back (the loader requires every visitor to have a contact), so
 ##   neither step needs separate exploration.
 ##
@@ -23,7 +23,7 @@ extends RefCounted
 ## through anything that depends on it) is reported.
 ##
 ## Reports, each naming what is missing:
-## - books and maps that never become available;
+## - books, maps and artifacts that never become available;
 ## - cases that can never become eligible;
 ## - cases that can become eligible but none of whose solutions can ever be accessible;
 ## - events that can never happen.
@@ -135,6 +135,8 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 		resource_ids.append(book.id)
 	for map in library.maps:
 		resource_ids.append(map.id)
+	for artifact in library.artifacts:
+		resource_ids.append(artifact.id)
 	for resource_id in resource_ids:
 		if ever_available.has(resource_id):
 			continue
@@ -193,7 +195,9 @@ static func _solvable(library: LibraryLoader.Result, inquiry: CaseData, availabl
 ## Resources a solution needs that are not in `available`.
 static func _missing(library: LibraryLoader.Result, solution: CaseData.Solution, available: Dictionary[StringName, bool]) -> Array[StringName]:
 	var missing: Array[StringName] = []
-	var needed: Array[StringName] = [solution.map_id]
+	var needed: Array[StringName] = []
+	if solution.map_id != &"":
+		needed.append(solution.map_id)
 	for evidence_id in solution.required_evidence:
 		needed.append(library.evidence_resource(evidence_id))
 	for resource_id in needed:

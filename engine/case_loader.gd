@@ -9,16 +9,19 @@ extends RefCounted
 ##   required_resolved_cases, required_flags). Without one, the case is eligible
 ##   only when an explicit `unlock_cases` effect names it; LibraryLoader reports a
 ##   case that nothing can make eligible;
-## - validation type "evidence_and_location" only, whose evidence is book pages
-##   (`page_…`) and canonical Scripture passages (`asv_…`, schema §2). A passage is
-##   checked for form here and against the library's Bible by LibraryLoader;
+## - validation type "evidence_and_location" (evidence and a place on a map) or
+##   "identification" (evidence only, plus optional `competing_evidence`: pages and
+##   views of rival identifications, none of which may appear in a solution). Evidence
+##   is book pages (`page_…`), artifact views (`view_…`) and canonical Scripture
+##   passages (`asv_…`, schema §2). A passage is checked for form here and against the
+##   library's Bible by LibraryLoader;
 ## - on_success: `dialogue` plus the shared effect vocabulary (Effects:
 ##   unlock_items, unlock_cases, set_flags).
 ## Unknown fields in these records are errors. References to other content (pages,
 ## pins, visitors, resources) are checked by LibraryLoader, which has the whole library.
 
 const SUPPORTED_DELIVERY: PackedStringArray = [CaseData.DELIVERY_VISITOR]
-const SUPPORTED_VALIDATION: PackedStringArray = [CaseData.EVIDENCE_AND_LOCATION]
+const SUPPORTED_VALIDATION: PackedStringArray = [CaseData.EVIDENCE_AND_LOCATION, CaseData.IDENTIFICATION]
 const TOP_LEVEL_KEYS: PackedStringArray = [
 	"schema_version", "id", "title", "visitor_id", "delivery_method", "availability",
 	"task_summary", "opening_dialogue", "doorway_dialogue", "waiting_dialogue", "validation", "hints",
@@ -113,18 +116,43 @@ static func _parse_validation(raw: Variant, inquiry: CaseData, errors: PackedStr
 			ContentChecks.describe(type), ", ".join(SUPPORTED_VALIDATION)])
 		return
 	inquiry.validation_type = type
-	ContentChecks.check_known_keys(validation, ["type", "solutions"], "validation.", errors)
+	var keys: PackedStringArray = ["type", "solutions"]
+	if inquiry.validation_type == CaseData.IDENTIFICATION:
+		keys.append("competing_evidence")
+	ContentChecks.check_known_keys(validation, keys, "validation.", errors)
 	var solutions: Variant = validation.get("solutions")
 	if not (solutions is Array and not solutions.is_empty()):
 		errors.append("validation.solutions must be a non-empty array.")
 		return
 	for i in (solutions as Array).size():
-		var solution := _parse_solution(solutions[i], "validation.solutions[%d]" % i, errors)
+		var solution := _parse_solution(solutions[i], "validation.solutions[%d]" % i, inquiry.needs_location(), errors)
 		if solution:
 			inquiry.solutions.append(solution)
+	_parse_competing(validation.get("competing_evidence"), inquiry, errors)
 
 
-static func _parse_solution(raw: Variant, where: String, errors: PackedStringArray) -> CaseData.Solution:
+## Pages and views that each stand for a rival identification. Scripture is not
+## supported here in this build.
+static func _parse_competing(raw: Variant, inquiry: CaseData, errors: PackedStringArray) -> void:
+	if raw == null:
+		return
+	if not (raw is Array and not raw.is_empty()):
+		errors.append("validation.competing_evidence must be a non-empty array of page and view IDs (or be omitted).")
+		return
+	for reference: Variant in raw:
+		if not ContentChecks.is_stable_id_of(reference, ["page", "view"]):
+			errors.append("validation.competing_evidence entry %s must be a page ID (page_…) or an artifact view ID (view_…)." % ContentChecks.describe(reference))
+		elif inquiry.competing_evidence.has(StringName(reference)):
+			errors.append("validation.competing_evidence lists \"%s\" twice." % reference)
+		else:
+			for solution in inquiry.solutions:
+				if solution.required_evidence.has(StringName(reference)):
+					errors.append("validation.competing_evidence \"%s\" is required by a solution; evidence cannot both support and compete with the answer." % reference)
+					break
+			inquiry.competing_evidence.append(StringName(reference))
+
+
+static func _parse_solution(raw: Variant, where: String, needs_location: bool, errors: PackedStringArray) -> CaseData.Solution:
 	if not raw is Dictionary:
 		errors.append("%s must be an object." % where)
 		return null
@@ -135,14 +163,14 @@ static func _parse_solution(raw: Variant, where: String, errors: PackedStringArr
 
 	var evidence: Variant = data.get("required_evidence")
 	if not (evidence is Array and not evidence.is_empty()):
-		errors.append("%s.required_evidence must be a non-empty array of page IDs and Scripture references." % where)
+		errors.append("%s.required_evidence must be a non-empty array of page IDs, view IDs and Scripture references." % where)
 	else:
 		for reference: Variant in evidence:
 			if ScriptureCorpus.is_reference(reference) and not ScriptureCorpus.has_reference_form(reference):
 				errors.append("%s.required_evidence \"%s\" is not a canonical Scripture reference (asv_{book}_{chapter}_{verse} or asv_{book}_{chapter}_{first}-{last})." % [
 					where, reference])
-			elif not (ContentChecks.is_stable_id(reference, "page") or ScriptureCorpus.has_reference_form(reference)):
-				errors.append("%s.required_evidence entry %s must be a page ID (page_…) or a Scripture reference (asv_…)." % [
+			elif not (ContentChecks.is_stable_id_of(reference, ["page", "view"]) or ScriptureCorpus.has_reference_form(reference)):
+				errors.append("%s.required_evidence entry %s must be a page ID (page_…), an artifact view ID (view_…) or a Scripture reference (asv_…)." % [
 					where, ContentChecks.describe(reference)])
 			elif solution.required_evidence.has(StringName(reference)):
 				errors.append("%s.required_evidence lists \"%s\" twice." % [where, reference])
@@ -150,7 +178,10 @@ static func _parse_solution(raw: Variant, where: String, errors: PackedStringArr
 				solution.required_evidence.append(StringName(reference))
 
 	var location: Variant = data.get("location")
-	if not location is Dictionary:
+	if not needs_location:
+		if data.has("location"):
+			errors.append("%s.location: an identification is shown by its evidence alone, with no place on a map; omit location." % where)
+	elif not location is Dictionary:
 		errors.append("%s.location must be an object with map_id and pin_id (evidence_and_location needs a place)." % where)
 	else:
 		ContentChecks.check_known_keys(location, ["map_id", "pin_id"], where + ".location.", errors)

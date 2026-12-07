@@ -26,6 +26,8 @@ extends Control
 signal remove_evidence_requested(case_id: StringName, evidence_id: StringName)
 ## "Read in the Bible" on a collected passage (offered while `can_read_scripture`).
 signal read_passage_requested(case_id: StringName, passage_id: StringName)
+## "Look again" at a face of an artifact collected for `case_id`.
+signal look_requested(case_id: StringName, view_id: StringName)
 signal clear_location_requested(case_id: StringName)
 signal hint_requested(case_id: StringName)
 signal select_requested(case_id: StringName)
@@ -187,6 +189,7 @@ func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:
 	summary.show_findings(session, inquiry.id, open, can_read_scripture)
 	summary.remove_requested.connect(func(evidence_id: StringName) -> void: remove_evidence_requested.emit(inquiry.id, evidence_id))
 	summary.read_passage_requested.connect(func(passage_id: StringName) -> void: read_passage_requested.emit(inquiry.id, passage_id))
+	summary.look_requested.connect(func(view_id: StringName) -> void: look_requested.emit(inquiry.id, view_id))
 	summary.clear_location_requested.connect(func() -> void: clear_location_requested.emit(inquiry.id))
 	_summaries[inquiry.id] = summary
 

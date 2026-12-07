@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "id": "event_test_card",
+  "availability": {"min_day": 2},
+  "effects": {"unlock_items": ["artifact_test_card"]},
+  "arrival_notice": "A card came in the post."
+}

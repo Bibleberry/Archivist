@@ -208,7 +208,17 @@ static func _parse_pages(pages: Array, book: BookData, errors: PackedStringArray
 		else:
 			page.body = body
 
-		ContentChecks.check_asset(entry.get("illustration"), where + ": illustration", errors)
+		if ContentChecks.check_asset(entry.get("illustration"), where + ": illustration", errors, "Texture2D"):
+			page.illustration = entry["illustration"]
+		var caption: Variant = entry.get("caption")
+		if caption != null and not caption is String:
+			errors.append("%s: caption must be a string." % where)
+			page_valid = false
+		elif caption is String:
+			if page.illustration.is_empty():
+				errors.append("%s: caption is the printed caption of an illustration; this page has none." % where)
+				page_valid = false
+			page.caption = caption
 		var scripture: Variant = entry.get("linked_scripture")
 		if ContentChecks.check_string_array(scripture, where + ": linked_scripture", errors):
 			for reference: String in scripture:

@@ -1,25 +1,29 @@
 class_name InquiryValidator
 extends RefCounted
-## Deterministic evaluation of submitted findings against a case's authored
-## `evidence_and_location` solutions (docs/schema.md §7). Pure: no scene, no state
-## change. The caller applies the consequences of the verdict.
+## Deterministic evaluation of submitted findings against a case's authored solutions
+## (docs/schema.md §7): `evidence_and_location` (evidence and a place on a map) or
+## `identification` (evidence only). Pure: no scene, no state change. The caller
+## applies the consequences of the verdict.
 ##
-## Evidence is book pages (stable page IDs) and Scripture passages (canonical
-## references, schema §2), freely mixed.
+## Evidence is book pages (stable page IDs), artifact views (stable view IDs) and
+## Scripture passages (canonical references, schema §2), freely mixed.
 ##
 ## 1. Every submitted reference is checked first. A malformed, unknown or
-##    inaccessible page; a malformed, reversed, cross-chapter or nonexistent
+##    inaccessible page or view; a malformed, reversed, cross-chapter or nonexistent
 ##    Scripture reference, or one whose Bible is not accessible; or, when the
-##    player's facts are given, a page never viewed or a passage in a chapter never
-##    read; or a location that is not an accessible map's pin, rejects the whole
-##    submission, even when the correct evidence is also present.
-## 2. Otherwise each solution is tried in authored order (OR). A solution matches
-##    when the submission contains all of its required pages, covers every verse of
-##    each required passage, and names its map and pin (AND). Coverage is by
-##    constituent verses: submitted passages are pooled, so a broader passage, or
-##    several passages together, satisfy a narrower requirement. Order and other
-##    accessible evidence do not matter.
-## 3. No match is an incorrect submission.
+##    player's facts are given, a page or view never looked at or a passage in a
+##    chapter never read; or a location that is not an accessible map's pin, rejects
+##    the whole submission, even when the correct evidence is also present.
+## 2. An identification that includes any of the case's competing evidence (another
+##    identification's page or view) is incorrect: it names a rival answer as well.
+## 3. Otherwise each solution is tried in authored order (OR). A solution matches
+##    when the submission contains all of its required pages and views, covers every
+##    verse of each required passage, and, for evidence_and_location, names its map
+##    and pin (AND). Coverage is by constituent verses: submitted passages are pooled,
+##    so a broader passage, or several passages together, satisfy a narrower
+##    requirement. Order and other accessible evidence do not matter; a place in an
+##    identification's findings is harmless extra (it is still checked in step 1).
+## 4. No match is an incorrect submission.
 
 
 enum Outcome { RESOLVED, INCORRECT, REJECTED }
@@ -32,6 +36,8 @@ class Verdict:
 	var solution_index := -1
 	## Why a REJECTED submission was refused (developer-facing diagnostics).
 	var problems: PackedStringArray = []
+	## Competing evidence that made an identification incorrect (developer-facing).
+	var competing: Array[StringName] = []
 
 	func is_resolved() -> bool:
 		return outcome == Outcome.RESOLVED
@@ -44,7 +50,7 @@ class Verdict:
 static func evaluate(inquiry: CaseData, evidence: Array, location: Dictionary,
 		content: LibraryLoader.Result, available: Dictionary, facts: ProgressState = null) -> Verdict:
 	var verdict := Verdict.new()
-	if inquiry.validation_type != CaseData.EVIDENCE_AND_LOCATION:
+	if inquiry.validation_type not in [CaseData.EVIDENCE_AND_LOCATION, CaseData.IDENTIFICATION]:
 		verdict.outcome = Outcome.REJECTED
 		verdict.problems.append("validation type \"%s\" is not supported." % inquiry.validation_type)
 		return verdict
@@ -55,6 +61,10 @@ static func evaluate(inquiry: CaseData, evidence: Array, location: Dictionary,
 		var problem := ""
 		if ScriptureCorpus.is_reference(reference):
 			problem = _passage_problem(reference, content, available, facts, verses)
+		elif (reference is String or reference is StringName) and str(reference).begins_with("view_"):
+			problem = _view_problem(reference, content, available, facts)
+			if problem.is_empty():
+				pages[StringName(reference)] = true
 		else:
 			problem = _page_problem(reference, content, available, facts)
 			if problem.is_empty():
@@ -68,8 +78,15 @@ static func evaluate(inquiry: CaseData, evidence: Array, location: Dictionary,
 		verdict.outcome = Outcome.REJECTED
 		return verdict
 
+	for competing in inquiry.competing_evidence:
+		if pages.has(competing):
+			verdict.competing.append(competing)
+	if not verdict.competing.is_empty():
+		verdict.outcome = Outcome.INCORRECT
+		return verdict
+
 	for i in inquiry.solutions.size():
-		if _matches(inquiry.solutions[i], pages, verses, location, content):
+		if _matches(inquiry.solutions[i], inquiry.needs_location(), pages, verses, location, content):
 			verdict.outcome = Outcome.RESOLVED
 			verdict.solution_index = i
 			return verdict
@@ -90,6 +107,20 @@ static func _page_problem(reference: Variant, content: LibraryLoader.Result, ava
 		return "evidence \"%s\" is in %s, which is not accessible." % [text, book_id]
 	if facts and not facts.encountered_evidence.has(StringName(text)):
 		return "evidence \"%s\" was never viewed." % text
+	return ""
+
+
+static func _view_problem(reference: Variant, content: LibraryLoader.Result, available: Dictionary, facts: ProgressState) -> String:
+	var text := str(reference)
+	if not ContentChecks.is_stable_id(text, "view"):
+		return "evidence \"%s\" is not a view ID." % text
+	var artifact_id := content.artifact_of_view(StringName(text))
+	if artifact_id == &"":
+		return "evidence \"%s\" is not a view of an artifact in this archive." % text
+	if not available.has(artifact_id):
+		return "evidence \"%s\" is a view of %s, which is not accessible." % [text, artifact_id]
+	if facts and not facts.encountered_evidence.has(StringName(text)):
+		return "evidence \"%s\" was never looked at." % text
 	return ""
 
 
@@ -129,12 +160,14 @@ static func _location_problem(location: Dictionary, content: LibraryLoader.Resul
 	return ""
 
 
-static func _matches(solution: CaseData.Solution, pages: Dictionary[StringName, bool], verses: Dictionary[StringName, bool],
-		location: Dictionary, content: LibraryLoader.Result) -> bool:
-	if location.is_empty():
-		return false
-	if StringName(location["map_id"]) != solution.map_id or StringName(location["pin_id"]) != solution.pin_id:
-		return false
+## `pages` holds the submitted page and view IDs.
+static func _matches(solution: CaseData.Solution, needs_location: bool, pages: Dictionary[StringName, bool],
+		verses: Dictionary[StringName, bool], location: Dictionary, content: LibraryLoader.Result) -> bool:
+	if needs_location:
+		if location.is_empty():
+			return false
+		if StringName(location["map_id"]) != solution.map_id or StringName(location["pin_id"]) != solution.pin_id:
+			return false
 	for evidence_id in solution.required_evidence:
 		if ScriptureCorpus.is_reference(evidence_id):
 			var corpus := content.scripture()

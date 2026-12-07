@@ -110,6 +110,7 @@ Rather than building dozens of locations, we invest deeply in **one evolving env
 | **Card Catalog** | Searchable index of the library's accumulated knowledge. | 
 | **Filing Cabinet** | Archived records and notes from previous investigations. | 
 | **Display Cabinet** | Physical archaeological artifacts (coins, pottery shards, inscriptions). | 
+| **Specimen Cabinet** | Beside the desk: a small glass-fronted cabinet where photographs and objects are kept, and where new ones are put when they arrive (Build 008; a first, minimal form of the display cabinet). |
 | **Calendar** | Tracks narrative progression, appointments, and incoming shipments. | 
 | **Office Door & Mail Slot** | Brings the outside world in via visitors, letters, and telegrams. | 
 | **Correspondence Tray** | Beside the desk, not on it: where letters wait, read or unread, until taken to the desk. | 
@@ -124,9 +125,17 @@ A passage becomes evidence only when the player chooses it. With an inquiry unde
 
 The demo inquiry that uses it, "The Road from Egypt", comes on the fourth day, a day after the professor's letter, so that each new thing has a day of its own. It needs a passage of Matthew, a page of a history of the Herods and a place on a sketch map of Palestine, and it is independent of the other two demo inquiries. Its reasoning and sources are in [demo_inquiry_road_from_egypt.md](demo_inquiry_road_from_egypt.md).
 
+### Looking Closely
+
+Some evidence has to be seen rather than read: a photograph and what is pencilled on the back of its mount, a carved token and its worn rim, a plate in a book of trade marks. Each is kept in the specimen cabinet, or lies on the desk like a book, and can be looked at closely whenever the intern likes, with or without an inquiry under way. Looking closely fills the screen with one face of the thing at a time: it can be enlarged to show fine detail that is genuinely in the picture (not a blurred enlargement), moved about, returned to the whole view, and turned over to its other faces. It opens again where it was left. Everything can be done with taps or clicks on large buttons; pinching, dragging and the mouse wheel are extras.
+
+The description beside it only says what anyone can see. Nothing (its name, a caption, a label, a tooltip) says what it is or which inquiry it belongs to; recognising it is the player's work. Looking is not collecting: a face becomes evidence only when the intern adds it to an inquiry's findings, and a face never looked at cannot be presented. A plate in a book is part of its page: it can be looked at closely in the same way, and collecting the page collects it.
+
+The demo inquiry that uses this, "The Grandmother's Token", comes on the fifth day with a small parcel. Its visitor wants to know where a carved wooden token came from; the answer is shown by matching the token's details against one of several similar plates, or against an old photograph already in the cabinet, and the other plates are plausible near-misses. It is independent of the other demo inquiries. Its reasoning is in [demo_inquiry_grandmothers_token.md](demo_inquiry_grandmothers_token.md).
+
 ### A Working Desk, Not a Display
 
-The desktop belongs to the player's research. Nothing fixed occupies it: no navigation hotspot, tray, telephone, lamp or decorative stationery may cover or intercept the usable surface. Fixed things (shelf, tray, telephone, calendar, window, door) stand around it, and their placement is provisional, to be rearranged with final artwork. Books and letters can be laid anywhere on the desk, stacked, moved, and put back in their home storage (the bookshelf, or the correspondence tray) with an explicit action that works with touch; dragging is an extra. Putting something away never loses what was learned from it. Whether a letter has been read is a fact about the letter, not about where it lies.
+The desktop belongs to the player's research. Nothing fixed occupies it: no navigation hotspot, tray, telephone, lamp or decorative stationery may cover or intercept the usable surface. Fixed things (shelf, tray, telephone, calendar, window, door) stand around it, and their placement is provisional, to be rearranged with final artwork. Books, letters, photographs and objects can be laid anywhere on the desk, stacked, moved, and put back in their home storage (the bookshelf, the correspondence tray or the specimen cabinet) with an explicit action that works with touch; dragging is an extra. Putting something away never loses what was learned from it. Whether a letter has been read is a fact about the letter, not about where it lies.
 
 ### Visitors, Consultations and the Telephone
 

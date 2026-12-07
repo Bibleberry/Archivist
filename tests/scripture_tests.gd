@@ -325,8 +325,8 @@ func _test_save_version5() -> void:
 	session.collect_evidence(ARTHUR, MT_2_22_23)
 	session.collect_evidence(ARTHUR, &"asv_psalms_23_1-3")
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == 5 and encoded["progress"]["encountered_scripture"] == ["asv_matthew_2_1-23", "asv_psalms_23_1-6"]
-		and encoded["workspace"]["reading_positions"][String(BIBLE)] == String(MT_2_22), "version 5 records the chapters read, in a stable order, and the Bible's place")
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["progress"]["encountered_scripture"] == ["asv_matthew_2_1-23", "asv_psalms_23_1-6"]
+		and encoded["workspace"]["reading_positions"][String(BIBLE)] == String(MT_2_22), "the save records the chapters read, in a stable order, and the Bible's place")
 	var text := JSON.stringify(encoded)
 	t._check(JSON.stringify(SaveCodec.encode(session)) == text, "encoding is deterministic")
 	var decoded := SaveCodec.decode(JSON.parse_string(text), _library)
@@ -721,8 +721,8 @@ func _test_build006_save_in_office() -> void:
 	await t._frames(2)
 	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
-	t._check(written is Dictionary and written["save_version"] == 5 and written["progress"]["encountered_scripture"] == []
-		and backup is Dictionary and backup["save_version"] == 4, "the first save writes version 5, with nothing read, keeping the Build 006 file as the backup")
+	t._check(written is Dictionary and written["save_version"] == SaveCodec.SAVE_VERSION and written["progress"]["encountered_scripture"] == []
+		and backup is Dictionary and backup["save_version"] == 4, "the first save writes the current version, with nothing read, keeping the Build 006 file as the backup")
 	office.reader.close()
 	await t._frames(2)
 	t._check(office.shelf_view.is_open() and office.shelf_view.shown_books().has(BIBLE) and not office.shelf_view.spine_for(BIBLE).is_on_desk(),

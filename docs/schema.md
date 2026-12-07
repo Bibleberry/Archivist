@@ -1,6 +1,6 @@
 # Archivist — Content Schema Specification
 
-> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5), characters (§6), cases (§7, a supported subset), one-shot events (§8) and the library manifest (§10) have loaders with validation in `engine/`. Availability predicates, explicit case unlocks, days and the shared effect vocabulary (§8) are implemented, as is the reachability check (§9.2). Scripture (§2, the complete 1901 ASV, Build 007) is implemented; artifacts (§4) are not yet.
+> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5), characters (§6), cases (§7, a supported subset), one-shot events (§8) and the library manifest (§10) have loaders with validation in `engine/`. Availability predicates, explicit case unlocks, days and the shared effect vocabulary (§8) are implemented, as is the reachability check (§9.2). Scripture (§2, the complete 1901 ASV, Build 007) is implemented, and so are artifacts (§4: photographs, illustrations and objects with several authored views, Build 008), page illustrations with captions (§3) and the `identification` validation type (§7).
 >
 > **Format:** JSON (UTF-8)
 >
@@ -127,37 +127,63 @@ Implemented Scripture volume (Build 007): `type: "scripture_volume"` with `editi
 
 Implemented home storage (Build 005, `engine/book_loader.gd`): optional `storage` names where a resource is kept when it is not on the desk. `reference_book`, `field_journal` and `museum_catalog` are kept on the `"bookshelf"`; a `letter` in `"correspondence"` (the tray beside the desk); a `newspaper_clipping` on the bookshelf unless authored as correspondence. The first allowed storage is the default; any other combination is an error. `shelf_location: "desk"` means a resource available from the start begins on the desk; it is refused on a resource that arrives later (it is delivered to its storage) and correspondence takes no other `shelf_location`. A letter is never shown as a shelf spine. Letters keep the same reading, page and evidence contract as books.
 
+Implemented page illustrations (Build 008): a page's `illustration` is `null` or an imported Texture2D under `res://assets/` (rendered at high resolution and imported with mipmaps, so it can be enlarged), and an optional `caption` is its printed caption; a caption on a page without an illustration is an error. The reader shows the picture between the heading and the text, with the caption and a **Look closely** button that opens it in the same inspection view as artifacts (zoom, pan, fit). The illustration is part of its page: collecting the page collects what it shows, and looking at it closely records nothing of its own.
+
+```json
+{
+  "id": "page_demo_marks_mill",
+  "page_number": 4,
+  "heading": "The Mill at Northfold",
+  "body": "…",
+  "illustration": "res://assets/illustrations/marks_mill.png",
+  "caption": "Plate III. The Northfold mill tally, face.",
+  "linked_scripture": []
+}
+```
+
 ## 4. Artifacts (`content/artifacts/`)
 
 An artifact may have visible properties and separately authored historical identification. The player-facing description and artwork must not reveal the hidden answer unless the player has established it. Attributes support optional authoring analysis; they are not a universal identification mechanism.
 
+### As implemented (Build 008, `engine/artifact_loader.gd`)
+
+An artifact is a flat visual document (`photograph`, `illustration`) or a physical specimen (`object`), seen through one or more authored **views**. A view is one face (a photograph's front, the back of its mount; a carved object's front and back) with its own artwork. Its stable `view_…` ID is the evidence unit, as a page is for a book; view IDs are unique across the library.
+
 ```json
 {
   "schema_version": 1,
-  "id": "artifact_coin_antipas_01",
-  "name": "Unidentified Bronze Coin",
-  "identified_name": "Bronze Coin of Herod Antipas",
-  "provenance": {
-    "kind": "fictional_in_world",
-    "editorial_status": "illustrative_unverified"
-  },
-  "artwork": null,
-  "magnified_artwork": null,
+  "id": "artifact_demo_wooden_token",
+  "type": "object",
+  "title": "Wooden token",
+  "description": "A round token of dark wood, a little larger than a crown piece and worn smooth by handling. A wheel is carved on one face.",
+  "origin": "Came by post in a small parcel, wrapped in tissue.",
+  "storage": "specimen_cabinet",
   "unlocked_by_default": false,
-  "description": "A worn bronze coin. No human portrait is visible.",
-  "attributes": {
-    "category": "coin",
-    "metal": "bronze",
-    "script": "greek",
-    "portrait": "none",
-    "iconography": "palm_branch",
-    "title_inscription": "tetrarch"
-  },
-  "tags": ["coin", "bronze"]
+  "views": [
+    {"id": "view_demo_wooden_token_front", "label": "Front",
+     "artwork": "res://assets/artifacts/wooden_token_front.png",
+     "thumbnail": "res://assets/artifacts/wooden_token_front_thumb.png", "transcription": ""},
+    {"id": "view_demo_wooden_token_back", "label": "Back",
+     "artwork": "res://assets/artifacts/wooden_token_back.png",
+     "thumbnail": "res://assets/artifacts/wooden_token_back_thumb.png", "transcription": ""}
+  ],
+  "authoring": {"notes": "Identification and alternatives: docs/demo_inquiry_grandmothers_token.md"},
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo",
+                 "notes": "Original placeholder artwork; rights in assets/artifacts/README.md."},
+  "tags": ["demo", "object"]
 }
 ```
 
-The example is not an authenticated identification of a particular historical coin. Compare actual visible clues, inscriptions and source records before authoring a real inquiry. Similar attributes can be intentional; only a specific inquiry's evidence and permitted conclusions determine whether ambiguity is a defect.
+- Required: `schema_version`, `id` (`artifact_`), `type` (`photograph`, `illustration` or `object`), a non-empty neutral `title`, and a non-empty `views` array. An `object` has at least two views: a thing held in the hand is seen from more than one side.
+- Optional player-facing text, all neutral: `description` (what is plainly visible), `origin` (how it came to the office). They must never name the identification.
+- `storage` is `"specimen_cabinet"` (the default and, in this build, the only storage for artifacts). `unlocked_by_default` as for books (§8); a later artifact arrives through `unlock_items` and goes to the cabinet.
+- Each view: `id` (`view_`), a neutral `label` naming the face ("Front", "Back"), `artwork` and `thumbnail` (each `null` for a placeholder or an imported Texture2D under `res://assets/`), and optional `transcription`: in-world writing on that face given as text (for example a pencilled note), not a description or an answer.
+- `authoring` is an optional object for the author's own records; it is validated as an object and never displayed. `provenance` and `tags` follow the book convention; the provenance should record the art's source and rights.
+- Any other field is an error and the artifact is not loaded, so unsupported ideas (hotspots, measurements, 3D) are never silently ignored.
+- **Art.** The artwork is what the player inspects closely, so it is a high-resolution image (about 2400–3000 pixels on the long side in the demo) imported with mipmaps; the inspection view limits zoom to at most two screen pixels per artwork pixel, so enlarging shows real detail, never a stretched thumbnail. The thumbnail (about 320 pixels) is what the desk, the cabinet and the findings show; the large artwork is loaded only while inspecting. File names, like labels, must not give the answer away.
+- **Adding another artifact** is a content and asset task: the JSON file, its images under `res://assets/`, a manifest entry (§10) and, if it arrives later, an event or success effect that unlocks it. No code changes. `--artifact=res://…json` opens the office with just that artifact in the cabinet, without saving, for checking its art and views.
+
+Looking is not collecting: inspecting a face records it as seen (so it can be collected, §7) and remembers the face and framing for next time; it adds nothing to any findings.
 
 ## 5. Maps (`content/maps/`)
 
@@ -275,20 +301,34 @@ Only the selected accepted solution establishes its specified relationship IDs. 
 
 The Matthew example explicitly includes verse 23, where the settlement is identified, rather than making verse 22 alone prove Nazareth. Its historical reference is a fictional example requiring factual verification. The first actual prototype may choose a different question.
 
-Potential future validation types (not implemented requirements): `evidence_pair`, `artifact_identification`, `chronology_order`, and others justified by gameplay.
+Potential future validation types (not implemented requirements): `evidence_pair`, `chronology_order`, and others justified by gameplay. A first identification type is implemented (below).
 
 Implemented (`engine/case_loader.gd`, `engine/inquiry_validator.gd`). The loader accepts only what this build can run and reports everything else; a case with errors is not loaded:
 
 - Fields: `schema_version`, `id` (`case_`), `title`, `visitor_id` (`char_`), `delivery_method`, optional `availability`, `task_summary`, `opening_dialogue`, optional `waiting_dialogue` (what the visitor says while the inquiry is open), optional `doorway_dialogue` (Build 006: a brief greeting and request spoken on the threshold at the first visit, before they are invited in; the question itself stays in `opening_dialogue`, told once seated; without it the doorway uses a generic line), `validation`, optional `hints`, `on_success`, `on_failure`, optional `provenance` and `tags`. Any other field is an error ("… is not supported in this build"), as are unknown fields inside `availability`, solutions and `on_success`.
 - `delivery_method`: `"visitor"` only. The case's visitor comes to the office door; the inquiry is received once, when the player accepts it.
 - `availability` is the predicate of §8. Without it the case is eligible only through an explicit `unlock_cases` effect; `{}` makes it eligible at once. `min_day` is a positive integer, `required_resolved_cases` must name loaded cases and `required_flags` uses snake_case flag names with boolean, number or string values. Unknown predicate fields are errors.
-- `validation.type`: `"evidence_and_location"` only. `required_evidence` lists book page IDs (`page_…`) and canonical Scripture passages (`asv_…`, §2), each once; mixed evidence is allowed. A Scripture reference must be canonically written (the case loader checks the form; the library checks it against the edition), the library must have a Bible, and the passage may not include a verse the edition omits. `location` needs both `map_id` and `pin_id`. `establish_connections` are `connection_` IDs.
+- `validation.type`: `"evidence_and_location"` or `"identification"` (Build 008, below). `required_evidence` lists book page IDs (`page_…`), artifact view IDs (`view_…`, §4) and canonical Scripture passages (`asv_…`, §2), each once; mixed evidence is allowed. A Scripture reference must be canonically written (the case loader checks the form; the library checks it against the edition), the library must have a Bible, and the passage may not include a verse the edition omits. For `evidence_and_location`, `location` needs both `map_id` and `pin_id`. `establish_connections` are `connection_` IDs.
+- `identification` (Build 008) is the smallest non-geographical contract: what something is, or whose mark it bears, shown by evidence alone. Its solutions have `required_evidence` and optional `establish_connections`, and no `location` (one is an error). The validation may add `competing_evidence`: page and view IDs that each support a *rival* identification (the plausible alternatives). None may also be required by a solution. Presenting any of them is naming another answer as well, so the submission is incorrect rather than "extra evidence". There is no free-text answer and no attribute matching: the authored evidence combinations are the whole contract.
+
+  ```json
+  "validation": {
+    "type": "identification",
+    "solutions": [
+      {"required_evidence": ["view_demo_wooden_token_front", "page_demo_marks_mill"],
+       "establish_connections": ["connection_demo_token_is_northfold_mill_tally"]},
+      {"required_evidence": ["view_demo_wooden_token_back", "page_demo_marks_mill"],
+       "establish_connections": ["connection_demo_token_is_northfold_mill_tally"]}
+    ],
+    "competing_evidence": ["page_demo_marks_carriers", "page_demo_marks_ferry", "page_demo_marks_market"]
+  }
+  ```
 - `hints`: `{tier, text}` with unique positive tiers, shown in tier order and only when the player asks.
-- `on_success`: `dialogue` (required) plus the effect vocabulary of §8: `unlock_items` (book or map IDs), `unlock_cases` (case IDs, not the case itself) and `set_flags`. `on_failure.dialogue` is required and should be non-revealing.
+- `on_success`: `dialogue` (required) plus the effect vocabulary of §8: `unlock_items` (book, map or artifact IDs), `unlock_cases` (case IDs, not the case itself) and `set_flags`. `on_failure.dialogue` is required and should be non-revealing.
 
-Submission rules as implemented: every submitted reference is checked first, and any malformed, unknown or inaccessible page, any malformed, reversed, non-canonical or nonexistent Scripture reference, a passage when the Bible is not accessible, a page never viewed or a passage from a chapter never read, or an unknown or inaccessible map/pin, **rejects** the submission even beside correct evidence. Otherwise solutions are tried in authored order (OR); the first whose evidence is all present (AND, any order, extras allowed: pages by exact ID, Scripture by verse coverage, §2) with the same map and pin resolves the case. A rejected or incorrect submission keeps the inquiry open and the findings unchanged, and gives `on_failure.dialogue`. Resolution records the case, only the matched solution's connections, and the success effects, once.
+Submission rules as implemented: every submitted reference is checked first, and any malformed, unknown or inaccessible page or artifact view, a view never looked at, any malformed, reversed, non-canonical or nonexistent Scripture reference, a passage when the Bible is not accessible, a page never viewed or a passage from a chapter never read, or an unknown or inaccessible map/pin, **rejects** the submission even beside correct evidence. Otherwise, for an identification, any competing evidence makes it incorrect. Then solutions are tried in authored order (OR); the first whose evidence is all present (AND, any order, extras allowed: pages and views by exact ID, Scripture by verse coverage, §2) with the same map and pin (for `evidence_and_location`) resolves the case. A valid place added to an identification's findings is a harmless extra. A rejected or incorrect submission keeps the inquiry open and the findings unchanged, and gives `on_failure.dialogue`. Resolution records the case, only the matched solution's connections, and the success effects, once.
 
-Pages can be added to findings only after they have been viewed, a Scripture passage only from a chapter opened in the Bible, and a place only after it has been inspected on the map, so every submission is one the interface can produce. Findings, hints and status are kept per case: several inquiries can be open at once, the same page or passage may be collected for more than one of them, overlapping passages are separate findings, and a submission is always judged by the case it is made to. The demo inquiries' intended reasoning is documented in [demo_inquiry.md](demo_inquiry.md), [demo_inquiry_honest_measure.md](demo_inquiry_honest_measure.md) and [demo_inquiry_road_from_egypt.md](demo_inquiry_road_from_egypt.md).
+Pages can be added to findings only after they have been viewed, an artifact's face only after it has been looked at (while the artifact is available), a Scripture passage only from a chapter opened in the Bible, and a place only after it has been inspected on the map, so every submission is one the interface can produce. Findings, hints and status are kept per case: several inquiries can be open at once, the same page or passage may be collected for more than one of them, overlapping passages are separate findings, and a submission is always judged by the case it is made to. The demo inquiries' intended reasoning is documented in [demo_inquiry.md](demo_inquiry.md), [demo_inquiry_honest_measure.md](demo_inquiry_honest_measure.md) and [demo_inquiry_road_from_egypt.md](demo_inquiry_road_from_egypt.md) and [demo_inquiry_grandmothers_token.md](demo_inquiry_grandmothers_token.md).
 
 ## 8. Availability, Events and Progression (`content/events/`)
 
@@ -320,7 +360,7 @@ The referenced letter must exist in a real package. Both case success and delive
 - **Predicates.** `min_day`, `required_resolved_cases` and `required_flags`, all of which must hold; any other field is an error. An empty predicate holds at once.
 - **Eligibility.** A case is eligible when it has been explicitly unlocked (an `unlock_cases` effect) or its predicate holds. Eligible is not received. Explicit unlocks are saved until receipt.
 - **Visits (Build 005).** Visitor presence is separate from inquiry state. At each checkpoint below, every eligible visitor case not yet received and not already visiting becomes *expected* (`arriving`); once expected, it stays so even if its predicate later stops holding. The office presents one arrival at a time, first come first served, and only at the desk; the knock makes the visitor *at the door*. Answering the door (Build 006) opens the doorway, which changes nothing; inviting them in seats them (*seated*, one at a time). At the initial consultation the player takes on the inquiry (it is received, the visitor's contact becomes known, and they go home) or says "Not now". Asking a first-time visitor to come another time, from the doorway or the chair, makes the case *deferred*: the visit ends, the contact becomes known, and the case is listed in `deferred_cases` until it is received. A deferred case is not expected again on its own; a telephone call (an initial consultation request) makes it expected once, and it is still not received until taken on in the chair. An open inquiry's visitor is *away* (no visit record) until the player asks them back by telephone, which makes them expected again; a request while they are expected, at the door or seated changes nothing, and resolved inquiries, or questions never heard and never deferred, are not offered. A returning visitor asked at the door to come another time goes home with the inquiry open and callable. At a return consultation, presenting findings (right, wrong or empty) or "Not yet" ends the visit. Saved: the ordered visit records, the deferred cases (save version 4) and the known contacts; nothing about the transient window and knock presentation, which simply starts again after a restart.
-- **Effects.** Case `on_success` and event `effects` share one vocabulary: `unlock_items`, `unlock_cases`, `set_flags`. Unlocked books and maps never become unavailable again. A resource that arrives later goes to its home storage (shelf or tray), not the desk, and the office says where. An available resource that is not a default and has never been opened is *unread* (shown as **New** for books, **Unread** for letters), wherever it lies.
+- **Effects.** Case `on_success` and event `effects` share one vocabulary: `unlock_items`, `unlock_cases`, `set_flags`. Unlocked books, maps and artifacts never become unavailable again. A resource that arrives later goes to its home storage (shelf, tray or specimen cabinet), not the desk, and the office says where. An available resource that is not a default and has never been opened (for an artifact, never looked at) is *unread* (shown as **New** for books and artifacts, **Unread** for letters), wherever it lies.
 - **Events.** A file under `content/events/` with exactly `schema_version`, `id` (`event_`), `availability` (required), `effects` (required, non-empty) and optional `arrival_notice` (a short line shown when it happens; it should say what arrived, not why it matters), `provenance` and `tags`. Anything else, such as a delay, repeat or chance, is reported as unsupported and the event is not loaded.
 - **Processing.** At three checkpoints only (when a session starts, after a day advance, after a resolution) the session repeatedly applies the first eligible, unapplied event in manifest order until none is left. Each event applies at most once, so processing always ends, and the same history always applies the same events in the same order. Applied event IDs are saved; nothing is delivered twice, including across restarts.
 
@@ -338,7 +378,7 @@ The referenced letter must exist in a real package. Both case success and delive
 
 Introduce validation alongside the implemented content surface, not as a separate upfront software project.
 
-Implemented: structural and referential checks in the loaders, and the reachability check in `engine/progression_check.gd`, run whenever a library loads. It explores every progression the rules allow (advance a day, or resolve any expected case whose solution's books and map are available at that moment; events apply as in the game), capping days at the largest authored `min_day`. As in the game, a case becomes expected when it is eligible at a checkpoint and stays receivable afterwards. Build 004 instead required a case to be eligible when it was resolved, which wrongly reported a case such as: eligible only while a flag is set, the flag cleared by a day 2 event, the solution's book delivered on day 3 (its visitor came on day 1, so it is reachable). That example is in `tests/office_tests.gd`. A case whose predicate never holds at any checkpoint is still reported. It reports, with the reason and what is missing: books and maps that never become available (and which unlocker can never happen); cases that can never become eligible (an unmet predicate, a flag nothing sets, no explicit unlock); cases none of whose solutions can be reached (a resource only the case itself unlocks, or one that arrives only after the case is resolved); and events that can never happen. A cycle with an independent way in is not reported.
+Implemented: structural and referential checks in the loaders, and the reachability check in `engine/progression_check.gd`, run whenever a library loads. It explores every progression the rules allow (advance a day, or resolve any expected case whose solution's books, artifacts and map (if it needs a place) are available at that moment; events apply as in the game), capping days at the largest authored `min_day`. As in the game, a case becomes expected when it is eligible at a checkpoint and stays receivable afterwards. Build 004 instead required a case to be eligible when it was resolved, which wrongly reported a case such as: eligible only while a flag is set, the flag cleared by a day 2 event, the solution's book delivered on day 3 (its visitor came on day 1, so it is reachable). That example is in `tests/office_tests.gd`. A case whose predicate never holds at any checkpoint is still reported. It reports, with the reason and what is missing: books, maps and artifacts that never become available (and which unlocker can never happen); cases that can never become eligible (an unmet predicate, a flag nothing sets, no explicit unlock); cases none of whose solutions can be reached (a resource only the case itself unlocks, or one that arrives only after the case is resolved); and events that can never happen. A cycle with an independent way in is not reported.
 
 1. **Structural and referential integrity:** reject malformed supported records, duplicate IDs in their respective scopes, missing pages/range verses, unknown validation types, unresolved required references and non-null missing assets. Validate normalized map coordinates and one-shot event identities. Check actual export inclusion separately.
 2. **Reachability:** use availability rules, starting resources, day progression and possible success effects to check whether mandatory content and at least one intended solution per reachable inquiry can become accessible. Detect mutually dependent locks with no independent entry path; a cycle with another valid path is not necessarily broken. A branching story need not expose every case in every run. Report assumptions and review branches manually until richer analysis is justified.
@@ -349,7 +389,7 @@ Only public-safe examples belong in this public repository. Production puzzle da
 
 ## 10. Library Manifest (`content/library.json`)
 
-An explicit list of the books, maps, characters, cases and events present in the office. It is not a catalog or availability system: it names each record's expected stable ID and the file holding it.
+An explicit list of the books, maps, artifacts, characters, cases and events present in the office. It is not a catalog or availability system: it names each record's expected stable ID and the file holding it.
 
 ```json
 {
@@ -375,7 +415,7 @@ An explicit list of the books, maps, characters, cases and events present in the
 - The file at `path` must declare the listed `id`. A mismatch is an error and that resource is not shown; a wrong path never silently substitutes other material.
 - Invalid or missing entries are reported together. Valid entries still load, so one broken file does not hide the rest of the office.
 - Order is presentation order (shelf order). A book's `shelf_location` decides where it starts: `"desk"` puts it on the desk, any other value on the bookshelf.
-- `characters`, `cases` and `events` are optional lists in the same form. Event order is processing order (§8). `content_version` is an optional string recorded in saves; the library `id` must match a save's `library_id` for the save to load.
+- `artifacts` (Build 008), `characters`, `cases` and `events` are optional lists in the same form. Artifact order is cabinet order. Event order is processing order (§8). `content_version` is an optional string recorded in saves; the library `id` must match a save's `library_id` for the save to load.
 - `unlocked_by_default` is honoured (§8). Several maps may be listed (Build 007): the wall shows the one last looked at (at first, the first available), and the map view offers "Next map".
 - At most one `scripture_volume` (§2, §3); a second is reported and not loaded.
-- Cross-file checks: page IDs are unique across all books (a later book reusing one is not loaded); a case's visitor, evidence pages and Scripture passages (which need the library's Bible), map and pin, and the items, cases and resolved cases named by its predicate and effects must exist (otherwise the case is not loaded); the same applies to an event's predicate and effects; the reachability check (§9) then reports anything that can never become available, eligible, solvable or happen.
+- Cross-file checks: page IDs are unique across all books (a later book reusing one is not loaded), and view IDs across all artifacts (likewise); a case's visitor, evidence pages, views and Scripture passages, competing evidence (which need the library's Bible), map and pin, and the items, cases and resolved cases named by its predicate and effects must exist (otherwise the case is not loaded); the same applies to an event's predicate and effects; the reachability check (§9) then reports anything that can never become available, eligible, solvable or happen.

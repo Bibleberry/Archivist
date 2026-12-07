@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "artifact_test_card",
+  "type": "illustration",
+  "title": "Printed card",
+  "description": "A test card: an illustration with a single face, added as content only.",
+  "unlocked_by_default": false,
+  "views": [
+    {
+      "id": "view_test_card_face",
+      "label": "Face",
+      "artwork": "res://assets/illustrations/marks_market.png",
+      "thumbnail": null
+    }
+  ],
+  "provenance": {"kind": "test_fixture"},
+  "tags": ["test"]
+}

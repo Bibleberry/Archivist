@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 5 and reads versions 1 to 5.
+## Save-format policy: this build writes version 6 and reads versions 1 to 6.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 5 save. Nothing is
-## written while loading; the next autosave writes version 5, and the older file
+## functions; the result is then validated like any version 6 save. Nothing is
+## written while loading; the next autosave writes version 6, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -39,6 +39,11 @@ extends RefCounted
 ##   Bible itself is available by default, so the session makes it available to the
 ##   migrated game like any resource added to the content after a save; it starts on
 ##   the bookshelf, unopened, with no reading position.
+## - `migrate_v5()` (Build 007, before artifacts): no artifact has been inspected
+##   (`workspace.inspections` is empty), and each desk entry's `book_id` is renamed
+##   `resource_id`, because an entry can now also name an artifact. Artifacts available
+##   by default are added by the session like any new default resource, in the
+##   specimen cabinet and not yet looked at; later ones arrive through their events.
 ## Every other field, stable ID, finding and desk position is kept as it was.
 ##
 ## Invariants checked: resolved cases were received; received cases could have been
@@ -56,9 +61,11 @@ extends RefCounted
 ## it returns to are a possible combination (see GameSession.view_problem): a visitor
 ## view shows the seated visitor, a doorway view someone at the door; chapters read
 ## are whole chapters of the available Bible; Scripture in findings is a canonical
-## passage in a chapter that was read; the Bible's reading position is one verse.
+## passage in a chapter that was read; the Bible's reading position is one verse;
+## an artifact's face in findings, its remembered face and its framing name a face of
+## an available artifact that was looked at.
 
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
@@ -66,8 +73,9 @@ const PROGRESS_KEYS: PackedStringArray = [
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
-	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view",
+	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections",
 ]
+const RESOURCE_PREFIXES: PackedStringArray = ["book", "map", "artifact"]
 
 enum Status { OK, INVALID, NEWER_VERSION, OTHER_CONTENT }
 
@@ -122,8 +130,20 @@ static func encode(session: GameSession) -> Dictionary:
 		visits.append({"case_id": String(case_id), "stage": String(progress.visits[case_id])})
 	var desk: Array = []
 	for entry in workspace.desk:
-		desk.append({"book_id": String(entry.book_id), "on_desk": entry.on_desk,
+		desk.append({"resource_id": String(entry.resource_id), "on_desk": entry.on_desk,
 			"x": snappedf(entry.position.x, 0.0001), "y": snappedf(entry.position.y, 0.0001)})
+	var inspections := {}
+	var faces := workspace.faces()
+	var frames := workspace.frames()
+	for artifact_id in _sorted(faces.keys()):
+		var framed := {}
+		var artifact := session.content.artifact(StringName(artifact_id))
+		for candidate in (artifact.views if artifact else []):
+			var frame: WorkspaceState.ViewFrame = frames.get(candidate.id)
+			if frame:
+				framed[String(candidate.id)] = {"zoom": snappedf(frame.zoom, 0.0001),
+					"x": snappedf(frame.center.x, 0.0001), "y": snappedf(frame.center.y, 0.0001)}
+		inspections[artifact_id] = {"view": String(faces[StringName(artifact_id)]), "frames": framed}
 
 	return {
 		"save_version": SAVE_VERSION,
@@ -155,6 +175,7 @@ static func encode(session: GameSession) -> Dictionary:
 			"desk": desk,
 			"open_view": {"kind": String(workspace.open_view), "id": String(workspace.open_view_id),
 				"from": String(workspace.open_view_from)},
+			"inspections": inspections,
 		},
 	}
 
@@ -196,6 +217,8 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v3(root)
 	if int(root["save_version"]) == 4:
 		root = migrate_v4(root)
+	if int(root["save_version"]) == 5:
+		root = migrate_v5(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
@@ -306,6 +329,24 @@ static func migrate_v4(root: Dictionary) -> Dictionary:
 	return data
 
 
+## Converts a version 5 save (Build 007) to version 6. Pure and deterministic: the
+## input is not modified. Build 007 had no artifacts, so none was inspected; desk
+## entries keep their place and order, under the key that now names any resource.
+static func migrate_v5(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 6
+	var workspace: Variant = data.get("workspace")
+	if workspace is Dictionary:
+		workspace["inspections"] = {}
+		var desk: Variant = workspace.get("desk")
+		if desk is Array:
+			for entry: Variant in desk:
+				if entry is Dictionary and (entry as Dictionary).has("book_id") and not (entry as Dictionary).has("resource_id"):
+					entry["resource_id"] = entry["book_id"]
+					(entry as Dictionary).erase("book_id")
+	return data
+
+
 ## Whether Build 004 showed this unreceived visitor case at the door: explicitly
 ## unlocked, or its predicate held for the saved day, resolutions and flags.
 static func _was_at_door_v2(inquiry: CaseData, progress: Dictionary) -> bool:
@@ -333,18 +374,24 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 	else:
 		progress.day = int(day)
 
-	for resource_id in _ids(data, "available_resources", ["book", "map"], errors):
+	for resource_id in _ids(data, "available_resources", RESOURCE_PREFIXES, errors):
 		if not content.has_resource(resource_id):
 			errors.append("available resource \"%s\" is not in this content." % resource_id)
 		progress.available_resources[resource_id] = true
-	for resource_id in _ids(data, "encountered_resources", ["book", "map"], errors):
+	for resource_id in _ids(data, "encountered_resources", RESOURCE_PREFIXES, errors):
 		if not progress.available_resources.has(resource_id):
 			errors.append("encountered resource \"%s\" is not available." % resource_id)
 		progress.encountered_resources[resource_id] = true
-	for page_id in _ids(data, "encountered_evidence", ["page"], errors):
-		if not progress.available_resources.has(content.book_of_page(page_id)):
-			errors.append("encountered page \"%s\" is not a page of an available book." % page_id)
-		progress.encountered_evidence[page_id] = true
+	for evidence_id in _ids(data, "encountered_evidence", ["page", "view"], errors):
+		if String(evidence_id).begins_with("view_"):
+			var artifact_id := content.artifact_of_view(evidence_id)
+			if not progress.available_resources.has(artifact_id):
+				errors.append("face \"%s\" that was looked at is not a face of an available artifact." % evidence_id)
+			elif not progress.encountered_resources.has(artifact_id):
+				errors.append("face \"%s\" was looked at, but %s is not recorded as inspected." % [evidence_id, artifact_id])
+		elif not progress.available_resources.has(content.book_of_page(evidence_id)):
+			errors.append("encountered page \"%s\" is not a page of an available book." % evidence_id)
+		progress.encountered_evidence[evidence_id] = true
 
 	_decode_scripture_read(data.get("encountered_scripture"), content, progress, errors)
 
@@ -592,20 +639,22 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 	else:
 		var seen: Dictionary[StringName, bool] = {}
 		for entry: Variant in desk:
-			var valid: bool = entry is Dictionary and entry.get("book_id") is String and entry.get("on_desk") is bool \
-				and ContentChecks.is_number(entry.get("x")) and ContentChecks.is_number(entry.get("y"))
+			var valid: bool = entry is Dictionary and (entry as Dictionary).size() == 4 and entry.get("resource_id") is String \
+				and entry.get("on_desk") is bool and ContentChecks.is_number(entry.get("x")) and ContentChecks.is_number(entry.get("y"))
 			if not valid:
 				errors.append("desk entry %s is malformed." % ContentChecks.describe(entry))
 				continue
-			var book_id := StringName(entry["book_id"])
+			var resource_id := StringName(entry["resource_id"])
 			var at := Vector2(entry["x"], entry["y"])
-			if not progress.available_resources.has(book_id) or content.book(book_id) == null or seen.has(book_id):
-				errors.append("desk entry \"%s\" is not a distinct available book." % book_id)
+			if not progress.available_resources.has(resource_id) or not content.is_desk_resource(resource_id) or seen.has(resource_id):
+				errors.append("desk entry \"%s\" is not a distinct available book, letter or artifact." % resource_id)
 			elif at.x < 0.0 or at.x > 1.0 or at.y < 0.0 or at.y > 1.0:
-				errors.append("desk position of \"%s\" must be within 0..1." % book_id)
+				errors.append("desk position of \"%s\" must be within 0..1." % resource_id)
 			else:
-				seen[book_id] = true
-				workspace.desk.append(WorkspaceState.DeskEntry.new(book_id, entry["on_desk"], at))
+				seen[resource_id] = true
+				workspace.desk.append(WorkspaceState.DeskEntry.new(resource_id, entry["on_desk"], at))
+
+	_decode_inspections(data.get("inspections"), content, progress, workspace, errors)
 
 	var view: Variant = data.get("open_view")
 	var view_valid: bool = view is Dictionary and (view as Dictionary).size() == 3 \
@@ -619,14 +668,55 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 		var problem := GameSession.view_problem(kind, resource_id, from, content, progress)
 		if not problem.is_empty():
 			errors.append("open view %s is not possible: %s." % [ContentChecks.describe(view), problem])
-		elif kind in [WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_MAP, WorkspaceState.VIEW_VISITOR, WorkspaceState.VIEW_DOORWAY] \
-				or resource_id == &"":
+		elif kind in [WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_MAP, WorkspaceState.VIEW_VISITOR, WorkspaceState.VIEW_DOORWAY,
+				WorkspaceState.VIEW_ARTIFACT] or resource_id == &"":
 			workspace.open_view = kind
 			workspace.open_view_id = resource_id
 			workspace.open_view_from = from
 		else:
 			errors.append("open view %s names an ID, but that view shows none." % ContentChecks.describe(view))
 	return workspace
+
+
+## Inspections: for an available artifact that was looked at, the face last shown and
+## how each of its faces was framed. {artifact_id: {"view": view_id, "frames":
+## {view_id: {"zoom", "x", "y"}}}}, zoom 1..MAX_SAVED_ZOOM, centre 0..1.
+static func _decode_inspections(raw: Variant, content: LibraryLoader.Result, progress: ProgressState,
+		workspace: WorkspaceState, errors: PackedStringArray) -> void:
+	if not raw is Dictionary:
+		errors.append("workspace.inspections must be an object.")
+		return
+	for artifact_key: Variant in raw:
+		var artifact := content.artifact(StringName(artifact_key)) if artifact_key is String else null
+		var record: Variant = raw[artifact_key]
+		if artifact == null or not progress.encountered_resources.has(artifact.id):
+			errors.append("inspection of %s, which is not an available artifact that was looked at." % ContentChecks.describe(artifact_key))
+			continue
+		var valid: bool = record is Dictionary and (record as Dictionary).size() == 2 and record.get("view") is String \
+			and record.get("frames") is Dictionary
+		if not valid:
+			errors.append("inspection of \"%s\" must be {view, frames} (found %s)." % [artifact.id, ContentChecks.describe(record)])
+			continue
+		var face := StringName(record["view"])
+		if artifact.view(face) == null or not progress.encountered_evidence.has(face):
+			errors.append("inspection of \"%s\" shows %s, which is not one of its faces that was looked at." % [artifact.id, ContentChecks.describe(record["view"])])
+			continue
+		workspace.remember_face(artifact.id, face)
+		var frames: Dictionary = record["frames"]
+		for view_key: Variant in frames:
+			var frame: Variant = frames[view_key]
+			var framed: bool = view_key is String and artifact.view(StringName(view_key)) != null \
+				and progress.encountered_evidence.has(StringName(view_key))
+			var shaped: bool = frame is Dictionary and (frame as Dictionary).size() == 3 and ContentChecks.is_number(frame.get("zoom")) \
+				and ContentChecks.is_number(frame.get("x")) and ContentChecks.is_number(frame.get("y"))
+			if not framed:
+				errors.append("inspection of \"%s\" frames %s, which is not one of its faces that was looked at." % [artifact.id, ContentChecks.describe(view_key)])
+			elif not shaped or frame["zoom"] < 1.0 or frame["zoom"] > WorkspaceState.MAX_SAVED_ZOOM \
+					or frame["x"] < 0.0 or frame["x"] > 1.0 or frame["y"] < 0.0 or frame["y"] > 1.0:
+				errors.append("inspection frame of \"%s\" must be {zoom 1..%d, x 0..1, y 0..1} (found %s)." % [
+					view_key, int(WorkspaceState.MAX_SAVED_ZOOM), ContentChecks.describe(frame)])
+			else:
+				workspace.remember_frame(StringName(view_key), WorkspaceState.ViewFrame.new(frame["zoom"], Vector2(frame["x"], frame["y"])))
 
 
 static func _decode_findings(case_id: Variant, raw: Variant, content: LibraryLoader.Result, progress: ProgressState,
@@ -642,6 +732,9 @@ static func _decode_findings(case_id: Variant, raw: Variant, content: LibraryLoa
 		if ScriptureCorpus.is_reference(evidence_id):
 			if not progress.encountered_scripture.has(content.scripture().resolve(evidence_id).chapter_id()):
 				errors.append("findings for \"%s\" include %s, from a chapter that was never read." % [case_id, evidence_id])
+		elif String(evidence_id).begins_with("view_"):
+			if not progress.encountered_evidence.has(evidence_id):
+				errors.append("findings for \"%s\" include face \"%s\", which was never looked at." % [case_id, evidence_id])
 		elif not progress.encountered_evidence.has(evidence_id):
 			errors.append("findings for \"%s\" include page \"%s\", which was never viewed." % [case_id, evidence_id])
 		record.evidence.append(evidence_id)
@@ -662,7 +755,7 @@ static func _decode_findings(case_id: Variant, raw: Variant, content: LibraryLoa
 static func _evidence_list(raw: Variant, label: String, content: LibraryLoader.Result, errors: PackedStringArray) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	if not raw is Array:
-		errors.append("%s must be an array of page IDs and Scripture references." % label)
+		errors.append("%s must be an array of page IDs, view IDs and Scripture references." % label)
 		return ids
 	var corpus := content.scripture()
 	for value: Variant in raw:
@@ -671,8 +764,12 @@ static func _evidence_list(raw: Variant, label: String, content: LibraryLoader.R
 			if passage == null or not passage.is_valid() or StringName(value) != passage.id():
 				errors.append("%s contains %s, which is not a passage of this archive's Bible." % [label, ContentChecks.describe(value)])
 				continue
+		elif ContentChecks.is_stable_id(value, "view"):
+			if content.artifact_of_view(StringName(value)) == &"":
+				errors.append("%s contains %s, which is not a face of an artifact in this archive." % [label, ContentChecks.describe(value)])
+				continue
 		elif not ContentChecks.is_stable_id(value, "page"):
-			errors.append("%s contains %s, which is not a page ID or Scripture reference." % [label, ContentChecks.describe(value)])
+			errors.append("%s contains %s, which is not a page ID, view ID or Scripture reference." % [label, ContentChecks.describe(value)])
 			continue
 		if ids.has(StringName(value)):
 			errors.append("%s lists \"%s\" twice." % [label, value])

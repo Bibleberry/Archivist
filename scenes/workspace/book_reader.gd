@@ -11,6 +11,11 @@ extends Control
 ## is given. A line above the footer names the inquiry the page would go to, and,
 ## when more than one inquiry is open, offers "Switch inquiry" and says which other
 ## inquiries already have this page.
+##
+## A page with an illustration shows it between its heading and its text, with its
+## printed caption and a "Look closely" button (`illustration_requested`), which the
+## office answers with the inspection view. The picture belongs to the page: adding
+## the page to findings adds what it shows.
 
 signal page_changed(book_id: StringName, page_id: StringName)
 signal closed(book_id: StringName, page_id: StringName)
@@ -18,6 +23,8 @@ signal closed(book_id: StringName, page_id: StringName)
 signal collect_toggled(book_id: StringName, page_id: StringName)
 ## The player asked to put research towards the next open inquiry.
 signal switch_inquiry_requested
+## "Look closely" under the page's illustration.
+signal illustration_requested(book_id: StringName, page_id: StringName)
 
 const COLLECT_TEXT := "Add to findings"
 const COLLECTED_TEXT := "In findings: remove"
@@ -27,6 +34,8 @@ const MAX_PAGE_WIDTH := 980.0
 const EDGE_MARGIN := 16
 const BODY_FONT_SIZES: PackedInt32Array = [20, 24, 28, 32, 38]
 const DEFAULT_FONT_STEP := 2
+## Height of a page's illustration in the reader; "Look closely" shows it larger.
+const ILLUSTRATION_HEIGHT := 260.0
 
 var _book: BookData
 var _page_index := 0
@@ -34,6 +43,10 @@ var _font_step := DEFAULT_FONT_STEP
 var _inquiry_row: HBoxContainer
 var _inquiry_label: Label
 var _switch_button: Button
+var _illustration_box: VBoxContainer
+var _illustration: TextureRect
+var _caption: Label
+var _look_button: Button
 
 @onready var _frame: MarginContainer = %Frame
 @onready var _book_title: Label = %BookTitle
@@ -78,6 +91,51 @@ func _ready() -> void:
 	_collect_button.get_parent().add_sibling(_inquiry_row)
 	_collect_button.get_parent().get_parent().move_child(_inquiry_row, _collect_button.get_parent().get_index())
 	_inquiry_row.hide()
+	_build_illustration()
+
+
+func _build_illustration() -> void:
+	_illustration_box = VBoxContainer.new()
+	_illustration_box.name = "Illustration"
+	_illustration_box.add_theme_constant_override("separation", 6)
+	_heading.add_sibling(_illustration_box)
+	_illustration = TextureRect.new()
+	_illustration.name = "Picture"
+	_illustration.custom_minimum_size = Vector2(0, ILLUSTRATION_HEIGHT)
+	_illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_illustration.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_illustration_box.add_child(_illustration)
+	_caption = Label.new()
+	_caption.name = "Caption"
+	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_caption.add_theme_font_size_override("font_size", 18)
+	_caption.add_theme_color_override("font_color", Color(0.35, 0.22, 0.12))
+	_illustration_box.add_child(_caption)
+	_look_button = Button.new()
+	_look_button.name = "LookClosely"
+	_look_button.text = "Look closely"
+	_look_button.custom_minimum_size = Vector2(200, 56)
+	_look_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_look_button.pressed.connect(func() -> void:
+		if is_open():
+			illustration_requested.emit(_book.id, current_page().id))
+	_illustration_box.add_child(_look_button)
+	_illustration_box.hide()
+
+
+func illustration_button() -> Button:
+	return _look_button
+
+
+## Whether the current page shows an illustration.
+func has_illustration() -> bool:
+	return _illustration_box.visible
+
+
+func caption_text() -> String:
+	return _caption.text if _illustration_box.visible else ""
 
 
 ## Shows the book at the page with the given ID, or its first page if the ID is
@@ -202,6 +260,11 @@ func _refresh() -> void:
 	_heading.text = page.heading
 	_heading.visible = not page.heading.is_empty()
 	_body.text = page.body
+	_illustration_box.visible = not page.illustration.is_empty()
+	_illustration.texture = load(page.illustration) as Texture2D if not page.illustration.is_empty() else null
+	_caption.text = page.caption
+	_caption.visible = not page.caption.is_empty()
+	_look_button.accessibility_name = "Look closely at the illustration%s" % (": %s" % page.caption if not page.caption.is_empty() else "")
 	_page_label.text = "Page %d of %d" % [_page_index + 1, _book.page_count()]
 	_scroll.scroll_vertical = 0
 	_previous_button.disabled = _page_index == 0

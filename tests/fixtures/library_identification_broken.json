@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "library_test_identification",
+  "books": [
+    {"id": "book_demo_valley_marks", "path": "res://content/books/book_demo_valley_marks.json"}
+  ],
+  "maps": [],
+  "artifacts": [
+    {"id": "artifact_demo_mounted_photograph", "path": "res://content/artifacts/artifact_demo_mounted_photograph.json"}
+  ],
+  "characters": [
+    {"id": "char_demo_mabel_hurst", "path": "res://content/characters/char_demo_mabel_hurst.json"}
+  ],
+  "cases": [
+    {"id": "case_test_identify_bad_refs", "path": "res://tests/fixtures/case_test_identify_bad_refs.json"}
+  ]
+}

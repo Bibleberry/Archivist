@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "case_demo_grandmothers_token",
+  "title": "Grandmother's Token",
+  "visitor_id": "char_demo_mabel_hurst",
+  "delivery_method": "visitor",
+  "availability": {"min_day": 5},
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Invented visitor, object and marks; see docs/demo_inquiry_grandmothers_token.md for the reasoning path and alternatives."
+  },
+  "task_summary": "Mabel Hurst's grandmother kept a worn wooden token. Which of the valley's trades gave it out?",
+  "doorway_dialogue": "Good morning. I hope I'm not too early. I sent a little parcel up to the office by the post; it's mine, and I've come about it.",
+  "opening_dialogue": "My grandmother died in the spring, and among her things was that little wooden token in the parcel. Gran always said it was Grandad's, from when he drove for the carriers on the river road. There's a wheel on it, you see.\n\nBut my aunt says Grandad never drove a cart in his life. I should like to know properly: which trade gave this token out? Show me what on it tells you, and what you compared it with, so that I can show my aunt.",
+  "waiting_dialogue": "They gave me your message at the shop. Have you found out whose token it is? Show me what tells you.",
+  "validation": {
+    "type": "identification",
+    "solutions": [
+      {
+        "required_evidence": ["view_demo_wooden_token_front", "page_demo_marks_mill"],
+        "establish_connections": ["connection_demo_token_is_northfold_mill_tally"]
+      },
+      {
+        "required_evidence": ["view_demo_wooden_token_back", "page_demo_marks_mill"],
+        "establish_connections": ["connection_demo_token_is_northfold_mill_tally"]
+      },
+      {
+        "required_evidence": ["view_demo_wooden_token_front", "view_demo_mounted_photograph_front", "view_demo_mounted_photograph_back"],
+        "establish_connections": ["connection_demo_token_is_northfold_mill_tally"]
+      }
+    ],
+    "competing_evidence": ["page_demo_marks_carriers", "page_demo_marks_ferry", "page_demo_marks_market"]
+  },
+  "hints": [
+    {"tier": 1, "text": "A wheel at a glance is not the same as a wheel close up. Somewhere in the office there is a book of the valley's marks to compare it with, as closely as you can."},
+    {"tier": 2, "text": "Look along the rim of the carved wheel, as close as you can get, and turn the token over."}
+  ],
+  "on_success": {
+    "dialogue": "The mill at Northfold! So it was never a carrier's token at all, but a tally for grain left to be ground. Gran's people farmed up beyond Northfold before she married. She must have kept it from when she was a girl.\n\nMy aunt will be pleased to be right, and so am I to know. Thank you.",
+    "unlock_items": [],
+    "unlock_cases": [],
+    "set_flags": {"demo_helped_mabel_hurst": true}
+  },
+  "on_failure": {
+    "dialogue": "I'm not sure that's it. I'd want to see what on the token itself tells you, and what you compared it with. Shall we look again?"
+  }
+}

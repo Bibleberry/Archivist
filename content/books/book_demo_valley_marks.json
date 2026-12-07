@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_valley_marks",
+  "type": "reference_book",
+  "title": "Marks and Tallies of the Valley Trades",
+  "author": "Archivist demonstration text",
+  "year_published": 1911,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "An invented local handbook. The plates are original placeholder drawings made for Archivist (SVG sources in assets/illustrations/source/; see assets/illustrations/README.md)."
+  },
+  "shelf_location": "bookshelf_reference",
+  "cover_artwork": null,
+  "unlocked_by_default": true,
+  "tags": ["demo", "valley", "tokens", "marks"],
+  "pages": [
+    {
+      "id": "page_demo_marks_to_the_reader",
+      "page_number": 1,
+      "heading": "To the Reader",
+      "body": "Before coin was common in every pocket, the trades of the valley kept count with tokens and tallies of wood. A token was given in return for something left or paid for, and handed back when the business was done. Each house cut its own mark on the face.\n\nThe marks are often alike at a glance: there are several wheels among them. The plates that follow are drawn from tokens in good condition. Those that come to hand today are mostly worn, and should be compared with the plates closely, not by their general look.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_marks_carriers",
+      "page_number": 2,
+      "heading": "The Carriers of the River Road",
+      "body": "The carriers who worked the river road between the lake and Market Town gave a token for every parcel taken in, to be handed back when the parcel was collected. Their mark is a cart wheel of eight spokes, its iron tyre studded all round with nail-heads, as a carter's wheel was.\n\nOn the back each carter burnt his own mark with a hot iron, so that a lost parcel could be traced to the man who carried it. Carriers' tokens were kept in a purse, not hung up, and are seldom holed.",
+      "illustration": "res://assets/illustrations/marks_carriers.png",
+      "caption": "Plate I. The carriers' token, face.",
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_marks_ferry",
+      "page_number": 3,
+      "heading": "The Lake Ferry",
+      "body": "The ferry at Lake Harbour gave a token for each crossing paid for in advance. The mark is a boat with a single mast, riding over three waves.\n\nThe backs are plain, or carry the ferryman's initial cut with a knife.",
+      "illustration": "res://assets/illustrations/marks_ferry.png",
+      "caption": "Plate II. The ferry token, face.",
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_marks_mill",
+      "page_number": 4,
+      "heading": "The Mill at Northfold",
+      "body": "The mill at Northfold, below the northern farms, gave its customers a tally for grain left to be ground. The mark is the mill's own water-wheel: eight spokes, with paddles set all round the rim, standing over two waves for the mill-race.\n\nThe back of the tally was the miller's account. A notch was cut along the lower edge for each sack left, in groups of five, and the tally was holed so that it could hang on a string by the mill door until the flour was collected.",
+      "illustration": "res://assets/illustrations/marks_mill.png",
+      "caption": "Plate III. The Northfold mill tally, face.",
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_marks_market",
+      "page_number": 5,
+      "heading": "The Market Office",
+      "body": "The market office in Market Town gave a token to each seller who paid for a pitch on fair days. The mark is a balance with two pans.\n\nThe backs are stamped with the year. The tokens were called in at the end of each fair and burnt, so that few survive.",
+      "illustration": "res://assets/illustrations/marks_market.png",
+      "caption": "Plate IV. The market office token, face.",
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_marks_worn",
+      "page_number": 6,
+      "heading": "On Worn Marks",
+      "body": "A token carried for many years loses its finest work first. Nail-heads and paddles are small and stand proud of the rim, so they are rubbed down to little bumps; and shallow lines cut below a mark are often worn away almost entirely. At arm's length, two quite different wheels may look very like each other.\n\nLook along the rim in a good light and as closely as you can: a nail-head is round, a paddle is a short, square blade. And turn the token over. The back often tells as much as the face.",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

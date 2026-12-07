@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100">
+  <!-- Plate: a balance (the market office's mark).
+       Original placeholder artwork made for the Archivist repository (Build 008).
+       No third-party material; everything depicted is invented. -->
+  <rect width="1600" height="1100" fill="#f1e8d2"/>
+  <rect x="60" y="60" width="1480" height="980" fill="none" stroke="#2a2118" stroke-width="3"/>
+  <rect x="74" y="74" width="1452" height="952" fill="none" stroke="#2a2118" stroke-width="1.2"/>
+  <g stroke="#2a2118" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="800.0" y1="230.0" x2="800.0" y2="790.0" stroke-width="14"/>
+    <line x1="500.0" y1="310.0" x2="1100.0" y2="310.0" stroke-width="12"/>
+    <path d="M 680.0 790.0 L 920.0 790.0" stroke-width="16"/>
+    <line x1="520.0" y1="310.0" x2="430.0" y2="550.0" stroke-width="4"/>
+    <line x1="520.0" y1="310.0" x2="610.0" y2="550.0" stroke-width="4"/>
+    <path d="M 410.0 550.0 Q 520.0 640.0 630.0 550.0 Z" stroke-width="8" fill="#2a2118" fill-opacity="0.12"/>
+    <line x1="1080.0" y1="310.0" x2="990.0" y2="550.0" stroke-width="4"/>
+    <line x1="1080.0" y1="310.0" x2="1170.0" y2="550.0" stroke-width="4"/>
+    <path d="M 970.0 550.0 Q 1080.0 640.0 1190.0 550.0 Z" stroke-width="8" fill="#2a2118" fill-opacity="0.12"/>
+    <circle cx="800.0" cy="220.0" r="20" stroke-width="8"/>
+  </g>
+</svg>

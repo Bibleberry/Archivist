@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "library_test_artifacts",
+  "books": [
+    {"id": "book_demo_handling_old_books", "path": "res://content/books/book_demo_handling_old_books.json"}
+  ],
+  "maps": [],
+  "artifacts": [
+    {"id": "artifact_demo_wooden_token", "path": "res://content/artifacts/artifact_demo_wooden_token.json"},
+    {"id": "artifact_test_duplicate_view", "path": "res://tests/fixtures/artifact_test_duplicate_view.json"},
+    {"id": "artifact_test_card", "path": "res://tests/fixtures/artifact_test_card.json"},
+    {"id": "artifact_test_missing", "path": "res://tests/fixtures/artifact_test_missing.json"}
+  ],
+  "events": [
+    {"id": "event_test_card", "path": "res://tests/fixtures/event_test_card.json"}
+  ]
+}

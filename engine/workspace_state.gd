@@ -1,8 +1,8 @@
 class_name WorkspaceState
 extends RefCounted
-## Research context: where the player was in each book and map, unfinished findings
-## for each inquiry, which inquiry is selected for research, the desk layout and
-## which view was open.
+## Research context: where the player was in each book and map, how each artifact was
+## last being inspected, unfinished findings for each inquiry, which inquiry is
+## selected for research, the desk layout and which view was open.
 ##
 ## Each book keeps its own last viewed page ID and each map its own inspected pin,
 ## so switching between resources never resets or crosses positions. Nothing here
@@ -25,28 +25,56 @@ const VIEW_TELEPHONE := &"telephone"
 ## The office door, answered: a visitor still standing at it (the view's ID is their
 ## case), before they are invited in or asked to come another time.
 const VIEW_DOORWAY := &"doorway"
+## The specimen cabinet close-up.
+const VIEW_CABINET := &"cabinet"
+## An artifact open for close inspection; the view's ID is the artifact.
+const VIEW_ARTIFACT := &"artifact"
+
+## Inspection never zooms out past the fitted view (1) and is saved within this cap;
+## the inspection view limits it further to what the artwork's resolution supports.
+const MAX_SAVED_ZOOM := 64.0
 
 
-## Where one available book is: on the desk (at a normalized position) or on the shelf.
+## Where one available book, letter or artifact is: on the desk (at a normalized
+## position) or in its home storage (with the position it last had on the desk).
 class DeskEntry:
 	extends RefCounted
-	var book_id: StringName
+	var resource_id: StringName
 	var on_desk := false
 	var position := Vector2(0.5, 0.5)
 
 	func _init(id: StringName = &"", desk := false, at := Vector2(0.5, 0.5)) -> void:
-		book_id = id
+		resource_id = id
 		on_desk = desk
 		position = at
 
 	func equals(other: DeskEntry) -> bool:
-		return book_id == other.book_id and on_desk == other.on_desk and position.is_equal_approx(other.position)
+		return resource_id == other.resource_id and on_desk == other.on_desk and position.is_equal_approx(other.position)
+
+
+## How one face of an artifact was last framed: `zoom` 1 is the whole face fitted to
+## the view, larger is closer; `center` is the point of the artwork (normalized 0..1)
+## at the middle of the view. Independent of screen size and orientation.
+class ViewFrame:
+	extends RefCounted
+	var zoom := 1.0
+	var center := Vector2(0.5, 0.5)
+
+	func _init(at_zoom := 1.0, at_center := Vector2(0.5, 0.5)) -> void:
+		zoom = clampf(at_zoom, 1.0, MAX_SAVED_ZOOM)
+		center = at_center.clamp(Vector2.ZERO, Vector2.ONE)
+
+	func equals(other: ViewFrame) -> bool:
+		return is_equal_approx(zoom, other.zoom) and center.is_equal_approx(other.center)
 
 
 var _pages: Dictionary[StringName, StringName] = {}
 var _pins: Dictionary[StringName, StringName] = {}
 var _last_location: Dictionary = {}
 var _findings: Dictionary[StringName, Findings] = {}
+## Artifact ID -> the face last selected; view ID -> how it was last framed.
+var _faces: Dictionary[StringName, StringName] = {}
+var _frames: Dictionary[StringName, ViewFrame] = {}
 ## Back to front. Empty until the office first records a layout.
 var desk: Array[DeskEntry] = []
 var open_view: StringName = VIEW_NONE
@@ -95,6 +123,32 @@ func last_location() -> Dictionary:
 	return _last_location.duplicate()
 
 
+## The face of an artifact last selected for inspection, or &"" if never inspected.
+func face_for(artifact_id: StringName) -> StringName:
+	return _faces.get(artifact_id, &"")
+
+
+func remember_face(artifact_id: StringName, view_id: StringName) -> void:
+	_faces[artifact_id] = view_id
+
+
+func faces() -> Dictionary[StringName, StringName]:
+	return _faces.duplicate()
+
+
+## How a face was last framed, or null if it never was (shown fitted).
+func frame_for(view_id: StringName) -> ViewFrame:
+	return _frames.get(view_id)
+
+
+func remember_frame(view_id: StringName, frame: ViewFrame) -> void:
+	_frames[view_id] = frame
+
+
+func frames() -> Dictionary[StringName, ViewFrame]:
+	return _frames.duplicate()
+
+
 ## The findings record for an inquiry, created empty on first use. GameSession is
 ## the only writer.
 func findings_for(case_id: StringName) -> Findings:
@@ -113,8 +167,8 @@ func findings_case_ids() -> Array[StringName]:
 	return ids
 
 
-func desk_entry(book_id: StringName) -> DeskEntry:
+func desk_entry(resource_id: StringName) -> DeskEntry:
 	for entry in desk:
-		if entry.book_id == book_id:
+		if entry.resource_id == resource_id:
 			return entry
 	return null

@@ -18,6 +18,8 @@
 [ext_resource type="Script" path="res://scenes/office/shelf_view.gd" id="16_shelf_view"]
 [ext_resource type="Script" path="res://scenes/office/inbox_view.gd" id="17_inbox_view"]
 [ext_resource type="Script" path="res://scenes/office/telephone_view.gd" id="18_telephone_view"]
+[ext_resource type="Script" path="res://scenes/objects/specimen_cabinet.gd" id="20_cabinet"]
+[ext_resource type="Script" path="res://scenes/office/cabinet_view.gd" id="21_cabinet_view"]
 [ext_resource type="Script" path="res://scenes/objects/visitor_chair.gd" id="19_chair"]
 [ext_resource type="Script" path="res://scenes/visitors/doorway_view.gd" id="20_doorway"]
 
@@ -287,10 +289,19 @@ script = ExtResource("14_tray")
 unique_name_in_owner = true
 layout_mode = 1
 anchor_left = 0.878
-anchor_top = 0.47
+anchor_top = 0.46
 anchor_right = 0.992
-anchor_bottom = 0.8
+anchor_bottom = 0.72
 script = ExtResource("15_telephone")
+
+[node name="SpecimenCabinet" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.878
+anchor_top = 0.74
+anchor_right = 0.992
+anchor_bottom = 0.995
+script = ExtResource("20_cabinet")
 
 [node name="Workspace" parent="." instance=ExtResource("3_desk")]
 unique_name_in_owner = true
@@ -384,6 +395,17 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("18_telephone_view")
+
+[node name="CabinetView" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("21_cabinet_view")
 
 [node name="CalendarView" type="Control" parent="."]
 unique_name_in_owner = true

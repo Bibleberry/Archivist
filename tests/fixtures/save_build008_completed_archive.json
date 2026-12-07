@@ -1,0 +1,157 @@
+{
+  "save_version": 6,
+  "library_id": "library_demo_office",
+  "content_version": "demo-6",
+  "progress": {
+    "day": 7,
+    "available_resources": [
+      "artifact_demo_mounted_photograph",
+      "artifact_demo_wooden_token",
+      "book_asv_1901",
+      "book_demo_carrow_letter",
+      "book_demo_handling_old_books",
+      "book_demo_herodian_handbook",
+      "book_demo_market_daybook",
+      "book_demo_professor_letter",
+      "book_demo_reading_old_maps",
+      "book_demo_valley_marks",
+      "book_demo_valley_survey_notebook",
+      "map_demo_herodian_palestine",
+      "map_demo_valley"
+    ],
+    "encountered_resources": [
+      "artifact_demo_wooden_token",
+      "book_asv_1901",
+      "book_demo_market_daybook",
+      "book_demo_valley_marks",
+      "book_demo_valley_survey_notebook",
+      "map_demo_herodian_palestine",
+      "map_demo_valley"
+    ],
+    "encountered_evidence": [
+      "page_demo_daybook_spring_rains",
+      "page_demo_marks_mill",
+      "page_demo_survey_return",
+      "view_demo_wooden_token_back"
+    ],
+    "encountered_scripture": [
+      "asv_luke_2_1-52"
+    ],
+    "encountered_locations": {
+      "map_demo_herodian_palestine": [
+        "loc_demo_nazareth"
+      ],
+      "map_demo_valley": [
+        "loc_demo_north_ford"
+      ]
+    },
+    "explicitly_unlocked_cases": [],
+    "applied_events": [
+      "event_demo_day_3_post",
+      "event_demo_day_5_parcel"
+    ],
+    "received_cases": [
+      "case_demo_kells_crossing",
+      "case_demo_road_from_egypt",
+      "case_demo_grandmothers_token"
+    ],
+    "resolved_cases": [
+      "case_demo_kells_crossing",
+      "case_demo_grandmothers_token"
+    ],
+    "demonstrated_connections": [
+      "connection_demo_kells_crossing_is_north_ford",
+      "connection_demo_water_over_the_stones",
+      "connection_demo_token_is_northfold_mill_tally"
+    ],
+    "story_flags": {
+      "demo_helped_edith_carrow": true,
+      "demo_helped_mabel_hurst": true,
+      "demo_professor_letter_arrived": true,
+      "demo_token_parcel_arrived": true
+    },
+    "hints_revealed": {},
+    "visits": [],
+    "known_contacts": [
+      "char_demo_edith_carrow",
+      "char_demo_henry_ashdown",
+      "char_demo_arthur_penrose",
+      "char_demo_mabel_hurst"
+    ],
+    "deferred_cases": [
+      "case_demo_honest_measure"
+    ]
+  },
+  "workspace": {
+    "reading_positions": {
+      "book_asv_1901": "asv_luke_2_39",
+      "book_demo_market_daybook": "page_demo_daybook_spring_rains",
+      "book_demo_valley_marks": "page_demo_marks_mill",
+      "book_demo_valley_survey_notebook": "page_demo_survey_return"
+    },
+    "map_selections": {
+      "map_demo_herodian_palestine": "loc_demo_nazareth",
+      "map_demo_valley": "loc_demo_north_ford"
+    },
+    "findings": {
+      "case_demo_grandmothers_token": {
+        "evidence": [
+          "view_demo_wooden_token_back",
+          "page_demo_marks_mill"
+        ],
+        "location": null
+      },
+      "case_demo_kells_crossing": {
+        "evidence": [
+          "page_demo_daybook_spring_rains",
+          "page_demo_survey_return"
+        ],
+        "location": {
+          "map_id": "map_demo_valley",
+          "pin_id": "loc_demo_north_ford"
+        }
+      },
+      "case_demo_road_from_egypt": {
+        "evidence": [
+          "asv_luke_2_39"
+        ],
+        "location": {
+          "map_id": "map_demo_herodian_palestine",
+          "pin_id": "loc_demo_nazareth"
+        }
+      }
+    },
+    "selected_case": "case_demo_road_from_egypt",
+    "desk": [
+      {
+        "resource_id": "book_demo_handling_old_books",
+        "on_desk": true,
+        "x": 0.02,
+        "y": 0.45
+      },
+      {
+        "resource_id": "book_demo_valley_marks",
+        "on_desk": true,
+        "x": 0.5,
+        "y": 0.95
+      }
+    ],
+    "open_view": {
+      "kind": "notebook",
+      "id": "",
+      "from": ""
+    },
+    "inspections": {
+      "artifact_demo_wooden_token": {
+        "view": "view_demo_wooden_token_back",
+        "frames": {
+          "view_demo_wooden_token_back": {
+            "zoom": 2.4,
+            "x": 0.3,
+            "y": 0.35
+          }
+        }
+      }
+    }
+  }
+}

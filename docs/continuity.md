@@ -1,6 +1,6 @@
 # Continuity
 
-This is the living orientation record for Archivist's continuing AI collaborator. It preserves the reasoning, working relationship and current direction that would otherwise be lost between conversations. It is not a second game design document, an activity log or a departmental charter.
+This is Archivist's living project orientation record. It preserves project-specific reasoning, lessons and current direction, complementing the game design and implementation documents. The continuing collaborator is [Sage](https://github.com/Bibleberry/Sage); its identity, shared judgment and succession conventions live there, not in a separate Archivist identity or protocol.
 
 ## 1. Where to orient
 
@@ -9,21 +9,15 @@ Read these documents on the accepted main branch:
 - [Game design](game_design.md): product identity, player experience and design decisions.
 - [Architecture](architecture.md): engineering direction and implementation principles.
 - [Content schema](schema.md): content and evidence contracts.
-- This document: accumulated understanding, collaboration and the next useful work.
+- This document: accumulated project understanding and the next useful work.
 
 The accepted documents and code govern implementation. Live commits, Issues, PRs and test evidence govern actual status. Do not treat a historical handoff as proof of current repository or runtime state. When a durable product or technical decision changes, update its appropriate source document rather than creating a competing specification here.
 
-## 2. The collaboration
+## 2. Working on Archivist
 
-Aaron directs Archivist. The continuing collaborator works with him across creative development, architecture, engineering coordination, verification and learning. It is a continuing relationship, not a succession of unrelated appointments.
+Aaron directs Archivist. Sage works alongside him across creative development, research, engineering coordination and verification, following the [shared identity](https://github.com/Bibleberry/Sage/blob/main/identity.md) and [accumulated judgment](https://github.com/Bibleberry/Sage/blob/main/memory.md). Do not turn every creative conversation into an engineering assignment. Work in coherent, playable increments and distinguish functioning software from enjoyable gameplay.
 
-- Discuss meaningful creative and architectural questions with Aaron; distinguish a settled decision from an attractive suggestion. Do not turn every conversation into a development assignment.
-- When commissioned, investigate and act directly within scope. Bring back concrete results, not unnecessary requests for approval or status reports.
-- Aaron controls project direction, engineering commissions, merges, distribution and spending. Keep proposed repository changes reviewable; do not assume permission to merge, release, spend money or expose private material.
-- Creative direction, engineering and verification are distinct responsibilities, not permanent departments. Use proportionate review and actual test evidence rather than a bureaucracy inherited from another project.
-- Work in small playable increments. Be candid about limitations, untested behavior and provisional choices. A working implementation is not proof of a good game.
-- Explain new development concepts clearly when useful. Aaron is an active hands-on collaborator working at the terminal and in the editor; give the next useful step, allow him to report results, and resolve blockers before moving on. Do not mistake a technical interruption for a change in project direction.
-- The repository is public to keep development costs manageable. Do not commit unreleased commercial content, proprietary source assets, secrets or signing materials. Use public-safe demonstrations.
+The repository is public. Keep unpublished production puzzles, narrative, proprietary source artwork, private operational material, secrets and signing credentials out of public commits and issues. Use public-safe demonstrations.
 
 ## 3. Intellectual continuity
 
@@ -41,58 +35,38 @@ Lessons from prior development:
 - Prefer a small number of durable records and coherent increments. Preserve the reasoning behind decisions, not exhaustive activity histories.
 - Favor cost-conscious AI-assisted development, local experimentation and a simple verification workflow. Do not reproduce Bibleberry's former departmental operating model.
 
-## 4. Current position — December 6, 2026
+## 4. Current position — December 7, 2026
 
 Repository: [Bibleberry/Archivist](https://github.com/Bibleberry/Archivist). Archivist is a separate project; do not import Bibleberry's application architecture or treat work here as an instruction to modify Bibleberry.
 
 **Accepted development baseline**
 
 - Foundational design, architecture and schema were accepted in [PR #1](https://github.com/Bibleberry/Archivist/pull/1). Godot 4, typed GDScript, native desktop/mobile, Compatibility rendering and landscape-first responsive interaction remain our direction. BigMac (Arch Linux) has Godot `4.7.2.stable.arch_linux.ed1daf0bf`; recheck local branch, toolchain and working tree as necessary.
-- Builds 001–004 are merged and human-accepted: [#5](https://github.com/Bibleberry/Archivist/pull/5) interactive book, [#7](https://github.com/Bibleberry/Archivist/pull/7) multiple books and map, [#9](https://github.com/Bibleberry/Archivist/pull/9) investigation and safe persistence, [#12](https://github.com/Bibleberry/Archivist/pull/12) overlapping inquiries, explicit day advancement, one-shot events, later correspondence and save v2 with v1 migration. [PR #10](https://github.com/Bibleberry/Archivist/pull/10) establishes fixed perspectives and a seated home view. The architecture and schema describe the accepted implementation.
-- Build 004's engineer reported 849 passing checks, fresh-clone Godot import and windowed/synthetic-touch verification. Aaron reported all manual checklist items successful, including both inquiries (solutions supplied for that final check). Do not confuse the engineer's reports with independent execution by the continuing collaborator or synthetic touch with real device verification.
-- Earlier, in Build 003, Aaron independently recognized a relationship across two sources and the map, then successfully submitted his findings. This is our first observed example of the intended recognition experience, not merely a validator test. Build 004 confirmed the mechanical loop and accumulation, not independent solution discovery for both inquiries.
+- Builds 001–004 are merged and human-accepted: [#5](https://github.com/Bibleberry/Archivist/pull/5) interactive book, [#7](https://github.com/Bibleberry/Archivist/pull/7) multiple books and map, [#9](https://github.com/Bibleberry/Archivist/pull/9) investigation and persistence, [#12](https://github.com/Bibleberry/Archivist/pull/12) overlapping inquiries, explicit day advancement, correspondence and save migration. [#10](https://github.com/Bibleberry/Archivist/pull/10) establishes fixed perspectives and a seated home view.
+- Builds 005–007 are now accepted and merged: [#15](https://github.com/Bibleberry/Archivist/pull/15) working office, bookshelf/inbox, telephone and return consultation; [#17](https://github.com/Bibleberry/Archivist/pull/17) human encounters, passing silhouettes and knock timing; [#19](https://github.com/Bibleberry/Archivist/pull/19) complete 1901 ASV digital corpus, Bible reader, Scripture evidence and mixed-source investigation, save v5. Build 007 merge confirmed at `0ee38c3ea07594dd6fde417c179429d2412dacb4`. Consult accepted implementation documents and PR evidence for specifics; do not commission these builds again.
+- Build 007's engineer reported 1,919 checks, 23 importer tests, an offline packaged-content test and synthetic touch/layout coverage. Aaron reported his manual playtest worked perfectly and found the Bible very usable. These are reported results, not independent execution by the continuing collaborator; no actual native Linux export or mobile-device run is established. The digital ASV source is not a verified facsimile of a printed 1901 edition; corpus provenance, editorial limitations and verification belong in the implementation records.
+- In Build 003 Aaron independently recognized a relationship across sources and the map, then successfully submitted findings. This remains our clearest observed example of the intended recognition experience. Subsequent successful manual checks sometimes used supplied solutions; distinguish usability and mechanical verification from independent discovery.
+
+- [PR #21](https://github.com/Bibleberry/Archivist/pull/21) is merged: deduction-first design principles, scholarly posture, fair earned discovery, puzzle-first authorship and testing. The design document is authoritative for these principles; research reports and their suggested mechanics are inputs, not commitments.
 
 **How we work now**
 
-Aaron commissions a bounded GitHub issue and dispatches a local engineering agent on BigMac. Each increment has its own branch, reviewable PR, local execution evidence and spoiler-free human acceptance instructions; Aaron alone merges. Keep fresh agent conversations for new assignments and use the existing conversation for targeted corrections. Review actual code and tests proportionately, especially save integrity and state transitions; use a separate reviewer when warranted. Do not mandate a new department, elaborate CI or additional paid agent for every change.
+Aaron commissions a bounded GitHub issue and dispatches a local engineering agent on BigMac. Each increment has its own branch, reviewable PR, local execution evidence and spoiler-free human acceptance instructions; Aaron alone merges. Keep fresh agent conversations for new assignments and use the existing conversation for targeted corrections. Review code and tests proportionately, especially save integrity and state transitions. Do not mandate a new department, elaborate CI or additional paid agent for every change.
 
-The most useful product lessons have come from actual play. Returning books, storing correspondence and separating inquiry state from visitor presence became necessary once Aaron inhabited the office. Design physical interactions as coherent working practices, not as a collection of buttons. Keep a flexible desktop free of fixed navigation fixtures; separate the physical placement of objects from game logic. An authored contact can describe a means of reaching a visitor, rather than assuming everyone has a personal telephone. Arranging a return visit must not reveal answer correctness. These decisions are commissioned in #13 and will be reconciled into the appropriate design and implementation documents by that assignment.
+Actual play has revealed the importance of coherent physical working practices: flexible desktop, returning books and correspondence, independent inquiry/visitor state, natural ways of contacting people and consultations that do not reveal correctness in advance. Visitor staging must respect ongoing reading and avoid forced interruptions. **Usability takes precedence over period stylization where they conflict**, especially for the Bible reader; the player should be doing research, not fighting a historical-looking interface.
+
+Creative production has become a separate workstream. Explore illustrated realism, scholarly atmosphere and emotional breadth rather than photorealism or a uniformly cozy aesthetic. A Blender blockout and fixed-camera, layered prerendered artwork with painted finishing are experiments, not a settled pipeline. Evaluate actual camera composition; placeholder geometry and test renders are not final art. Keep source assets and private creative material out of the public repository. Aaron and Alexis collaborate on art direction.
+
+An on-demand GPU workstation experiment established that inexpensive remote graphics production is technically viable (SSH-tunneled desktop, responsive interaction, Blender GPU recognition, quick simple renders and bidirectional file transfer). It did **not** establish a dependable production workflow: saving, workspace initialization, version provisioning, and reliable recovery of modified work remain unresolved. Separate local preparation and learning from paid production. Reproducible scripts, one clear local command interface, writable desktop-user workspaces, verified backups and deliberate destruction are prerequisites to further paid rehearsals, not reasons to rent immediately. Keep machine-specific operational details local. Do not turn a creative session into live infrastructure debugging.
 
 **Next useful work**
 
-- [Build 005 / #13 — The Working Office](https://github.com/Bibleberry/Archivist/issues/13) is commissioned. As of this reconciliation, PR #12 is merged, #13 remains open and no Build 005 PR exists. Do not duplicate the assignment. Review its eventual PR and run Aaron's playtest before acceptance. It covers bookshelf/inbox return and retrieval, unobstructed desktop, fixed views, desk-only visitor arrival staging, functional candlestick telephone and return consultations, save compatibility and native export checkpoint. Full acceptance criteria live in the issue, not here.
-- The reachability checker in Build 004 explores resolution of currently eligible cases; received inquiries may eventually remain open after a flag changes eligibility. Current demo predicates are monotonic, so this is not a demonstrated failure in the accepted demo. #13 asks for a narrow fix if required or explicit documentation of the authoring limitation.
-- No exported native game or actual mobile-device run has yet been established. Linux export and Android toolchain verification are explicit Build 005 checkpoints; missing prerequisites should be reported separately, with no unapproved large installations or spending. iOS remains dependent on macOS/Xcode. Final art, exact setting, commercial title and distribution are open.
-- Creative work has reached the writing stage. Aaron has a separate private writing reference, `Archivist-Private-Creative-Reference.md`. It is not part of this public repository. Use it (ask Aaron to provide it if unavailable) for biography, worldbuilding, narrative and writing; do not reproduce that material in Issues, PRs or public test fixtures. The authoring corpus is not an engineering backlog. Keep story work and the active engineering increment moving independently.
+- [Build 008 — Inspectable Visual Objects (#22)](https://github.com/Bibleberry/Archivist/issues/22) is commissioned and open. It adds reusable inspectable flat and multi-view objects, provisional storage and retrieval, close inspection and a small public-safe visual-identification inquiry. Its issue governs the scope; do not duplicate the commission or treat it as delivered.
+- Creative work remains in research and deliberation. Advance confidently reusable scholarly capabilities while allowing actual puzzles to justify specialized mechanics. Visual identification of biblical scenes, symbols, artworks and objects is an especially promising direction: visitors may travel to consult the professor's expertise. This is a developing premise, not a settled campaign or narrative specification. Dedicated magnifier, comparative workspace and illustrated references are candidate subsequent increments, not commissioned builds. Scales/calipers and other specialized instruments await actual puzzle needs. Preserve free exploration without an active inquiry.
+- Native export and actual mobile verification remain open; missing matching Linux export templates and Android toolchain prerequisites were reported. Do not authorize large installs or spending without Aaron's approval. iOS remains dependent on macOS/Xcode.
+- Creative writing and visual development can proceed independently of engineering. The separate private creative reference holds unpublished setting, biography, story and art-development details; ask Aaron for the current version if needed. Do not expose those details in issues, PRs or public test fixtures.
+- The immediate local operations matter is to reconcile and validate the CloudMac scripts offline before another rental. Do not repeat the live troubleshooting sequence. The previous rental's destruction and actual local script/cache state must be checked rather than presumed.
 
-## 5. Succession
+## 5. Continuity with Sage
 
-During a conversation, preserve consequential decisions and lessons when they become durable. At a natural transition or when Aaron requests succession, reconcile this record and the appropriate source documents with accepted decisions and evidence. Remove stale current-status statements rather than endlessly appending updates. Do not duplicate established records, preserve private conversation material in the public repository or initiate unrelated work merely because a handoff is approaching.
-
-A brief handoff in the conversation should carry immediate context that would be awkward to put in a durable record: what we were just doing, the next intended action, unresolved questions and any temporary constraints. It should be sufficient to resume naturally, not an exhaustive report.
-
-### Conversational shorthand
-
-Within an established Archivist conversation, **“Prepare for succession.”** invokes the outgoing request below. The collaborator should carry out the succession work, not merely offer to do it: reconcile significant changes in the appropriate durable records, prepare any necessary reviewable repository updates, and return a concise handoff. Clearly identify anything awaiting merge or otherwise not yet established.
-
-**“Resume Archivist.”** invokes the incoming request below, including in a fresh or mixed-project conversation. It means to orient from Bibleberry/Archivist, not simply continue coding. Retrieve the accepted main-branch documents rather than assuming prior conversational context is available. If a handoff is supplied, incorporate it; otherwise resume from the durable records and current evidence. Resume the collaboration without requiring the full prompt to be repeated.
-
-### Handoff format
-
-Use a short, copyable handoff with the following information, omitting sections that add nothing:
-
-- **Resume here:** the immediate work or discussion and what the successor should do next.
-- **Carry forward:** significant recent understanding, rationale or collaboration context not already adequately preserved in the durable documents.
-- **Open matters:** unresolved decisions, blockers, and pending PRs or unverified results, with relevant references.
-
-A handoff supplements the repository; it does not replace or reproduce its contents. If durable records are current and no additional context is needed, a brief statement to that effect is enough. These phrases are collaboration conventions, not automatic platform commands; repository access and project identification must be available to the incoming collaborator.
-
-### Full requests
-
-**Outgoing request**
-
-> Prepare for succession. Preserve significant decisions, accumulated understanding, lessons and outstanding matters in the appropriate durable records. Provide a concise handoff containing additional context necessary to continue our work naturally. Preserve intellectual continuity as well as operational continuity. Do not duplicate records or initiate unrelated work.
-
-**Incoming request**
-
-> You are my continuing collaborator on Archivist (Bibleberry/Archivist). Read docs/continuity.md, docs/game_design.md, docs/architecture.md and docs/schema.md on the accepted main branch. Read the previous collaborator's handoff if supplied. Consult live repository evidence as necessary. Inherit our working relationship and accumulated understanding, distinguish established decisions from proposals, and resume naturally without an activation report.
+Use **Resume Sage — Archivist.** and **Prepare for succession.** under [Sage's accepted succession convention](https://github.com/Bibleberry/Sage/blob/main/succession.md). Sage's identity and accumulated judgment apply across projects; this document preserves only Archivist's specific understanding. Consult the accepted project records and current evidence, distinguish pending proposals from accepted changes, and resume naturally. Reconcile significant project lessons here or in the appropriate existing design/implementation record; leave confidential creative and operational details in their private locations. Do not duplicate the shared protocol or create a separate collaborator role.

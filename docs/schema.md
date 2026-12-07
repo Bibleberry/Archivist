@@ -1,6 +1,6 @@
 # Archivist — Content Schema Specification
 
-> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5), characters (§6), cases (§7, a supported subset), one-shot events (§8) and the library manifest (§10) have loaders with validation in `engine/`. Availability predicates, explicit case unlocks, days and the shared effect vocabulary (§8) are implemented, as is the reachability check (§9.2). Scripture (§2, the complete 1901 ASV, Build 007) is implemented, and so are artifacts (§4: photographs, illustrations and objects with several authored views, Build 008), page illustrations with captions (§3) and the `identification` validation type (§7).
+> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5), characters (§6), cases (§7, a supported subset), one-shot events (§8) and the library manifest (§10) have loaders with validation in `engine/`. Availability predicates, explicit case unlocks, days and the shared effect vocabulary (§8) are implemented, as is the reachability check (§9.2). Scripture (§2, the complete 1901 ASV, Build 007) is implemented, and so are artifacts (§4: photographs, illustrations and objects with several authored views, Build 008), page illustrations with captions (§3) and the `identification` validation type (§7). Build 009 (the comparative workspace) adds no content fields: any book, letter, the Bible, artifact or map can be compared as authored.
 >
 > **Format:** JSON (UTF-8)
 >

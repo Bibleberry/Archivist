@@ -16,6 +16,10 @@ const MUTED_INK := Color(0.38, 0.28, 0.18)
 
 ## Widest the sheet grows on large screens.
 var max_sheet_width := 980.0
+## Shown in a comparison pane rather than over the office (see set_embedded).
+var embedded := false
+## Embedded: whether this pane takes the keyboard (the comparison's active pane).
+var keys_enabled := true
 var body: VBoxContainer
 var _frame: MarginContainer
 var _title: Label
@@ -107,6 +111,15 @@ func is_open() -> bool:
 	return visible
 
 
+## Shows the sheet filling a comparison pane (true) instead of over the office: no
+## dimmer, no outer margin and no way back of its own (the pane has its controls).
+func set_embedded(on: bool) -> void:
+	embedded = on
+	(get_node("Dimmer") as CanvasItem).visible = not on
+	_close_button.visible = not on
+	_update_frame_margins()
+
+
 func close() -> void:
 	if not visible:
 		return
@@ -189,7 +202,7 @@ func _collect_text(node: Node, parts: PackedStringArray) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if is_open() and event.is_action_pressed("ui_cancel"):
+	if is_open() and not embedded and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -197,8 +210,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _update_frame_margins() -> void:
 	if _frame == null:
 		return
-	var side := maxi(EDGE_MARGIN, int((size.x - max_sheet_width) / 2.0))
+	var side := 0 if embedded else maxi(EDGE_MARGIN, int((size.x - max_sheet_width) / 2.0))
 	_frame.add_theme_constant_override("margin_left", side)
 	_frame.add_theme_constant_override("margin_right", side)
-	_frame.add_theme_constant_override("margin_top", EDGE_MARGIN)
-	_frame.add_theme_constant_override("margin_bottom", EDGE_MARGIN)
+	_frame.add_theme_constant_override("margin_top", 0 if embedded else EDGE_MARGIN)
+	_frame.add_theme_constant_override("margin_bottom", 0 if embedded else EDGE_MARGIN)

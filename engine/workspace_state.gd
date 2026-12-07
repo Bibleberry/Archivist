@@ -9,6 +9,12 @@ extends RefCounted
 ## refers to scene nodes or screen positions: desk placements are normalized 0..1
 ## positions in the desk's free travel area, ordered back to front. It is saved as
 ## the `workspace` record, separately from progress (architecture §6).
+##
+## The comparative workspace (Build 009) keeps its own two panes: which source each
+## shows and where in it, independent of the ordinary positions above, so comparing
+## never moves a bookmark, a face, a frame or a map selection, and two panes can show
+## the same source at different places. The pair stays when the comparison is closed,
+## to be reopened; `comparison_back_*` names the view that closing it returns to.
 
 const VIEW_NONE := &""
 const VIEW_BOOK := &"book"
@@ -29,6 +35,10 @@ const VIEW_DOORWAY := &"doorway"
 const VIEW_CABINET := &"cabinet"
 ## An artifact open for close inspection; the view's ID is the artifact.
 const VIEW_ARTIFACT := &"artifact"
+## The comparative workspace: two sources side by side (no ID; see `compared`).
+const VIEW_COMPARE := &"compare"
+## Panes in the comparative workspace: 0 on the left, 1 on the right.
+const COMPARE_PANES := 2
 
 ## Inspection never zooms out past the fitted view (1) and is saved within this cap;
 ## the inspection view limits it further to what the artwork's resolution supports.
@@ -68,6 +78,39 @@ class ViewFrame:
 		return is_equal_approx(zoom, other.zoom) and center.is_equal_approx(other.center)
 
 
+## One pane of the comparison: the source it shows and where, kept apart from the
+## ordinary reading positions. `kind` is VIEW_BOOK (a book, letter or the Bible),
+## VIEW_ARTIFACT or VIEW_MAP; `at` is the page shown, the Bible's verse at the top of
+## the pane, the artifact's face shown, or the map's inspected pin (&"" for none);
+## `frames` is how this pane last framed each face of an artifact (empty otherwise).
+class ComparedSource:
+	extends RefCounted
+	var kind: StringName
+	var resource_id: StringName
+	var at: StringName
+	var frames: Dictionary[StringName, ViewFrame] = {}
+
+	func _init(of_kind: StringName = &"", id: StringName = &"", position: StringName = &"") -> void:
+		kind = of_kind
+		resource_id = id
+		at = position
+
+	func copy() -> ComparedSource:
+		var other := ComparedSource.new(kind, resource_id, at)
+		for view_id: StringName in frames:
+			other.frames[view_id] = ViewFrame.new(frames[view_id].zoom, frames[view_id].center)
+		return other
+
+	func equals(other: ComparedSource) -> bool:
+		if other == null or kind != other.kind or resource_id != other.resource_id or at != other.at \
+				or frames.size() != other.frames.size():
+			return false
+		for view_id: StringName in frames:
+			if not other.frames.has(view_id) or not frames[view_id].equals(other.frames[view_id]):
+				return false
+		return true
+
+
 var _pages: Dictionary[StringName, StringName] = {}
 var _pins: Dictionary[StringName, StringName] = {}
 var _last_location: Dictionary = {}
@@ -87,6 +130,14 @@ var open_view_from: StringName = VIEW_NONE
 ## received, unresolved case, or &"" for none. Chosen explicitly by the player,
 ## or automatically only when exactly one inquiry is open. GameSession keeps it valid.
 var selected_case_id: StringName = &""
+## The two comparison panes (null: empty, offering the choice of a source).
+var _compared: Array[ComparedSource] = [null, null]
+## While the comparison is open: the view closing it returns to (VIEW_NONE for the
+## desk, or the book, artifact or map view it was opened from, with that view's own
+## origin). Empty while it is closed.
+var comparison_back_view: StringName = VIEW_NONE
+var comparison_back_id: StringName = &""
+var comparison_back_from: StringName = VIEW_NONE
 
 
 ## Last viewed page ID of a book, or &"" if it has not been opened.
@@ -172,3 +223,22 @@ func desk_entry(resource_id: StringName) -> DeskEntry:
 		if entry.resource_id == resource_id:
 			return entry
 	return null
+
+
+## A copy of what a comparison pane shows, or null when it is empty (or out of range).
+func compared(pane: int) -> ComparedSource:
+	if pane < 0 or pane >= COMPARE_PANES or _compared[pane] == null:
+		return null
+	return _compared[pane].copy()
+
+
+## GameSession and SaveCodec are the only writers; `source` is stored as given.
+func set_compared(pane: int, source: ComparedSource) -> void:
+	if pane >= 0 and pane < COMPARE_PANES:
+		_compared[pane] = source
+
+
+func set_comparison_back(kind: StringName, id: StringName, from: StringName) -> void:
+	comparison_back_view = kind
+	comparison_back_id = id
+	comparison_back_from = from

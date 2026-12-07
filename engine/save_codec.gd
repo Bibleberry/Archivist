@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 6 and reads versions 1 to 6.
+## Save-format policy: this build writes version 7 and reads versions 1 to 7.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 6 save. Nothing is
-## written while loading; the next autosave writes version 6, and the older file
+## functions; the result is then validated like any version 7 save. Nothing is
+## written while loading; the next autosave writes version 7, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -44,6 +44,8 @@ extends RefCounted
 ##   `resource_id`, because an entry can now also name an artifact. Artifacts available
 ##   by default are added by the session like any new default resource, in the
 ##   specimen cabinet and not yet looked at; later ones arrive through their events.
+## - `migrate_v6()` (Build 008, before the comparative workspace): nothing has been
+##   compared, so both panes are empty and the comparison returns to the desk.
 ## Every other field, stable ID, finding and desk position is kept as it was.
 ##
 ## Invariants checked: resolved cases were received; received cases could have been
@@ -63,9 +65,11 @@ extends RefCounted
 ## are whole chapters of the available Bible; Scripture in findings is a canonical
 ## passage in a chapter that was read; the Bible's reading position is one verse;
 ## an artifact's face in findings, its remembered face and its framing name a face of
-## an available artifact that was looked at.
+## an available artifact that was looked at; each comparison pane shows an available
+## source at a place that was shown (GameSession.compared_problem), and the view the
+## comparison returns to is possible, and the desk whenever the comparison is closed.
 
-const SAVE_VERSION := 6
+const SAVE_VERSION := 7
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
@@ -73,8 +77,9 @@ const PROGRESS_KEYS: PackedStringArray = [
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
-	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections",
+	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections", "comparison",
 ]
+const PANE_KEYS: PackedStringArray = ["kind", "id", "at", "frames"]
 const RESOURCE_PREFIXES: PackedStringArray = ["book", "map", "artifact"]
 
 enum Status { OK, INVALID, NEWER_VERSION, OTHER_CONTENT }
@@ -136,14 +141,18 @@ static func encode(session: GameSession) -> Dictionary:
 	var faces := workspace.faces()
 	var frames := workspace.frames()
 	for artifact_id in _sorted(faces.keys()):
-		var framed := {}
 		var artifact := session.content.artifact(StringName(artifact_id))
+		var own: Dictionary[StringName, WorkspaceState.ViewFrame] = {}
 		for candidate in (artifact.views if artifact else []):
-			var frame: WorkspaceState.ViewFrame = frames.get(candidate.id)
-			if frame:
-				framed[String(candidate.id)] = {"zoom": snappedf(frame.zoom, 0.0001),
-					"x": snappedf(frame.center.x, 0.0001), "y": snappedf(frame.center.y, 0.0001)}
+			if frames.has(candidate.id):
+				own[candidate.id] = frames[candidate.id]
+		var framed := _encode_frames(own)
 		inspections[artifact_id] = {"view": String(faces[StringName(artifact_id)]), "frames": framed}
+	var panes: Array = []
+	for pane in WorkspaceState.COMPARE_PANES:
+		var source := workspace.compared(pane)
+		panes.append({"kind": String(source.kind), "id": String(source.resource_id), "at": String(source.at),
+			"frames": _encode_frames(source.frames)} if source else null)
 
 	return {
 		"save_version": SAVE_VERSION,
@@ -176,6 +185,11 @@ static func encode(session: GameSession) -> Dictionary:
 			"open_view": {"kind": String(workspace.open_view), "id": String(workspace.open_view_id),
 				"from": String(workspace.open_view_from)},
 			"inspections": inspections,
+			"comparison": {
+				"panes": panes,
+				"back": {"kind": String(workspace.comparison_back_view), "id": String(workspace.comparison_back_id),
+					"from": String(workspace.comparison_back_from)},
+			},
 		},
 	}
 
@@ -219,6 +233,8 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v4(root)
 	if int(root["save_version"]) == 5:
 		root = migrate_v5(root)
+	if int(root["save_version"]) == 6:
+		root = migrate_v6(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
@@ -344,6 +360,18 @@ static func migrate_v5(root: Dictionary) -> Dictionary:
 				if entry is Dictionary and (entry as Dictionary).has("book_id") and not (entry as Dictionary).has("resource_id"):
 					entry["resource_id"] = entry["book_id"]
 					(entry as Dictionary).erase("book_id")
+	return data
+
+
+## Converts a version 6 save (Build 008) to version 7. Pure and deterministic: the
+## input is not modified. Build 008 had no comparative workspace, so nothing was being
+## compared: both panes are empty and the comparison would return to the desk.
+static func migrate_v6(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 7
+	var workspace: Variant = data.get("workspace")
+	if workspace is Dictionary:
+		workspace["comparison"] = {"panes": [null, null], "back": {"kind": "", "id": "", "from": ""}}
 	return data
 
 
@@ -675,7 +703,80 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 			workspace.open_view_from = from
 		else:
 			errors.append("open view %s names an ID, but that view shows none." % ContentChecks.describe(view))
+	_decode_comparison(data.get("comparison"), content, progress, workspace, errors)
 	return workspace
+
+
+## The comparison: {"panes": [pane or null, pane or null], "back": {kind, id, from}};
+## a pane is {"kind", "id", "at", "frames"} (see WorkspaceState.ComparedSource). Each
+## pane must show an available source at a place that was shown; `back` is the view
+## closing the comparison returns to: possible while it is open, the desk otherwise.
+static func _decode_comparison(raw: Variant, content: LibraryLoader.Result, progress: ProgressState,
+		workspace: WorkspaceState, errors: PackedStringArray) -> void:
+	var shaped: bool = raw is Dictionary and (raw as Dictionary).size() == 2 and raw.get("panes") is Array \
+		and (raw["panes"] as Array).size() == WorkspaceState.COMPARE_PANES and raw.get("back") is Dictionary
+	if not shaped:
+		errors.append("workspace.comparison must be {panes: [two panes], back} (found %s)." % ContentChecks.describe(raw))
+		return
+	var panes: Array = raw["panes"]
+	for pane in WorkspaceState.COMPARE_PANES:
+		var record: Variant = panes[pane]
+		if record == null:
+			continue
+		var valid: bool = record is Dictionary and (record as Dictionary).size() == PANE_KEYS.size() \
+			and record.get("kind") is String and record.get("id") is String and record.get("at") is String \
+			and record.get("frames") is Dictionary
+		if not valid:
+			errors.append("comparison pane %d must be null or {kind, id, at, frames} (found %s)." % [pane, ContentChecks.describe(record)])
+			continue
+		var source := WorkspaceState.ComparedSource.new(StringName(record["kind"]), StringName(record["id"]), StringName(record["at"]))
+		var frames: Dictionary = record["frames"]
+		var framed := true
+		for view_key: Variant in frames:
+			var frame: Variant = frames[view_key]
+			if not (view_key is String and _is_frame(frame)):
+				errors.append("comparison pane %d frame %s must be {zoom 1..%d, x 0..1, y 0..1} (found %s)." % [pane,
+					ContentChecks.describe(view_key), int(WorkspaceState.MAX_SAVED_ZOOM), ContentChecks.describe(frame)])
+				framed = false
+				continue
+			source.frames[StringName(view_key)] = WorkspaceState.ViewFrame.new(frame["zoom"], Vector2(frame["x"], frame["y"]))
+		var problem := GameSession.compared_problem(source, content, progress)
+		if not problem.is_empty():
+			errors.append("comparison pane %d is not possible: %s." % [pane, problem])
+		elif framed:
+			workspace.set_compared(pane, source)
+	var back: Dictionary = raw["back"]
+	if not (back.size() == 3 and back.get("kind") is String and back.get("id") is String and back.get("from") is String):
+		errors.append("workspace.comparison.back must be {kind, id, from} strings (found %s)." % ContentChecks.describe(back))
+		return
+	var kind := StringName(back["kind"])
+	var id := StringName(back["id"])
+	var from := StringName(back["from"])
+	if workspace.open_view != WorkspaceState.VIEW_COMPARE:
+		if kind != WorkspaceState.VIEW_NONE or id != &"" or from != WorkspaceState.VIEW_NONE:
+			errors.append("the comparison is closed, but it is recorded as returning to %s." % ContentChecks.describe(back))
+		return
+	var problem := GameSession.comparison_back_problem(kind, id, from, content, progress)
+	if not problem.is_empty():
+		errors.append("the comparison cannot return to %s: %s." % [ContentChecks.describe(back), problem])
+	else:
+		workspace.set_comparison_back(kind, id, from)
+
+
+static func _is_frame(frame: Variant) -> bool:
+	return frame is Dictionary and (frame as Dictionary).size() == 3 and ContentChecks.is_number(frame.get("zoom")) \
+		and ContentChecks.is_number(frame.get("x")) and ContentChecks.is_number(frame.get("y")) \
+		and frame["zoom"] >= 1.0 and frame["zoom"] <= WorkspaceState.MAX_SAVED_ZOOM \
+		and frame["x"] >= 0.0 and frame["x"] <= 1.0 and frame["y"] >= 0.0 and frame["y"] <= 1.0
+
+
+## Frames by view ID, sorted, at the precision saves keep.
+static func _encode_frames(frames: Dictionary[StringName, WorkspaceState.ViewFrame]) -> Dictionary:
+	var encoded := {}
+	for view_id in _sorted(frames.keys()):
+		var frame := frames[StringName(view_id)]
+		encoded[view_id] = {"zoom": snappedf(frame.zoom, 0.0001), "x": snappedf(frame.center.x, 0.0001), "y": snappedf(frame.center.y, 0.0001)}
+	return encoded
 
 
 ## Inspections: for an available artifact that was looked at, the face last shown and

@@ -21,6 +21,10 @@ extends OfficeSheet
 ## never marks anything the player has not collected themselves (`set_marked` shows
 ## the passages already in the current inquiry's findings) and never records
 ## anything: the office records the reading position and the chapters read.
+##
+## "Compare" (`compare_requested`) asks to set the chapter beside another source; the
+## same reader runs embedded in a comparison pane (`set_embedded`), with narrower
+## controls and no inquiry line, the comparison naming the inquiry once for both panes.
 
 ## The chapter shown changed; `verse_id` is the verse now at the top of the page.
 signal location_changed(verse_id: StringName)
@@ -30,6 +34,8 @@ signal selection_changed(passage_id: StringName)
 signal collect_toggled(passage_id: StringName)
 ## The player asked to put research towards another open inquiry.
 signal switch_inquiry_requested
+## "Compare": set this chapter beside another source.
+signal compare_requested(verse_id: StringName)
 
 const COLLECT_TEXT := "Add to findings"
 const COLLECTED_TEXT := "In findings: remove"
@@ -113,6 +119,7 @@ var _picker_book := ""
 var _picker_chapter := 0
 
 var _contents_button: Button
+var _compare_button: Button
 var _smaller_button: Button
 var _larger_button: Button
 var _selection_bar: HBoxContainer
@@ -150,8 +157,15 @@ func _ready() -> void:
 	_larger_button = _make_button("A+", "Larger text", 80)
 	_larger_button.pressed.connect(_change_font_step.bind(1))
 	header.add_child(_larger_button)
+	_compare_button = _make_button("Compare", "Compare this chapter with another source, side by side", 150)
+	_compare_button.name = "CompareButton"
+	_compare_button.tooltip_text = "Set this chapter beside another source"
+	_compare_button.pressed.connect(func() -> void:
+		if is_open() and not embedded:
+			compare_requested.emit(position_id()))
+	header.add_child(_compare_button)
 	header.move_child(_close_button, -1)
-	for button: Button in [_contents_button, _smaller_button, _larger_button]:
+	for button: Button in [_contents_button, _smaller_button, _larger_button, _compare_button]:
 		button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
 	var layout := _scroll.get_parent() as VBoxContainer
@@ -242,6 +256,31 @@ func close() -> void:
 		return
 	_hide_picker()
 	super()
+
+
+## Embedded in a comparison pane: no Compare or way back of its own, no inquiry line,
+## and narrower picker buttons so everything fits half the screen.
+func set_embedded(on: bool) -> void:
+	super(on)
+	_compare_button.visible = not on
+	# The row stays, empty, as the spacer between the chapter buttons.
+	_inquiry_label.visible = _inquiry_label.visible and not on
+	_switch_button.visible = _switch_button.visible and not on
+	for button: Button in _testament_buttons.values():
+		button.custom_minimum_size.x = 160.0 if on else 210.0
+	_picker_back.custom_minimum_size.x = 120.0 if on else 220.0
+	_picker_back.text = "Back" if on else "Back to reading"
+
+
+## Hides the Bible without `closed`: the office has set its chapter beside another
+## source, and will open it again when the comparison closes.
+func dismiss() -> void:
+	_hide_picker()
+	hide()
+
+
+func compare_button() -> Button:
+	return _compare_button
 
 
 func is_open() -> bool:
@@ -395,13 +434,13 @@ func is_marked(verse: int) -> bool:
 
 ## Names the inquiry research goes to, as in BookReader.
 func set_inquiry_state(title: String, open_count: int, also_in: PackedStringArray = []) -> void:
-	_inquiry_label.visible = open_count > 0
+	_inquiry_label.visible = open_count > 0 and not embedded
 	var text := ("Findings for: %s" % title) if not title.is_empty() else "No inquiry selected for research"
 	if not also_in.is_empty():
 		text += " (also in %s)" % ", ".join(also_in)
 	_inquiry_label.text = text
 	_inquiry_label.tooltip_text = text
-	_switch_button.visible = open_count > 1 or (open_count == 1 and title.is_empty())
+	_switch_button.visible = (open_count > 1 or (open_count == 1 and title.is_empty())) and not embedded
 	_inquiry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _previous_button.visible else HORIZONTAL_ALIGNMENT_LEFT
 	_switch_button.text = "Switch inquiry" if not title.is_empty() else "Choose inquiry"
 
@@ -859,15 +898,18 @@ func _focus_picker(button: Button) -> void:
 # --- Input and helpers --------------------------------------------------------------------
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not is_open():
+	if not is_open() or (embedded and not keys_enabled):
 		return
 	if event.is_action_pressed("ui_cancel"):
 		if _picker.visible:
 			_hide_picker()
 		elif _first > 0:
 			clear_selection()
-		else:
+		elif not embedded:
 			close()
+		else:
+			# In a pane, Escape then belongs to the comparison (back to both, or close).
+			return
 	elif event.is_action_pressed("ui_page_down") and not _picker.visible:
 		next_chapter()
 	elif event.is_action_pressed("ui_page_up") and not _picker.visible:

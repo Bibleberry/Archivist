@@ -60,7 +60,7 @@ Your employer is unreachable except through occasional letters and crates shippe
 
 **This is a historical investigation game, not a devotional or spirituality app.**
 
-The goal is to teach *what is actually in the Bible*, how its texts relate to one another, and the historical, geographical, and political world in which its events occurred. Theology may emerge naturally when a historical question demands it, but the tone remains scholarly, curious, and accessible to players of any background.
+The goal is to create an excellent deduction game through investigation of *what is actually in the Bible*, how its texts relate to one another, and the historical, geographical, cultural and political world in which its events occurred. Biblical literacy emerges through enjoyable play. The tone remains scholarly, curious, non-preachy and accessible to players of any background; see the puzzle design principles below.
 
 ## 4. What It Feels Like (Player Experience)
 
@@ -157,6 +157,30 @@ A closet or a second room behind an initially locked door is a possible extensio
 The loop above is one important pattern, not a requirement that every visitor, letter or discovery become a scored puzzle. A player may read for curiosity, revisit earlier materials and discover connections before an inquiry asks for them.
 
 The task list distinguishes received/open and resolved inquiries; it does not reveal missing evidence or unencountered connections. Hints are optional and contextual. The initial pacing experiment uses explicit in-game day advancement and incoming material, not real-world waiting. An unresolved inquiry must not prevent the player from reaching its own prerequisites. Exact day rules, visitor scheduling, narrative branching and the longer-term story remain design experiments.
+
+### Puzzle Design Principles
+
+Archivist must stand on its merits as a deduction game. Biblical scholarship supplies the substance of the puzzles; knowledge gained through play is a consequence of enjoyable investigation, not a lesson the player must complete. Atmosphere, art and narrative reinforce good puzzles but cannot compensate for weak ones.
+
+**Scholarly posture and scope.** Approach Scripture as divine revelation within a Christian understanding, without requiring the player to share that conviction or preaching at them. Investigate the richness, meaning, connections and historical world of Scripture, not whether Scripture is trustworthy. Textual-variant adjudication, reconstruction of allegedly corrupted biblical passages, and disputes over biblical reliability or supernatural historicity are outside the puzzle direction. This is a creative scope decision, not a judgment against the legitimate study of textual transmission. Equally, do not make investigations apologetic exercises with predetermined doctrinal conclusions. Compare passages for literary, historical and thematic insight. Verify historical claims, distinguish evidence from inference and fiction in authoring records, and do not force contested scholarly claims into uniquely correct answers.
+
+**Design for earned discovery.**
+
+- Start with a compelling question, unexplained detail or apparent puzzle, not an academic topic dressed up as a task. Interesting information is not necessarily interesting to solve.
+- Give the player the premises and accessible reference tools needed to reason independently, without requiring prior biblical knowledge, language study, outside searches or rote recall.
+- Favor recognition, elimination, decipherment, reconstruction, association and recontextualization. A strong investigation asks the player to make a meaningful inference rather than merely locate the matching term. Let the player own the moment of discovery.
+- Use multiple independent clues where they genuinely constrain plausible alternatives. Combine disciplines when the combination is meaningful; do not prescribe a minimum number of sources or steps for every case.
+- Make revisiting and comparing encountered information cheap. Preserve tactile delight while minimizing navigation, forced transcription, repetitive lookup and bookkeeping. Organization should be enjoyable and optional where it does not itself constitute the deduction. Memory aids must not automatically expose undiscovered relationships or answers.
+- Let players form, test and revise hypotheses without punitive failure. Validate the conclusion or demonstrated connection fairly, accepting equivalent supported findings and extra evidence. Avoid answer-by-cycling incentives without substituting mandatory batch submissions or repetitive forms for reasoning. Provide optional, nonpunitive hints that help reasoning without prematurely giving away the discovery.
+- Build difficulty through richer evidence relationships, competing plausible hypotheses and combinations of familiar tools, not obscure prerequisites, poor legibility, time pressure or unrelated dexterity tasks.
+- Progress through acquired understanding: recognizing a familiar name, script, place or pattern later should feel rewarding because the player has actually become more competent. Keep references available rather than forcing memorization. Preserve useful earlier evidence and allow discoveries before they are requested.
+- Vary the rhythm and scale of play: small discoveries (such as a decoded word), complete investigations combining discoveries, and overarching mysteries developing across the campaign. Not every interaction must be a scored puzzle or advance the central plot. The office, correspondents and archive are worth inhabiting in their own right.
+
+**Author before engineering.** A functioning instrument or validator is not proof of an enjoyable puzzle. Develop the question, evidence, plausible alternatives, reasoning path and intended discovery before committing to bespoke systems. Where practical, test the puzzle with paper reference materials or a minimal playable prototype before spending on polished implementation. Use blind playtesting with people unfamiliar with the answer, including those without biblical expertise. Observe whether they reason, recognize connections and want to keep investigating; distinguish deduction difficulty from interaction difficulty and answer-validation failures. A good puzzle need not produce an audible reaction or conform to arbitrary timing targets.
+
+**Research directions, not commissioned mechanics.** Promising families include linguistic decoding and contextual word study; artifact and inscription identification or reconstruction; geography and itinerary reconstruction; people, kinship and other relationships; chronology; visual scene identification and material culture; and literary and intertextual deduction, including imagery, patterns and allusions. Provenance and forgery investigation may serve narrative mysteries without putting Scripture itself on trial. These families share reusable actions (inspect, compare, decode, arrange, measure and connect); do not mistake them for separate mandatory software systems. Research instruments and case concepts remain proposals pending authorship and playtesting.
+
+The design draws qualitative lessons from two research reports, *Design and Player-Sentiment Analysis of Desk-Bound Deduction and Reference-Book Puzzle Games* and *Designing Compelling Deduction Puzzles for a Late-1920s Biblical Scholarship Game*. Their recommendations are research inputs, not accepted specifications. In particular, the latter's late-1929 chronology, textual-critical case proposals, validation panels, specific tool rollout and numerical playtest gates are not adopted. Its case-level historical claims require source and period verification before use. Unreleased puzzle concepts and solutions belong in the private authoring corpus.
 
 ### Five Knowledge Domains
 

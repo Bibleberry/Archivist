@@ -14,11 +14,18 @@ extends Control
 ## - Correspondence tray -> InboxView: letters; read one there (the reader returns to
 ##   the tray) or take it to the desk.
 ## - Telephone -> TelephoneView: known contacts; ask an open inquiry's visitor back.
+## - Specimen cabinet -> CabinetView: photographs and objects; look at one closely
+##   there (the inspection returns to the cabinet) or take it to the desk.
 ## - Wall map -> MapView, calendar -> CalendarView, notebook -> ResearchNotebook,
 ##   door -> DoorwayView (whoever is at the door; a chooser when several are).
 ## - An invited visitor sits in the visitor's chair across the desk, in this home
 ##   view; VisitorView lays the consultation beside them (one at a time).
 ## - A book or letter on the desk -> its reader, which returns to the desk.
+## - An artifact on the desk -> InspectionView (zoom, pan, its faces), which returns
+##   to the desk; the notebook, opened at the desk, can also open it at a collected
+##   face ("Look again"), and stopping then returns to the notebook. A page's
+##   illustration opens in the same view over the reader ("Look closely"), and
+##   returns to the page.
 ## - The Bible (a book on the shelf or the desk) opens in the ScriptureReader instead;
 ##   the notebook, opened at the desk, can also open it at a collected passage, and
 ##   closing it then returns to the notebook.
@@ -27,9 +34,9 @@ extends Control
 ## One view is open at a time; everything beneath it is inert (pointer and focus).
 ## Which view is open, and what it returns to, is saved and restored.
 ##
-## The desk is the player's: nothing fixed lies on it. Books and letters on it can
-## be dragged, moved with Move then a tap, opened, and put back in their home
-## storage with "Put away". Stacking order and positions are saved.
+## The desk is the player's: nothing fixed lies on it. Books, letters and artifacts
+## on it can be dragged, moved with Move then a tap, opened, and put back in their
+## home storage with "Put away". Stacking order and positions are saved.
 ##
 ## Visitors. An expected visitor's arrival is presented only at the desk (see
 ## ArrivalDirector): their own profile passes the window, then a knock; the door shows
@@ -57,6 +64,8 @@ extends Control
 ## Command line (after `--`):
 ##   --library=res://path/to/library.json   other content (not saved by default)
 ##   --book=res://path/to/book.json         that one book only, no map (not saved)
+##   --artifact=res://path/to/artifact.json that one artifact only, in the cabinet
+##                                          from the start (not saved)
 ##   --save=user://name.json                use this save slot instead of the
 ##                                          ordinary one (also saves overrides)
 ##   --no-save                              play without reading or writing a save
@@ -72,6 +81,9 @@ const DEFAULT_LIBRARY_PATH := "res://content/library.json"
 const DEFAULT_SAVE_PATH := "user://save_slot_1.json"
 const BOOK_OBJECT_SCENE := preload("res://scenes/objects/book_object.tscn")
 const SCRIPTURE_READER_SCRIPT := preload("res://scenes/workspace/scripture_reader.gd")
+const INSPECTION_VIEW_SCRIPT := preload("res://scenes/workspace/inspection_view.gd")
+const VIEW_CABINET := WorkspaceState.VIEW_CABINET
+const VIEW_ARTIFACT := WorkspaceState.VIEW_ARTIFACT
 const VIEW_NONE := WorkspaceState.VIEW_NONE
 const VIEW_SHELF := WorkspaceState.VIEW_SHELF
 const VIEW_INBOX := WorkspaceState.VIEW_INBOX
@@ -90,6 +102,9 @@ static var ordinary_slot_allowed := true
 @export_file("*.json") var library_path := DEFAULT_LIBRARY_PATH
 ## When set, loads only this book instead of the library (authoring/playtesting).
 @export_file("*.json") var book_path := ""
+## When set, loads only this artifact, available from the start in the specimen
+## cabinet, instead of the library (for authoring an object's art and views).
+@export_file("*.json") var artifact_path := ""
 ## The save slot (a user://….json path). Empty plays without saving. Content
 ## overrides are not saved to the ordinary slot unless this is changed explicitly.
 @export var save_path := DEFAULT_SAVE_PATH
@@ -103,6 +118,7 @@ var arrivals: ArrivalDirector
 var _library: LibraryLoader.Result
 var _books: Dictionary[StringName, BookData] = {}
 var _book_objects: Dictionary[StringName, BookObject] = {}
+var _artifact_objects: Dictionary[StringName, ArtifactObject] = {}
 ## Each book's cover style, shared by its desk object and its shelf spine.
 var _style_index: Dictionary[StringName, int] = {}
 ## The map the wall shows and opens (the one last looked at), and every map's artwork.
@@ -114,6 +130,10 @@ var _map_artwork: Dictionary[StringName, Texture2D] = {}
 var _reader_from: StringName = VIEW_NONE
 ## The Bible's reader (made in code, above the book reader).
 var scripture_reader: ScriptureReader
+## Close inspection of an artifact's faces, or of a page's illustration.
+var inspection_view: InspectionView
+## Where the open artifact inspection returns to: the desk, the cabinet or the notebook.
+var _inspection_from: StringName = VIEW_NONE
 ## Where the open notebook returns to (VIEW_NONE or VIEW_VISITOR).
 var _notebook_from: StringName = VIEW_NONE
 var _knock_player: AudioStreamPlayer
@@ -128,6 +148,8 @@ var _transition_done := Callable()
 ## The visitor whose figure stays in the chair while they say goodbye (they have
 ## already left as far as the rules are concerned), or null.
 var _departing: CharacterData
+## A page's illustration is open for a closer look over the reader.
+var _illustration_open := false
 
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var reader: BookReader = %Reader
@@ -144,10 +166,12 @@ var _departing: CharacterData
 @onready var bookcase: Bookcase = %Bookcase
 @onready var correspondence_tray: CorrespondenceTray = %CorrespondenceTray
 @onready var telephone: CandlestickTelephone = %Telephone
+@onready var specimen_cabinet: SpecimenCabinet = %SpecimenCabinet
 @onready var office_window: OfficeWindow = %Window
 @onready var shelf_view: ShelfView = %ShelfView
 @onready var inbox_view: InboxView = %InboxView
 @onready var telephone_view: TelephoneView = %TelephoneView
+@onready var cabinet_view: CabinetView = %CabinetView
 @onready var _office_objects: Control = %OfficeObjects
 @onready var _diagnostics: Control = %Diagnostics
 @onready var _diagnostics_text: Label = %DiagnosticsText
@@ -180,6 +204,7 @@ func _ready() -> void:
 	bookcase.pressed.connect(open_shelf)
 	correspondence_tray.pressed.connect(open_inbox)
 	telephone.pressed.connect(open_telephone)
+	specimen_cabinet.pressed.connect(open_cabinet)
 	shelf_view.read_requested.connect(open_book.bind(VIEW_SHELF))
 	shelf_view.take_requested.connect(retrieve_book)
 	shelf_view.find_requested.connect(retrieve_book)
@@ -190,6 +215,10 @@ func _ready() -> void:
 	inbox_view.closed.connect(_on_close_up_closed.bind(correspondence_tray))
 	telephone_view.return_requested.connect(_on_return_requested)
 	telephone_view.closed.connect(_on_close_up_closed.bind(telephone))
+	cabinet_view.inspect_requested.connect(open_artifact.bind(VIEW_CABINET))
+	cabinet_view.take_requested.connect(retrieve_book)
+	cabinet_view.find_requested.connect(retrieve_book)
+	cabinet_view.closed.connect(_on_close_up_closed.bind(specimen_cabinet))
 	visitor_view.spotlight = visitor_chair
 	visitor_view.receive_requested.connect(_on_receive_requested)
 	visitor_view.defer_requested.connect(_on_consultation_deferred)
@@ -210,6 +239,7 @@ func _ready() -> void:
 	notebook.select_requested.connect(_on_notebook_select_requested)
 	notebook.closed.connect(_on_notebook_closed)
 	notebook.read_passage_requested.connect(_on_read_passage_requested)
+	notebook.look_requested.connect(_on_look_requested)
 	map_view.map_requested.connect(_on_map_requested)
 	scripture_reader = SCRIPTURE_READER_SCRIPT.new()
 	scripture_reader.name = "ScriptureReader"
@@ -219,6 +249,15 @@ func _ready() -> void:
 	scripture_reader.collect_toggled.connect(_on_scripture_collect_toggled)
 	scripture_reader.switch_inquiry_requested.connect(_on_switch_inquiry)
 	scripture_reader.closed.connect(_on_scripture_closed)
+	inspection_view = INSPECTION_VIEW_SCRIPT.new()
+	inspection_view.name = "InspectionView"
+	scripture_reader.add_sibling(inspection_view)
+	inspection_view.face_selected.connect(_on_face_selected)
+	inspection_view.frame_settled.connect(_on_frame_settled)
+	inspection_view.collect_toggled.connect(_on_face_collect_toggled)
+	inspection_view.switch_inquiry_requested.connect(_on_switch_inquiry)
+	inspection_view.closed.connect(_on_inspection_closed)
+	reader.illustration_requested.connect(_on_illustration_requested)
 	_dismiss_button.pressed.connect(_dismiss_diagnostics)
 	for i in _save_notice_buttons.size():
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
@@ -260,14 +299,32 @@ func book_object_for(book_id: StringName) -> BookObject:
 	return _book_objects.get(book_id)
 
 
+func artifact_object_for(artifact_id: StringName) -> ArtifactObject:
+	return _artifact_objects.get(artifact_id)
+
+
+## The desk object of a book, letter or artifact (null if there is none).
+func desk_object_for(resource_id: StringName) -> DeskObject:
+	var object: DeskObject = _book_objects.get(resource_id)
+	return object if object else _artifact_objects.get(resource_id)
+
+
+## Library artifacts in manifest order, available or not.
+func artifact_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for artifact_id: StringName in _artifact_objects:
+		ids.append(artifact_id)
+	return ids
+
+
 ## The book's spine in the shelf close-up, while it is open (null otherwise).
 func spine_for(book_id: StringName) -> BookSpine:
 	return shelf_view.spine_for(book_id)
 
 
-func is_on_desk(book_id: StringName) -> bool:
-	var object := book_object_for(book_id)
-	return object != null and object.visible and session.is_on_desk(book_id)
+func is_on_desk(resource_id: StringName) -> bool:
+	var object := desk_object_for(resource_id)
+	return object != null and object.visible and session.is_on_desk(resource_id)
 
 
 func current_map() -> MapData:
@@ -287,6 +344,7 @@ func selected_location() -> Dictionary:
 func is_modal_open() -> bool:
 	return reader.is_open() or scripture_reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
+		or cabinet_view.is_open() or inspection_view.is_open() \
 		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible
 
 
@@ -317,25 +375,29 @@ func save_notice_button(index: int) -> Button:
 	return _save_notice_buttons[index]
 
 
-## Whether the book or letter is shown as new/unread on the desk and in its storage.
-func is_marked_new(book_id: StringName) -> bool:
-	var object := book_object_for(book_id)
-	return object != null and object.is_new()
+## Whether the book, letter or artifact is shown as new/unread on the desk.
+func is_marked_new(resource_id: StringName) -> bool:
+	var book := book_object_for(resource_id)
+	if book:
+		return book.is_new()
+	var artifact := artifact_object_for(resource_id)
+	return artifact != null and artifact.is_new()
 
 
 # --- Actions: the desk and storage ----------------------------------------------
 
-## Lays a book or letter on the desk, or brings it to the front if it is already
-## there, and returns to the desk with it focused. Works from the desk and from the
-## shelf or tray close-up (whose "Take to desk" and "find it" use it).
+## Lays a book, letter or artifact on the desk, or brings it to the front if it is
+## already there, and returns to the desk with it focused. Works from the desk and
+## from the shelf, tray or cabinet close-up (whose "Take to desk" and "find it" use it).
 func retrieve_book(book_id: StringName) -> bool:
-	var object := book_object_for(book_id)
+	var object := desk_object_for(book_id)
 	if object == null or not session.is_available(book_id):
 		return false
-	if is_modal_open() and not (shelf_view.is_open() or inbox_view.is_open()):
+	if is_modal_open() and not (shelf_view.is_open() or inbox_view.is_open() or cabinet_view.is_open()):
 		return false
 	shelf_view.close()
 	inbox_view.close()
+	cabinet_view.close()
 	workspace.cancel_placement()
 	session.retrieve_to_desk(book_id)
 	_render_room()
@@ -344,15 +406,25 @@ func retrieve_book(book_id: StringName) -> bool:
 	return true
 
 
-## Returns a book or letter on the desk to its home storage.
+## Returns a book, letter or artifact on the desk to its home storage.
 func put_away(book_id: StringName) -> bool:
 	if is_modal_open() or not session.is_on_desk(book_id):
 		return false
 	workspace.cancel_placement()
 	session.return_to_storage(book_id)
 	_render_room()
-	(correspondence_tray if _books[book_id].is_correspondence() else bookcase).grab_focus(true)
+	_storage_fixture(book_id).grab_focus(true)
 	return true
+
+
+## The fixture where a resource is kept when it is not on the desk.
+func _storage_fixture(resource_id: StringName) -> Control:
+	match session.home_storage(resource_id):
+		BookData.STORAGE_CORRESPONDENCE:
+			return correspondence_tray
+		ArtifactData.STORAGE_CABINET:
+			return specimen_cabinet
+	return bookcase
 
 
 ## Opens a book or letter in the reader. From the desk (`from` VIEW_NONE) nothing
@@ -451,6 +523,56 @@ func open_inbox() -> bool:
 	_set_office_interactive(false)
 	inbox_view.show_inbox(session)
 	session.set_open_view(VIEW_INBOX)
+	return true
+
+
+func open_cabinet() -> bool:
+	if is_modal_open():
+		return false
+	_set_office_interactive(false)
+	cabinet_view.show_cabinet(session)
+	session.set_open_view(VIEW_CABINET)
+	return true
+
+
+## Opens an artifact for close inspection, at `view_id` if given, else at the face
+## last looked at. From the desk (`from` VIEW_NONE) nothing else may be open; from the
+## cabinet, its close-up must be open; from the notebook, the notebook must be open at
+## the desk. Stopping goes back to where it was opened from. Looking at a face records
+## it as seen, never as collected.
+func open_artifact(artifact_id: StringName, from: StringName = VIEW_NONE, view_id: StringName = &"") -> bool:
+	var artifact := session.content.artifact(artifact_id)
+	if artifact == null or not session.is_available(artifact_id):
+		return false
+	match from:
+		VIEW_NONE:
+			if is_modal_open():
+				return false
+		VIEW_CABINET:
+			if not cabinet_view.is_open() or artifact.storage != ArtifactData.STORAGE_CABINET:
+				return false
+			cabinet_view.hide()
+		WorkspaceState.VIEW_NOTEBOOK:
+			if not notebook.is_open() or _notebook_from != VIEW_NONE:
+				return false
+			notebook.hide()
+		_:
+			return false
+	_set_office_interactive(false)
+	_inspection_from = from
+	var face := view_id if artifact.view(view_id) else session.face_to_show(artifact_id)
+	var frames: Dictionary[StringName, WorkspaceState.ViewFrame] = {}
+	for candidate in artifact.views:
+		var frame := session.workspace.frame_for(candidate.id)
+		if frame:
+			frames[candidate.id] = frame
+	var back: Array = {VIEW_NONE: ["Back to desk", "the desk"], VIEW_CABINET: ["Back to cabinet", "the specimen cabinet"],
+		WorkspaceState.VIEW_NOTEBOOK: ["Back to notebook", "the research notebook"]}[from]
+	inspection_view.open_artifact(artifact, face, frames, back[0], back[1])
+	session.record_face_viewed(artifact_id, inspection_view.current_view_id())
+	session.set_open_view(VIEW_ARTIFACT, artifact_id, from)
+	_refresh_inspection_collect()
+	_render_markers()
 	return true
 
 
@@ -599,6 +721,9 @@ func _load_library() -> LibraryLoader.Result:
 	var single_book := _command_line_value("--book=", book_path)
 	if not single_book.is_empty():
 		return LibraryLoader.single_book(single_book)
+	var single_artifact := _command_line_value("--artifact=", artifact_path)
+	if not single_artifact.is_empty():
+		return LibraryLoader.single_artifact(single_artifact)
 	return LibraryLoader.load_file(_command_line_value("--library=", library_path))
 
 
@@ -610,6 +735,7 @@ func _start_session(library: LibraryLoader.Result) -> bool:
 	add_child(autosaver)
 	autosaver.save_failed.connect(_on_save_failed)
 	autosaver.save_succeeded.connect(_on_save_succeeded)
+	autosaver.flushing.connect(inspection_view.flush_pending_frame)
 
 	var path := _resolve_save_path()
 	if path.is_empty():
@@ -654,6 +780,7 @@ func _resolve_save_path() -> String:
 		return ""
 	var path := _command_line_value("--save=", save_path)
 	var overridden := not _command_line_value("--book=", book_path).is_empty() \
+		or not _command_line_value("--artifact=", artifact_path).is_empty() \
 		or _command_line_value("--library=", library_path) != DEFAULT_LIBRARY_PATH
 	if overridden and path == DEFAULT_SAVE_PATH:
 		_set_save_status("Not saving: playing with a content override. Add --save=user://<name>.json to keep progress.")
@@ -754,6 +881,15 @@ func _restore_open_view() -> void:
 				inbox_view.close()
 				notebook.close()
 				open_book(resource_id)
+		VIEW_ARTIFACT:
+			if from == VIEW_CABINET:
+				open_cabinet()
+			elif from == WorkspaceState.VIEW_NOTEBOOK and seated == &"":
+				open_notebook()
+			if not open_artifact(resource_id, from):
+				cabinet_view.close()
+				notebook.close()
+				open_artifact(resource_id)
 		WorkspaceState.VIEW_MAP:
 			if not open_map(resource_id):
 				open_map()
@@ -773,6 +909,8 @@ func _restore_open_view() -> void:
 			open_inbox()
 		WorkspaceState.VIEW_TELEPHONE:
 			open_telephone()
+		VIEW_CABINET:
+			open_cabinet()
 	if seated != &"" and not visitor_view.is_open() and not notebook.is_open():
 		reader.close()
 		scripture_reader.close()
@@ -780,6 +918,8 @@ func _restore_open_view() -> void:
 		shelf_view.close()
 		inbox_view.close()
 		telephone_view.close()
+		cabinet_view.close()
+		inspection_view.close()
 		doorway_view.hide()
 		show_seated_visitor()
 
@@ -798,6 +938,17 @@ func _populate(library: LibraryLoader.Result) -> void:
 		object.moved.connect(_on_object_moved.bind(object))
 		object.put_away_requested.connect(put_away.bind(book.id))
 		_book_objects[book.id] = object
+
+	for artifact in library.artifacts:
+		var object := ArtifactObject.new()
+		object.name = "Artifact_%s" % artifact.id
+		object.visible = false
+		workspace.add_child(object)
+		object.set_artifact(artifact)
+		workspace.register_object(object)
+		object.moved.connect(_on_object_moved.bind(object))
+		object.put_away_requested.connect(put_away.bind(artifact.id))
+		_artifact_objects[artifact.id] = object
 
 	for map in library.maps:
 		_maps.append(map)
@@ -845,8 +996,10 @@ func _render_room() -> void:
 func _render_desk() -> void:
 	for book_id: StringName in _book_objects:
 		_book_objects[book_id].visible = session.is_on_desk(book_id)
+	for artifact_id: StringName in _artifact_objects:
+		_artifact_objects[artifact_id].visible = session.is_on_desk(artifact_id)
 	for book_id in session.desk_resources():
-		var object := book_object_for(book_id)
+		var object := desk_object_for(book_id)
 		if object == null:
 			continue
 		object.normalized_position = session.workspace.desk_entry(book_id).position
@@ -869,6 +1022,12 @@ func _render_markers() -> void:
 	# The tray shows what is in it; a letter on the desk carries its own unread mark.
 	var in_tray := session.stored_resources(BookData.STORAGE_CORRESPONDENCE)
 	correspondence_tray.set_counts(in_tray.size(), in_tray.filter(session.is_unread).size())
+	var new_artifacts := 0
+	for artifact_id: StringName in _artifact_objects:
+		var new := session.is_unread(artifact_id)
+		_artifact_objects[artifact_id].set_new(new)
+		new_artifacts += 1 if new else 0
+	specimen_cabinet.set_counts(session.stored_resources(ArtifactData.STORAGE_CABINET).size(), new_artifacts)
 
 
 func _refresh_inquiry_ui() -> void:
@@ -881,16 +1040,20 @@ func _refresh_inquiry_ui() -> void:
 func _where_arrivals(items: Array[StringName]) -> PackedStringArray:
 	var letters := false
 	var books := false
+	var specimens := false
 	for item in items:
 		var book := session.content.book(item)
 		if book:
 			letters = letters or book.is_correspondence()
 			books = books or not book.is_correspondence()
+		specimens = specimens or session.content.artifact(item) != null
 	var lines: PackedStringArray = []
 	if letters:
 		lines.append("New correspondence is in the tray beside the desk.")
 	if books:
 		lines.append("A new book is on the bookshelf.")
+	if specimens:
+		lines.append("It has been put in the specimen cabinet beside the desk.")
 	return lines
 
 
@@ -899,11 +1062,90 @@ func _where_arrivals(items: Array[StringName]) -> PackedStringArray:
 func _on_object_activated(object: DeskObject) -> void:
 	if object is BookObject:
 		open_book(object.content_id)
+	elif object is ArtifactObject:
+		open_artifact(object.content_id)
 
 
 ## A finished drag or a tap-to-place: the object lies there, on top.
-func _on_object_moved(object: BookObject) -> void:
+func _on_object_moved(object: DeskObject) -> void:
 	session.move_on_desk(object.content_id, object.normalized_position)
+
+
+# --- Events: inspection -------------------------------------------------------------
+
+func _on_face_selected(view_id: StringName) -> void:
+	session.record_face_viewed(inspection_view.artifact_id(), view_id)
+	_refresh_inspection_collect()
+
+
+func _on_frame_settled(view_id: StringName, zoom: float, center: Vector2) -> void:
+	session.record_frame(view_id, zoom, center)
+
+
+func _on_face_collect_toggled(view_id: StringName) -> void:
+	var case_id := session.active_case_id()
+	if session.is_collected(case_id, view_id):
+		session.release_evidence(case_id, view_id)
+	else:
+		session.collect_evidence(case_id, view_id)
+	_refresh_inspection_collect()
+
+
+func _refresh_inspection_collect() -> void:
+	if not inspection_view.is_open() or inspection_view.is_picture():
+		return
+	var case_id := session.active_case_id()
+	var view_id := inspection_view.current_view_id()
+	var collected := session.is_collected(case_id, view_id)
+	inspection_view.set_collect_state(case_id != &"" and (collected or session.can_collect(case_id, view_id)), collected)
+	var also: PackedStringArray = []
+	for other in session.open_case_ids():
+		if other != case_id and session.is_collected(other, view_id):
+			also.append(session.content.inquiry(other).title)
+	inspection_view.set_inquiry_state(_case_title(case_id), session.open_case_ids().size(), also)
+
+
+func _on_inspection_closed() -> void:
+	if inspection_view.is_picture() or _illustration_open:
+		_illustration_open = false
+		reader.focus_behavior_recursive = FOCUS_BEHAVIOR_INHERITED
+		reader.illustration_button().grab_focus(true)
+		return
+	var artifact_id := session.workspace.open_view_id
+	var from := _inspection_from
+	_inspection_from = VIEW_NONE
+	_render_markers()
+	match from:
+		VIEW_CABINET:
+			cabinet_view.show_cabinet(session)
+			session.set_open_view(VIEW_CABINET)
+		WorkspaceState.VIEW_NOTEBOOK:
+			notebook.open_notebook(session, "Close", true)
+			session.set_open_view(WorkspaceState.VIEW_NOTEBOOK)
+		_:
+			session.set_open_view(VIEW_NONE)
+			_set_office_interactive(true)
+			var object := artifact_object_for(artifact_id)
+			if object and object.visible:
+				object.grab_focus(true)
+			else:
+				specimen_cabinet.grab_focus(true)
+
+
+## "Look closely" under a page's illustration: the same inspection, over the reader.
+## Nothing is recorded; closing it goes back to the page.
+func _on_illustration_requested(book_id: StringName, page_id: StringName) -> void:
+	var page := session.content.page(page_id)
+	if page == null or page.illustration.is_empty() or not reader.is_open() or inspection_view.is_open():
+		return
+	_illustration_open = true
+	reader.focus_behavior_recursive = FOCUS_BEHAVIOR_DISABLED
+	var title := page.heading if not page.heading.is_empty() else _books[book_id].title
+	inspection_view.open_picture(title, page.caption, page.illustration)
+
+
+func _on_look_requested(_case_id: StringName, view_id: StringName) -> void:
+	open_artifact(session.content.artifact_of_view(view_id), WorkspaceState.VIEW_NOTEBOOK, view_id)
 
 
 func _on_page_changed(book_id: StringName, page_id: StringName) -> void:
@@ -972,6 +1214,7 @@ func _refresh_collect() -> void:
 func _on_switch_inquiry() -> void:
 	session.select_next_case()
 	_refresh_collect()
+	_refresh_inspection_collect()
 	_refresh_scripture()
 	_refresh_map_findings()
 
@@ -1074,7 +1317,7 @@ func _on_scripture_closed() -> void:
 			shelf_view.show_shelf(session, _style_index)
 			session.set_open_view(VIEW_SHELF)
 		WorkspaceState.VIEW_NOTEBOOK:
-			notebook.open_notebook(session)
+			notebook.open_notebook(session, "Close", true)
 			session.set_open_view(WorkspaceState.VIEW_NOTEBOOK)
 		_:
 			session.set_open_view(VIEW_NONE)

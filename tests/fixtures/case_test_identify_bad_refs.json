@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "case_test_identify_bad_refs",
+  "title": "Bad references",
+  "visitor_id": "char_demo_mabel_hurst",
+  "delivery_method": "visitor",
+  "task_summary": "Test.",
+  "opening_dialogue": "Test.",
+  "validation": {
+    "type": "identification",
+    "solutions": [{"required_evidence": ["view_test_nowhere", "page_demo_marks_mill"]}],
+    "competing_evidence": ["page_test_nowhere", "view_test_elsewhere"]
+  },
+  "on_success": {"dialogue": "Yes."},
+  "on_failure": {"dialogue": "No."}
+}

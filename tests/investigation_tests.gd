@@ -69,16 +69,16 @@ func run() -> void:
 
 func _test_inquiry_content() -> void:
 	t._check(_library.is_ok(), "the demo library with its visitor and inquiry loads cleanly: %s" % "; ".join(_library.errors))
-	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-5",
+	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-6",
 		"the library declares its ID and content version")
 	var visitor := _library.character(VISITOR_ID)
-	t._check(_library.characters.size() == 3 and visitor != null, "the library lists Edith Carrow among its three visitors")
+	t._check(_library.characters.size() == 4 and visitor != null, "the library lists Edith Carrow among its four visitors")
 	if visitor:
 		t._check(visitor.name == "Edith Carrow" and visitor.role.contains("Schoolteacher") and visitor.initials() == "EC",
 			"the visitor has a name, role and placeholder initials")
 		t._check(visitor.portrait().is_empty(), "the visitor's portrait is placeholder art")
 	var inquiry := _library.inquiry(CASE_ID)
-	t._check(_library.cases.size() == 3 and inquiry != null, "the library lists Edith Carrow's inquiry among its three")
+	t._check(_library.cases.size() == 4 and inquiry != null, "the library lists Edith Carrow's inquiry among its four")
 	if inquiry == null:
 		return
 	t._check(inquiry.visitor_id == VISITOR_ID and inquiry.delivery_method == "visitor" and inquiry.availability != null
@@ -200,7 +200,7 @@ func _test_library_cross_references() -> void:
 	for expected: String in [
 		"page \"page_demo_handling_welcome\" is already a page of book_demo_handling_old_books",
 		"visitor_id \"char_test_nobody\" is not a character", "evidence page \"page_test_missing\" is not a page",
-		"map \"map_demo_valley\" has no pin \"loc_test_nowhere\"", "\"book_test_absent\" is not a book or map",
+		"map \"map_demo_valley\" has no pin \"loc_test_nowhere\"", "\"book_test_absent\" is not a book, map or artifact",
 		"\"case_test_unknown\" is not a case", "This case was not loaded",
 		"no solution of case_test_unreachable can be reached",
 		"book_test_orphan is not unlocked_by_default and nothing in this library unlocks it",
@@ -423,7 +423,7 @@ func _test_session_rules() -> void:
 func _test_save_codec() -> void:
 	var session := _session_in_progress()
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-5",
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-6",
 		"a save records its version, content ID and content version")
 	t._check(encoded.has("progress") and encoded.has("workspace") and not JSON.stringify(encoded).contains("/root"),
 		"progress and workspace are separate records with no node paths")
@@ -435,7 +435,7 @@ func _test_save_codec() -> void:
 		t._check(JSON.stringify(SaveCodec.encode(restored)) == JSON.stringify(encoded), "decoding and re-encoding gives the same save")
 		t._check(restored.findings(CASE_ID).evidence == [P_SPRING, P_FIRST_DAY] and restored.findings(CASE_ID).pin_id == FORD
 			and restored.workspace.pin_for(MAP_ID) == TOWER, "unfinished findings and the inspected pin survive separately")
-		t._check(restored.workspace.desk.size() == 2 and restored.workspace.desk[1].book_id == HANDLING
+		t._check(restored.workspace.desk.size() == 2 and restored.workspace.desk[1].resource_id == HANDLING
 			and restored.workspace.desk[1].position.is_equal_approx(Vector2(0.25, 0.75)), "desk placements and order survive")
 
 	var resolved := _session_in_progress()
@@ -459,7 +459,7 @@ func _test_save_codec() -> void:
 		"unreceived findings": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d["workspace"]["findings"]["case_test_other"] = {"evidence": []}],
 		"desk out of range": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d["workspace"]["desk"][0]["x"] = 1.5],
 		"desk duplicate": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d["workspace"]["desk"].append(d["workspace"]["desk"][0])],
-		"desk locked book": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d["workspace"]["desk"][0]["book_id"] = String(LETTER)],
+		"desk locked book": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d["workspace"]["desk"][0]["resource_id"] = String(LETTER)],
 		"desk pixels": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d["workspace"]["desk"][0]["x"] = 640],
 		"wrong book's page": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d["workspace"]["reading_positions"][String(DAYBOOK)] = String(P_FIRST_DAY)],
 		"too many hints": [SaveCodec.Status.INVALID, func(d: Dictionary) -> void: d["progress"]["hints_revealed"][String(CASE_ID)] = 9],
@@ -968,6 +968,9 @@ func _test_submission_flow() -> void:
 		"the door now opens on an empty corridor")
 	office.doorway_view.close()
 	office.open_notebook()
+	t._check(not office.notebook.displayed_text().contains("Kell's Crossing") and office.notebook.archive_button() != null,
+		"the resolved inquiry leaves the working list for the completed-inquiries archive")
+	office.notebook.show_archive(true)
 	var text := office.notebook.displayed_text()
 	t._check(text.contains("Kell's Crossing (resolved)") and text.contains("The findings you presented")
 		and office.notebook.summary_for(CASE_ID).remove_button(P_SPRING) == null and office.notebook.presence_text(CASE_ID).is_empty(),

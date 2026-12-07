@@ -12,6 +12,8 @@ const HENRY := &"case_demo_honest_measure"
 const HENRY_VISITOR := &"char_demo_henry_ashdown"
 const EDITH_VISITOR := &"char_demo_edith_carrow"
 const POST := &"event_demo_day_3_post"
+const PARCEL := &"event_demo_day_5_parcel"
+const TOKEN := &"artifact_demo_wooden_token"
 const DAYBOOK := &"book_demo_market_daybook"
 const SURVEY := &"book_demo_valley_survey_notebook"
 const HANDLING := &"book_demo_handling_old_books"
@@ -201,7 +203,7 @@ func _test_event_and_case_validation() -> void:
 	var problems: PackedStringArray = []
 	var effects := Effects.parse({"unlock_items": ["book_test_absent"], "unlock_cases": ["case_test_absent"]}, "effects", problems)
 	LibraryLoader._check_effect_references(references, effects, "effects", listed, problems)
-	t._check(t._any_contains(problems, "\"book_test_absent\" is not a book or map") and t._any_contains(problems, "\"case_test_absent\" is not a case"),
+	t._check(t._any_contains(problems, "\"book_test_absent\" is not a book, map or artifact") and t._any_contains(problems, "\"case_test_absent\" is not a case"),
 		"unknown items and cases named by effects are diagnosed")
 
 
@@ -300,12 +302,15 @@ func _test_delivery_and_events() -> void:
 		"the event is recorded once with its flag")
 	t._check(session.record_page_viewed(LETTER, P_ODDMENTS) and session.progress.encountered_evidence.has(P_ODDMENTS),
 		"after delivery the letter can be read")
-	for day in [3, 4, 5]:
-		t._check(session.advance_day(day).events.is_empty(), "day %d applies nothing again" % (day + 1))
-	t._check(session.progress.applied_events == [POST] and unlocks[0] == 1, "later days never repeat the delivery or its effects")
+	t._check(session.advance_day(3).events.is_empty(), "day 4 applies nothing again")
+	var day5 := session.advance_day(4)
+	t._check(day5.events.size() == 1 and day5.events[0].id == PARCEL and session.is_available(TOKEN) and unlocks[0] == 2,
+		"day 5 brings only its own delivery (the parcel); the post is not repeated")
+	t._check(session.advance_day(5).events.is_empty(), "day 6 applies nothing again")
+	t._check(session.progress.applied_events == [POST, PARCEL] and unlocks[0] == 2, "later days never repeat a delivery or its effects")
 	var restored := _round_trip(session)
-	t._check(restored != null and restored.initial_events.is_empty() and restored.progress.applied_events == [POST]
-		and restored.is_available(LETTER), "a restart after the delivery neither repeats nor loses it")
+	t._check(restored != null and restored.initial_events.is_empty() and restored.progress.applied_events == [POST, PARCEL]
+		and restored.is_available(LETTER) and restored.is_available(TOKEN), "a restart after the deliveries neither repeats nor loses them")
 	t.take_on(session, HENRY)
 	session.record_page_viewed(DAYBOOK, P_FAIR)
 	t._check(session.collect_evidence(HENRY, P_FAIR) and session.collect_evidence(HENRY, P_ODDMENTS),

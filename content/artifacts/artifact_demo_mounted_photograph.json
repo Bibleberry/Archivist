@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "artifact_demo_mounted_photograph",
+  "type": "photograph",
+  "title": "Mounted photograph",
+  "description": "A sepia photograph on a card mount: a stone building beside a stream, with trees behind.",
+  "origin": "Already in the specimen cabinet when the office was taken over.",
+  "storage": "specimen_cabinet",
+  "unlocked_by_default": true,
+  "views": [
+    {
+      "id": "view_demo_mounted_photograph_front",
+      "label": "Front",
+      "artwork": "res://assets/artifacts/mounted_photograph_front.jpg",
+      "thumbnail": "res://assets/artifacts/mounted_photograph_front_thumb.jpg",
+      "transcription": ""
+    },
+    {
+      "id": "view_demo_mounted_photograph_back",
+      "label": "Back",
+      "artwork": "res://assets/artifacts/mounted_photograph_back.png",
+      "thumbnail": "res://assets/artifacts/mounted_photograph_back_thumb.png",
+      "transcription": "Written in pencil: \"Northfold. The new wheel, 1902.\""
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Original placeholder artwork made for Archivist, not a historical photograph; SVG sources in assets/artifacts/source/. See assets/artifacts/README.md for rights."
+  },
+  "tags": ["demo", "photograph"]
+}

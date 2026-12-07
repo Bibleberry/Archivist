@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "char_demo_mabel_hurst",
+  "name": "Mabel Hurst",
+  "role": "Draper's assistant from Market Town",
+  "portraits": {"neutral": null},
+  "appearance": {
+    "skin": "#f2d2b6", "hair": "#a4512c", "hair_style": "bun",
+    "headwear": "none", "hat": "#5e3555",
+    "coat": "#5e3555", "collar": "#f4ede0", "spectacles": false, "build": "slight"
+  },
+  "bio": "Works behind the counter at the draper's on the market square, and has lately been sorting her grandmother's things.",
+  "contact": {
+    "via": "The draper's shop on the market square",
+    "number": "Market Town 12",
+    "instructions": "Telephone the shop and ask for Miss Hurst. She will come up to the office when the shop closes."
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

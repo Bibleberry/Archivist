@@ -2,13 +2,18 @@ class_name FindingsSummary
 extends VBoxContainer
 ## A readable summary of one inquiry's findings: each collected page (book title,
 ## page heading and number, and the opening of its text), each Scripture passage (its
-## reference and its text, which can be shown in full) and the proposed place.
-## Shown read-only to the visitor, and editable (Remove / Clear) in the notebook,
-## where a passage can also be opened in the Bible when the office allows it.
+## reference and its text, which can be shown in full), each face of an artifact (a
+## small picture, the artifact and the face, and any writing on it) and the proposed
+## place. An inquiry that names no place shows the place section only if one was
+## added anyway. Shown read-only to the visitor, and editable (Remove / Clear) in the
+## notebook, where a passage can also be opened in the Bible, and a face looked at
+## again, when the office allows it.
 ## It reads the session to render and only emits requests; it changes nothing.
 
-## `evidence_id` is a page ID or a canonical Scripture reference.
+## `evidence_id` is a page ID, an artifact view ID or a canonical Scripture reference.
 signal remove_requested(evidence_id: StringName)
+## "Look again" on a collected face of an artifact.
+signal look_requested(view_id: StringName)
 signal clear_location_requested
 ## "Read in the Bible" on a collected passage.
 signal read_passage_requested(passage_id: StringName)
@@ -19,6 +24,7 @@ const MUTED_INK := Color(0.38, 0.28, 0.18)
 
 var _remove_buttons: Dictionary[StringName, Button] = {}
 var _read_buttons: Dictionary[StringName, Button] = {}
+var _look_buttons: Dictionary[StringName, Button] = {}
 var _expand_buttons: Dictionary[StringName, Button] = {}
 var _clear_button: Button
 var _row_style: StyleBoxFlat
@@ -34,13 +40,15 @@ func _init() -> void:
 	_row_style.set_content_margin_all(10)
 
 
-## `can_read`: offer "Read in the Bible" on each passage (the notebook at the desk).
+## `can_read`: offer "Read in the Bible" on each passage and "Look again" on each
+## face (the notebook at the desk).
 func show_findings(session: GameSession, case_id: StringName, editable: bool, can_read := false) -> void:
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
 	_remove_buttons.clear()
 	_read_buttons.clear()
+	_look_buttons.clear()
 	_expand_buttons.clear()
 	_clear_button = null
 	var content := session.content
@@ -48,10 +56,13 @@ func show_findings(session: GameSession, case_id: StringName, editable: bool, ca
 
 	_add_label("Evidence collected (%d)" % record.evidence.size(), 22, INK)
 	if record.evidence.is_empty():
-		_add_label("None yet. Open a book and press \"Add to findings\" on any page you want to show, or select verses in the Bible.", 19, MUTED_INK)
+		_add_label("None yet. Open a book and press \"Add to findings\" on any page you want to show, select verses in the Bible, or add the face of something you are looking at closely.", 19, MUTED_INK)
 	for page_id in record.evidence:
 		if ScriptureCorpus.is_reference(page_id):
 			_add_passage(content, page_id, editable, can_read and session.is_available(content.scripture_volume_id))
+			continue
+		if String(page_id).begins_with("view_"):
+			_add_face(content, page_id, editable, can_read)
 			continue
 		var book := content.book(content.book_of_page(page_id))
 		var page := content.page(page_id)
@@ -68,6 +79,9 @@ func show_findings(session: GameSession, case_id: StringName, editable: bool, ca
 			remove.pressed.connect(remove_requested.emit.bind(page_id))
 			_remove_buttons[page_id] = remove
 
+	var inquiry := content.inquiry(case_id)
+	if inquiry and not inquiry.needs_location() and not record.has_location():
+		return
 	_add_label("Place", 22, INK)
 	if not record.has_location():
 		_add_label("None chosen yet. Open the map, select a place and press \"Use in findings\".", 19, MUTED_INK)
@@ -90,6 +104,52 @@ func remove_button(evidence_id: StringName) -> Button:
 
 func read_button(passage_id: StringName) -> Button:
 	return _read_buttons.get(passage_id)
+
+
+func look_button(view_id: StringName) -> Button:
+	return _look_buttons.get(view_id)
+
+
+## A face of an artifact: its small picture, which artifact and face it is, and any
+## writing transcribed from it.
+func _add_face(content: LibraryLoader.Result, view_id: StringName, editable: bool, can_look: bool) -> void:
+	var artifact := content.artifact(content.artifact_of_view(view_id))
+	var face := artifact.view(view_id) if artifact else null
+	if face == null:
+		return
+	var row := _add_row()
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 12)
+	row.add_child(line)
+	var picture := TextureRect.new()
+	picture.custom_minimum_size = Vector2(96, 72)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var image := face.thumbnail if not face.thumbnail.is_empty() else face.artwork
+	picture.texture = load(image) as Texture2D if not image.is_empty() else null
+	line.add_child(picture)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(words)
+	_add_label("%s: %s" % [artifact.title, face.label], 20, INK, words)
+	if not face.transcription.is_empty():
+		_add_label(face.transcription, 18, MUTED_INK, words)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(buttons)
+	var what := "the %s of %s" % [face.label.to_lower(), artifact.title]
+	if can_look:
+		var look := _add_button("Look again", "Look closely at %s again" % what, buttons)
+		look.pressed.connect(look_requested.emit.bind(view_id))
+		_look_buttons[view_id] = look
+	if editable:
+		var remove := _add_button("Remove", "Remove %s from findings" % what, buttons)
+		remove.pressed.connect(remove_requested.emit.bind(view_id))
+		_remove_buttons[view_id] = remove
+	if buttons.get_child_count() == 0:
+		buttons.queue_free()
 
 
 func expand_button(passage_id: StringName) -> Button:

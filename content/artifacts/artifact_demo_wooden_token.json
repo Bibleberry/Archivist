@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "artifact_demo_wooden_token",
+  "type": "object",
+  "title": "Wooden token",
+  "description": "A round token of dark wood, a little larger than a crown piece and worn smooth by handling. A wheel is carved on one face.",
+  "origin": "Came by post in a small parcel, wrapped in tissue.",
+  "storage": "specimen_cabinet",
+  "unlocked_by_default": false,
+  "views": [
+    {
+      "id": "view_demo_wooden_token_front",
+      "label": "Front",
+      "artwork": "res://assets/artifacts/wooden_token_front.png",
+      "thumbnail": "res://assets/artifacts/wooden_token_front_thumb.png",
+      "transcription": ""
+    },
+    {
+      "id": "view_demo_wooden_token_back",
+      "label": "Back",
+      "artwork": "res://assets/artifacts/wooden_token_back.png",
+      "thumbnail": "res://assets/artifacts/wooden_token_back_thumb.png",
+      "transcription": ""
+    }
+  ],
+  "authoring": {
+    "notes": "The intended identification, the attributes it rests on and the plausible alternatives are recorded in docs/demo_inquiry_grandmothers_token.md, not here."
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Original placeholder artwork made for Archivist; SVG sources in assets/artifacts/source/. See assets/artifacts/README.md for rights."
+  },
+  "tags": ["demo", "object"]
+}

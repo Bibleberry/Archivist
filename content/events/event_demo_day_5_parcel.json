@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "event_demo_day_5_parcel",
+  "availability": {"min_day": 5},
+  "effects": {
+    "unlock_items": ["artifact_demo_wooden_token"],
+    "unlock_cases": [],
+    "set_flags": {"demo_token_parcel_arrived": true}
+  },
+  "arrival_notice": "A small parcel came with the morning post: something wrapped in tissue, with no letter.",
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "tags": ["demo", "parcel"]
+}

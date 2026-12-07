@@ -11,14 +11,16 @@ extends RefCounted
 ## Rules, following architecture §4–5 and schema §7–8:
 ## - Resources are available when unlocked_by_default or unlocked by an applied
 ##   effect. Nothing ever becomes unavailable.
-## - Each available book or letter is in exactly one place: on the desk, or in its
-##   authored home storage (the bookshelf or the correspondence tray). Moving it
-##   changes only that place: reading positions, encounters, findings, inquiries and
-##   connections are untouched. There is one of each resource.
+## - Each available book, letter or artifact is in exactly one place: on the desk, or
+##   in its authored home storage (the bookshelf, the correspondence tray or the
+##   specimen cabinet). Moving it changes only that place: reading positions,
+##   inspection context, encounters, findings, inquiries and connections are
+##   untouched. There is one of each resource.
 ## - Encounters are recorded only from actual examination: opening a book at a page,
-##   opening a chapter of the Bible, opening a map, inspecting a pin. Receiving an inquiry records none. A resource
-##   that arrived later and has never been opened is new (unread, for a letter),
-##   wherever it lies.
+##   opening a chapter of the Bible, opening a map, inspecting a pin, looking at a face
+##   of an artifact. Receiving an inquiry records none, and looking is not collecting.
+##   A resource that arrived later and has never been opened (or inspected) is new
+##   (unread, for a letter), wherever it lies.
 ## - Time passes only by the explicit advance_day() action, one day at a time. It
 ##   never depends on, closes or penalizes any inquiry: open inquiries stay open
 ##   and nothing expires.
@@ -59,8 +61,10 @@ extends RefCounted
 ##   can be collected only once it has been viewed and while its book is available,
 ##   and may be collected for several inquiries; a Scripture passage (one verse, or
 ##   a range within one chapter, by canonical reference) only from a chapter the
-##   player has opened in the available Bible; a place can be proposed only once its
-##   pin has been inspected. These are the selections the interface makes possible.
+##   player has opened in the available Bible; a face of an artifact only once it has
+##   been looked at, while the artifact is available; a place can be proposed only
+##   once its pin has been inspected. These are the selections the interface makes
+##   possible.
 ##   Reading the Bible never collects anything, and with no open inquiry it is free
 ##   reading.
 ## - Submitting evaluates that inquiry's own findings with InquiryValidator, and only
@@ -154,16 +158,23 @@ func is_available(resource_id: StringName) -> bool:
 ## not depend on where the resource is lying and survives a restart.
 func is_unread(resource_id: StringName) -> bool:
 	var book := content.book(resource_id)
-	return book != null and is_available(resource_id) and not book.unlocked_by_default \
-		and not progress.encountered_resources.has(resource_id)
+	var artifact := content.artifact(resource_id)
+	if book == null and artifact == null:
+		return false
+	var default := book.unlocked_by_default if book else artifact.unlocked_by_default
+	return is_available(resource_id) and not default and not progress.encountered_resources.has(resource_id)
 
 
 # --- Where resources are -----------------------------------------------------------
 
-## A book's or letter's authored home storage (BookData.STORAGE_*), or "" if unknown.
+## A book's, letter's or artifact's authored home storage (BookData.STORAGE_* or
+## ArtifactData.STORAGE_CABINET), or "" if unknown.
 func home_storage(resource_id: StringName) -> String:
 	var book := content.book(resource_id)
-	return book.storage if book else ""
+	if book:
+		return book.storage
+	var artifact := content.artifact(resource_id)
+	return artifact.storage if artifact else ""
 
 
 func is_on_desk(resource_id: StringName) -> bool:
@@ -175,17 +186,17 @@ func is_on_desk(resource_id: StringName) -> bool:
 func desk_resources() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for entry in workspace.desk:
-		if entry.on_desk and is_available(entry.book_id):
-			ids.append(entry.book_id)
+		if entry.on_desk and is_available(entry.resource_id):
+			ids.append(entry.resource_id)
 	return ids
 
 
 ## Available resources currently in a storage (not on the desk), in manifest order.
 func stored_resources(storage: String) -> Array[StringName]:
 	var ids: Array[StringName] = []
-	for book_id in content.books_in_storage(storage):
-		if is_available(book_id) and not is_on_desk(book_id):
-			ids.append(book_id)
+	for resource_id in content.books_in_storage(storage) + content.artifacts_in_storage(storage):
+		if is_available(resource_id) and not is_on_desk(resource_id):
+			ids.append(resource_id)
 	return ids
 
 
@@ -193,7 +204,7 @@ func stored_resources(storage: String) -> Array[StringName]:
 ## else; if it is already on the desk, brings it to the front. A resource returns to
 ## where it last lay on the desk; one that never has goes to a fresh spot.
 func retrieve_to_desk(resource_id: StringName) -> bool:
-	if content.book(resource_id) == null or not is_available(resource_id):
+	if not content.is_desk_resource(resource_id) or not is_available(resource_id):
 		return false
 	var entry := workspace.desk_entry(resource_id)
 	if entry == null:
@@ -234,15 +245,16 @@ func move_on_desk(resource_id: StringName, at: Vector2) -> bool:
 
 
 ## Records the whole desk layout after a completed desk action (never during a
-## drag). Entries must name distinct available books; positions are clamped to 0..1.
+## drag). Entries must name distinct available books, letters or artifacts; positions
+## are clamped to 0..1.
 func set_desk_layout(entries: Array[WorkspaceState.DeskEntry]) -> bool:
 	var seen: Dictionary[StringName, bool] = {}
 	var layout: Array[WorkspaceState.DeskEntry] = []
 	for entry in entries:
-		if content.book(entry.book_id) == null or not is_available(entry.book_id) or seen.has(entry.book_id):
+		if not content.is_desk_resource(entry.resource_id) or not is_available(entry.resource_id) or seen.has(entry.resource_id):
 			return false
-		seen[entry.book_id] = true
-		layout.append(WorkspaceState.DeskEntry.new(entry.book_id, entry.on_desk, entry.position.clamp(Vector2.ZERO, Vector2.ONE)))
+		seen[entry.resource_id] = true
+		layout.append(WorkspaceState.DeskEntry.new(entry.resource_id, entry.on_desk, entry.position.clamp(Vector2.ZERO, Vector2.ONE)))
 	var same := layout.size() == workspace.desk.size()
 	for i in layout.size():
 		same = same and layout[i].equals(workspace.desk[i])
@@ -264,9 +276,13 @@ func _lay_out_starting_desk() -> void:
 ## Where a resource is first laid on the desk: its own spot, by manifest order (as
 ## in Build 004), so resources taken out for the first time do not land on one
 ## another. The resources available from the start are spread along the desk; later
-## arrivals go between them, from the right. Normalized desk coordinates, not screen
-## or fixture positions.
+## arrivals go between them, from the right. Artifacts have their own row, lower on
+## the desk, so taking one out never covers the books' first places. Normalized desk
+## coordinates, not screen or fixture positions.
 func _first_desk_spot(resource_id: StringName) -> Vector2:
+	var artifact_index := content.artifacts.find(content.artifact(resource_id)) if content.artifact(resource_id) else -1
+	if artifact_index >= 0:
+		return Vector2(0.5 + 0.2 * (artifact_index % 3), 0.95)
 	var starting := 0
 	var later := 0
 	var own_starting := -1
@@ -335,6 +351,48 @@ func record_scripture_viewed(volume_id: StringName, verse_id: StringName) -> boo
 ## Whether the player has opened this chapter of the Bible (by any verse in it).
 func has_read_chapter(passage: ScriptureCorpus.Passage) -> bool:
 	return passage != null and passage.is_valid() and progress.encountered_scripture.has(passage.chapter_id())
+
+
+## Records that the player is looking at one face of an artifact: the artifact and
+## the face become encountered, and the face is the one shown next time. Looking is
+## not collecting: no findings change.
+func record_face_viewed(artifact_id: StringName, view_id: StringName) -> bool:
+	var artifact := content.artifact(artifact_id)
+	if artifact == null or not is_available(artifact_id) or artifact.view(view_id) == null:
+		return false
+	var dirty := _mark(progress.encountered_resources, artifact_id)
+	dirty = _mark(progress.encountered_evidence, view_id) or dirty
+	if workspace.face_for(artifact_id) != view_id:
+		workspace.remember_face(artifact_id, view_id)
+		dirty = true
+	if dirty:
+		changed.emit()
+	return true
+
+
+## Remembers how a face that has been looked at was framed (zoom 1 = fitted; centre
+## normalized on the artwork), so reopening the artifact shows it the same way. The
+## office reports this when a gesture ends, never during a drag.
+func record_frame(view_id: StringName, zoom: float, center: Vector2) -> bool:
+	var artifact_id := content.artifact_of_view(view_id)
+	if artifact_id == &"" or not is_available(artifact_id) or not progress.encountered_evidence.has(view_id):
+		return false
+	var frame := WorkspaceState.ViewFrame.new(zoom, center)
+	var saved := workspace.frame_for(view_id)
+	if saved and saved.equals(frame):
+		return true
+	workspace.remember_frame(view_id, frame)
+	changed.emit()
+	return true
+
+
+## The face of an artifact to show when it is opened: the one last looked at, or its first.
+func face_to_show(artifact_id: StringName) -> StringName:
+	var artifact := content.artifact(artifact_id)
+	if artifact == null or artifact.views.is_empty():
+		return &""
+	var face := workspace.face_for(artifact_id)
+	return face if artifact.view(face) != null else artifact.views[0].id
 
 
 func record_map_viewed(map_id: StringName) -> bool:
@@ -607,6 +665,26 @@ func known_contacts() -> Array[StringName]:
 	return progress.known_contacts.duplicate()
 
 
+## Known contacts for the telephone: first those with at least one inquiry received
+## and not resolved (wherever they are), then the rest (unheard questions, resolved
+## inquiries); each group in the order they left word. Nobody is left out.
+func contacts_by_priority() -> Array[StringName]:
+	var active: Array[StringName] = []
+	var others: Array[StringName] = []
+	for character_id in progress.known_contacts:
+		(active if has_open_inquiry(character_id) else others).append(character_id)
+	return active + others
+
+
+## This character brought an inquiry that is received and not resolved.
+func has_open_inquiry(character_id: StringName) -> bool:
+	for case_id in progress.received_cases:
+		var inquiry := content.inquiry(case_id)
+		if inquiry and inquiry.visitor_id == character_id and is_open(case_id):
+			return true
+	return false
+
+
 func knows_contact(character_id: StringName) -> bool:
 	return progress.known_contacts.has(character_id)
 
@@ -786,11 +864,15 @@ func is_collected(case_id: StringName, page_id: StringName) -> bool:
 
 
 ## Whether this evidence can be added to an open inquiry's findings: a page the player
-## has viewed in an available book, or a canonically written Scripture passage in a
-## chapter the player has opened in the available Bible.
+## has viewed in an available book, a face the player has looked at of an available
+## artifact, or a canonically written Scripture passage in a chapter the player has
+## opened in the available Bible.
 func can_collect(case_id: StringName, evidence_id: StringName) -> bool:
 	if not is_open(case_id):
 		return false
+	if String(evidence_id).begins_with("view_"):
+		var artifact_id := content.artifact_of_view(evidence_id)
+		return artifact_id != &"" and is_available(artifact_id) and progress.encountered_evidence.has(evidence_id)
 	if ScriptureCorpus.is_reference(evidence_id):
 		var corpus := content.scripture()
 		var passage := corpus.resolve(evidence_id) if corpus else null
@@ -800,8 +882,9 @@ func can_collect(case_id: StringName, evidence_id: StringName) -> bool:
 	return book_id != &"" and is_available(book_id) and progress.encountered_evidence.has(evidence_id)
 
 
-## Adds a page or a Scripture passage to an inquiry's findings. The same passage is
-## held once; different (even overlapping) passages are separate findings.
+## Adds a page, an artifact's face or a Scripture passage to an inquiry's findings.
+## The same item is held once; different (even overlapping) passages are separate
+## findings.
 func collect_evidence(case_id: StringName, evidence_id: StringName) -> bool:
 	if not can_collect(case_id, evidence_id) or is_collected(case_id, evidence_id):
 		return false
@@ -943,7 +1026,9 @@ func reveal_next_hint(case_id: StringName) -> String:
 ## reopen both. The ID names a book or map, or the seated visitor's case. Refuses
 ## unknown, unavailable or impossible combinations:
 ## - a book read from its storage returns to that storage (bookshelf or tray);
-## - the Bible, opened at a passage from the notebook (at the desk), returns to it;
+## - an artifact inspected from the cabinet returns to the cabinet;
+## - the Bible, opened at a passage from the notebook (at the desk), returns to it,
+##   and so does an artifact opened at a collected face;
 ## - the notebook may return to the seated visitor's consultation;
 ## - the doorway shows a visitor at the door while nobody is seated;
 ## - every other view returns to the desk.
@@ -951,7 +1036,7 @@ func set_open_view(kind: StringName, resource_id: StringName = &"", from: String
 	if not is_valid_view(kind, resource_id, from):
 		return false
 	if kind in [WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_NOTEBOOK, WorkspaceState.VIEW_SHELF,
-			WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE]:
+			WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE, WorkspaceState.VIEW_CABINET]:
 		resource_id = &""
 	if workspace.open_view == kind and workspace.open_view_id == resource_id and workspace.open_view_from == from:
 		return true
@@ -975,8 +1060,9 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 		if facts.visits[case_id] == VISIT_SEATED:
 			seated = case_id
 	match kind:
-		WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_SHELF, WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE:
-			return "" if from == WorkspaceState.VIEW_NONE else "only a book or the notebook returns to another view"
+		WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_SHELF, WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE, \
+				WorkspaceState.VIEW_CABINET:
+			return "" if from == WorkspaceState.VIEW_NONE else "only a book, an artifact or the notebook returns to another view"
 		WorkspaceState.VIEW_NOTEBOOK:
 			if from == WorkspaceState.VIEW_NONE or (from == WorkspaceState.VIEW_VISITOR and seated != &""):
 				return ""
@@ -991,6 +1077,13 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 					or (from == WorkspaceState.VIEW_NOTEBOOK and book.is_scripture()):
 				return ""
 			return "a book returns to the desk or to its own storage (the Bible also to the notebook)"
+		WorkspaceState.VIEW_ARTIFACT:
+			if library.artifact(resource_id) == null or not facts.available_resources.has(resource_id):
+				return "not an available artifact"
+			if from in [WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_CABINET] \
+					or (from == WorkspaceState.VIEW_NOTEBOOK and seated == &""):
+				return ""
+			return "an artifact returns to the desk, the cabinet or the notebook (opened at the desk)"
 		WorkspaceState.VIEW_MAP:
 			if library.map(resource_id) == null or not facts.available_resources.has(resource_id):
 				return "not an available map"

@@ -10,6 +10,9 @@ extends Node
 ## pending, but saving never depends on them: mobile systems may end the process
 ## without any callback.
 
+## A lifecycle event is about to flush: anything holding back a durable change (an
+## inspection frame waiting for its pause) records it now.
+signal flushing
 signal save_failed(error: Error)
 signal save_succeeded
 
@@ -65,4 +68,5 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST, \
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_EXIT_TREE:
+			flushing.emit()
 			flush()

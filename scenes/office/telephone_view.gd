@@ -14,10 +14,18 @@ extends OfficeSheet
 ## A request is not a check: it says nothing about the findings, and the visitor will
 ## come whatever they contain. They then arrive at the office like anyone else, once
 ## the player is back at the desk. No dialling, operator or conversation is simulated.
+##
+## People with an inquiry the player has taken on and not yet resolved come first,
+## wherever they are (at home, expected, at the door or seated), under "Open
+## inquiries"; everyone else who left word follows under "Other contacts" (questions
+## not yet heard, resolved inquiries). Within each group the order is the order they
+## left word in (GameSession.contacts_by_priority).
 
 signal return_requested(case_id: StringName)
 
 const EMPTY_TEXT := "No one has left word of how to reach them yet. Visitors leave their details when you take on their inquiries, or when you ask them to come another time."
+const ACTIVE_HEADING := "Open inquiries"
+const OTHERS_HEADING := "Other contacts"
 
 var _request_buttons: Dictionary[StringName, Button] = {}
 var _portraits: Dictionary[StringName, CharacterPortrait] = {}
@@ -37,11 +45,18 @@ func show_directory(session: GameSession, confirmation := "") -> void:
 		box.border_width_left = 6
 		box.set_content_margin_all(10)
 		_confirmation.add_theme_stylebox_override("normal", box)
-	var contacts := session.known_contacts()
+	var contacts := session.contacts_by_priority()
 	if contacts.is_empty():
 		_label(body, EMPTY_TEXT, 22, MUTED_INK)
-	var first: Control = null
+	var active_count := 0
 	for character_id in contacts:
+		active_count += 1 if session.has_open_inquiry(character_id) else 0
+	var first: Control = null
+	for i in contacts.size():
+		var character_id := contacts[i]
+		# Headings only when there are both kinds to tell apart.
+		if active_count > 0 and active_count < contacts.size() and (i == 0 or i == active_count):
+			_label(body, ACTIVE_HEADING if i == 0 else OTHERS_HEADING, 22, Color(0.2, 0.3, 0.24))
 		var person := session.content.character(character_id)
 		if person == null or person.contact == null:
 			continue

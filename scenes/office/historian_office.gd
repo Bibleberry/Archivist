@@ -735,6 +735,7 @@ func _start_session(library: LibraryLoader.Result) -> bool:
 	add_child(autosaver)
 	autosaver.save_failed.connect(_on_save_failed)
 	autosaver.save_succeeded.connect(_on_save_succeeded)
+	autosaver.flushing.connect(inspection_view.flush_pending_frame)
 
 	var path := _resolve_save_path()
 	if path.is_empty():
@@ -1119,7 +1120,7 @@ func _on_inspection_closed() -> void:
 			cabinet_view.show_cabinet(session)
 			session.set_open_view(VIEW_CABINET)
 		WorkspaceState.VIEW_NOTEBOOK:
-			notebook.open_notebook(session)
+			notebook.open_notebook(session, "Close", true)
 			session.set_open_view(WorkspaceState.VIEW_NOTEBOOK)
 		_:
 			session.set_open_view(VIEW_NONE)
@@ -1316,7 +1317,7 @@ func _on_scripture_closed() -> void:
 			shelf_view.show_shelf(session, _style_index)
 			session.set_open_view(VIEW_SHELF)
 		WorkspaceState.VIEW_NOTEBOOK:
-			notebook.open_notebook(session)
+			notebook.open_notebook(session, "Close", true)
 			session.set_open_view(WorkspaceState.VIEW_NOTEBOOK)
 		_:
 			session.set_open_view(VIEW_NONE)

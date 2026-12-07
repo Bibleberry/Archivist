@@ -75,6 +75,7 @@ func run() -> void:
 		await _test_reader_illustration(size)
 	await _test_modal_isolation_and_arrivals()
 	await _test_restart_restores_inspection()
+	await _test_inspection_settle_race()
 	await _test_build007_save_in_office()
 	await _test_demo_inquiry_in_office()
 	await _test_single_artifact_override()
@@ -803,6 +804,115 @@ func _test_restart_restores_inspection() -> void:
 	await t._free(office)
 
 
+## Wheel turns and trackpad gestures settle after a pause (InspectionCanvas's settle
+## timer); every other way of framing settles as it ends. A face switch, a close, a
+## reopen or a restart inside that pause must keep the frame the player made, and the
+## pause must never end by saving against another face.
+func _test_inspection_settle_race() -> void:
+	for gesture: String in ["wheel", "magnify", "pan"]:
+		for then: String in ["switch", "close", "reopen", "restart"]:
+			await _settle_race(gesture, then)
+	# Buttons, taps and keys settle at once: nothing is left pending to race.
+	var office: HistorianOffice = await t._new_office(t.save_slot("visual_settle_button"))
+	office.open_artifact(PHOTO)
+	await t._frames(2)
+	var view := office.inspection_view
+	var canvas := view.canvas()
+	await t.click_visible(view.zoom_in_button())
+	t._check(not canvas.is_settle_pending() and office.session.workspace.frame_for(P_FRONT) != null
+		and is_equal_approx(office.session.workspace.frame_for(P_FRONT).zoom, canvas.zoom),
+		"+ records its frame as it is pressed, with nothing left to settle")
+	t._key(KEY_EQUAL)
+	t._check(not canvas.is_settle_pending() and is_equal_approx(office.session.workspace.frame_for(P_FRONT).zoom, canvas.zoom),
+		"so does the + key")
+	await t._free(office)
+
+
+func _settle_race(gesture: String, then: String) -> void:
+	var slot: String = t.save_slot("visual_settle_%s_%s" % [gesture, then])
+	var office: HistorianOffice = await t._new_office(slot)
+	office.open_artifact(PHOTO)
+	await t._frames(2)
+	var view := office.inspection_view
+	var canvas := view.canvas()
+	var what := "%s, then at once %s" % [gesture, then]
+	if gesture == "pan":
+		# A pan gesture only moves an enlarged image.
+		await t.click_visible(view.zoom_in_button())
+		await t._frames(1)
+	var before := WorkspaceState.ViewFrame.new(canvas.zoom, canvas.center)
+	var at: Vector2 = t._to_window(canvas.get_global_rect().get_center() + Vector2(60, 40))
+	match gesture:
+		"wheel":
+			for i in 4:
+				for pressed: bool in [true, false]:
+					var turn := InputEventMouseButton.new()
+					turn.button_index = MOUSE_BUTTON_WHEEL_UP
+					turn.pressed = pressed
+					turn.factor = 1.0
+					turn.position = at
+					turn.global_position = at
+					t.root.push_input(turn)
+		"magnify":
+			var magnify := InputEventMagnifyGesture.new()
+			magnify.factor = 1.8
+			magnify.position = at
+			t.root.push_input(magnify)
+		"pan":
+			var pan := InputEventPanGesture.new()
+			pan.delta = Vector2(6, 4)
+			pan.position = at
+			t.root.push_input(pan)
+	var framed := WorkspaceState.ViewFrame.new(canvas.zoom, canvas.center)
+	t._check(not framed.equals(before) and canvas.is_settle_pending(), "%s: the gesture moved the image and is still settling" % what)
+	match then:
+		"switch":
+			view.select_face(P_BACK)
+		"close", "reopen":
+			view.close()
+		"restart":
+			await t._free(office)
+			office = await t._new_office(slot)
+			view = office.inspection_view
+			canvas = view.canvas()
+	if then == "reopen":
+		office.open_artifact(PHOTO)
+		t._check(view.current_view_id() == P_FRONT and _near(WorkspaceState.ViewFrame.new(canvas.zoom, canvas.center), framed),
+			"%s: it reopens as the player left it" % what)
+	if then != "restart":
+		t._check(not canvas.is_settle_pending(), "%s: nothing is left to settle" % what)
+	var saved := office.session.workspace.frame_for(P_FRONT)
+	t._check(saved != null and _near(saved, framed), "%s: the front's frame is recorded at once (%s)" % [what, [saved.zoom, saved.center] if saved else null])
+	# Let any stale pause run out: it must not save against another face, nor undo the frame.
+	await t.create_timer(InspectionCanvas.SETTLE_SECONDS + 0.2).timeout
+	saved = office.session.workspace.frame_for(P_FRONT)
+	t._check(saved != null and _near(saved, framed) and office.session.workspace.frame_for(P_BACK) == null,
+		"%s: after the pause, the front keeps that frame and the back has none of its own (front %s, back %s)" % [what,
+			[saved.zoom, saved.center] if saved else null, office.session.workspace.frame_for(P_BACK)])
+	match then:
+		"switch":
+			view.select_face(P_FRONT)
+			t._check(_near(WorkspaceState.ViewFrame.new(canvas.zoom, canvas.center), framed), "%s: back on the front, the same detail" % what)
+		"restart":
+			t._check(view.is_open() and view.current_view_id() == P_FRONT and _near(WorkspaceState.ViewFrame.new(canvas.zoom, canvas.center), framed),
+				"%s: after the restart it opens as the player left it (%.3f %s)" % [what, canvas.zoom, canvas.center])
+		_:
+			view.close()
+			await t._frames(1)
+			office.open_artifact(PHOTO)
+			t._check(_near(WorkspaceState.ViewFrame.new(canvas.zoom, canvas.center), framed), "%s: opened later, the same detail" % what)
+	await t._free(office)
+	# The written save holds it too.
+	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(slot))
+	var on_disk: Dictionary = written["workspace"]["inspections"].get(String(PHOTO), {}).get("frames", {}).get(String(P_FRONT), {}) if written is Dictionary else {}
+	t._check(absf(float(on_disk.get("zoom", 0.0)) - framed.zoom) < 0.001, "%s: the save on disk holds the frame (%s)" % [what, on_disk])
+
+
+## Frames the same as far as a save keeps them (four decimals).
+static func _near(a: WorkspaceState.ViewFrame, b: WorkspaceState.ViewFrame) -> bool:
+	return absf(a.zoom - b.zoom) < 0.001 and a.center.distance_to(b.center) < 0.001
+
+
 func _test_build007_save_in_office() -> void:
 	var path: String = t.save_slot("visual_build007")
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -915,6 +1025,28 @@ func _test_demo_inquiry_in_office() -> void:
 	await t._frames(2)
 	t._check(session.is_resolved(MABEL) and office.visitor_view.dialogue_text().contains("mill at Northfold"),
 		"the token's face and the mill's page resolve it")
+	# Resolved, it is kept in the notebook's archive, where its face can still be looked at.
+	await t.click_visible(office.visitor_view.close_button())
+	await t._frames(2)
+	t._click(t._centre(office.notebook_button))
+	await t._frames(2)
+	t._check(office.notebook.summary_for(MABEL) == null and not office.notebook.displayed_text().contains("Grandmother's Token"),
+		"the resolved inquiry leaves the working list")
+	await t.click_visible(office.notebook.archive_button())
+	await t._frames(1)
+	summary = office.notebook.summary_for(MABEL)
+	t._check(office.notebook.is_showing_archive() and summary != null and summary.look_button(T_FRONT) != null and summary.remove_button(T_FRONT) == null,
+		"in the archive its findings keep Look again, read-only")
+	if summary:
+		await t.click_visible(summary.look_button(T_FRONT))
+		await t._frames(1)
+		t._check(view.is_open() and view.current_view_id() == T_FRONT and not view.is_collect_shown(),
+			"Look again from the archive opens the face, with nothing to add to")
+		await t.click_visible(view.close_button())
+		await t._frames(1)
+		t._check(office.notebook.is_open() and office.notebook.is_showing_archive() and office.notebook.summary_for(MABEL) != null,
+			"and closing it returns to the archive, not the working list")
+	t._check(session.is_resolved(MABEL) and session.findings(MABEL).evidence == [T_FRONT, PG_MILL], "revisiting changes nothing")
 	await t._free(office)
 
 

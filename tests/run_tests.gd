@@ -82,6 +82,8 @@ func _run() -> void:
 	await scripture.run()
 	var visual := VisualObjectTests.new(self)
 	await visual.run()
+	var completed := CompletedWorkTests.new(self)
+	await completed.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)

@@ -24,7 +24,9 @@ extends Control
 ##
 ## `frame_settled` is emitted when a gesture or command finishes (a release, a
 ## button, a key, a pause after wheel turns), never during a drag or pinch, so the
-## owner can record the frame without saving on every movement.
+## owner can record the frame without saving on every movement. Only the wheel and
+## trackpad gestures wait for a pause; before the image changes or the view closes
+## the owner calls `flush_settle()`, so that pause never ends against another image.
 
 signal frame_settled
 
@@ -36,6 +38,8 @@ const MIN_MAX_ZOOM := 2.0
 const TAP_TRAVEL := 14.0
 ## Fraction of the visible width or height moved by an arrow key.
 const KEY_PAN := 0.12
+## The pause after a wheel turn or trackpad gesture that settles its frame.
+const SETTLE_SECONDS := 0.4
 const BACKDROP := Color(0.11, 0.1, 0.09)
 const PLACEHOLDER_INK := Color(0.75, 0.7, 0.62)
 
@@ -52,7 +56,7 @@ var _touches: Dictionary[int, Vector2] = {}
 var _pinching := false
 ## A pinch happened during this press: its release is neither a tap nor a drag.
 var _pinched := false
-var _wheel_timer: Timer
+var _settle_timer: Timer
 
 
 func _ready() -> void:
@@ -62,18 +66,20 @@ func _ready() -> void:
 	mouse_default_cursor_shape = CURSOR_CROSS
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	accessibility_name = "The image. Tap to look closer; drag to move it."
-	_wheel_timer = Timer.new()
-	_wheel_timer.one_shot = true
-	_wheel_timer.wait_time = 0.4
-	_wheel_timer.timeout.connect(frame_settled.emit)
-	add_child(_wheel_timer)
+	_settle_timer = Timer.new()
+	_settle_timer.one_shot = true
+	_settle_timer.wait_time = SETTLE_SECONDS
+	_settle_timer.timeout.connect(_on_settle_timeout)
+	add_child(_settle_timer)
 	resized.connect(_on_resized)
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
 
 
-## Shows `image` (or a placeholder for null) framed as given.
+## Shows `image` (or a placeholder for null) framed as given. A pause still pending
+## belongs to the image shown before, so it is dropped: flush it first to keep it.
 func show_image(image: Texture2D, at_zoom := 1.0, at_center := Vector2(0.5, 0.5)) -> void:
+	cancel_settle()
 	texture = image
 	zoom = at_zoom
 	center = at_center
@@ -113,9 +119,31 @@ func pan_steps(direction: Vector2) -> void:
 func max_zoom() -> float:
 	if texture == null or size.x <= 0.0 or size.y <= 0.0:
 		return 1.0
+	if not is_inside_tree():
+		# Leaving the tree (a pending frame settled as the office closes): no screen to
+		# measure against, so the zoom already reached stands.
+		return maxf(zoom, 1.0)
 	var screen_per_canvas := (get_viewport().get_final_transform() * get_global_transform_with_canvas()).get_scale().x
 	var fitted_screen_per_texel := fit_scale() * maxf(screen_per_canvas, 0.01)
 	return clampf(MAX_SCREEN_PIXELS_PER_TEXEL / fitted_screen_per_texel, MIN_MAX_ZOOM, WorkspaceState.MAX_SAVED_ZOOM)
+
+
+## A wheel turn or trackpad gesture has moved the image and not yet settled.
+func is_settle_pending() -> bool:
+	return _settle_timer != null and not _settle_timer.is_stopped()
+
+
+## Settles a pending wheel or trackpad frame now, for the image still shown.
+func flush_settle() -> void:
+	if is_settle_pending():
+		_settle_timer.stop()
+		frame_settled.emit()
+
+
+## Drops a pending wheel or trackpad frame without settling it.
+func cancel_settle() -> void:
+	if _settle_timer:
+		_settle_timer.stop()
 
 
 func can_zoom_in() -> bool:
@@ -201,12 +229,12 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMagnifyGesture:
 		var magnify := event as InputEventMagnifyGesture
 		zoom_at(magnify.factor, magnify.position)
-		_wheel_timer.start()
+		_settle_timer.start()
 		accept_event()
 	elif event is InputEventPanGesture:
 		var pan := event as InputEventPanGesture
 		pan_by(-pan.delta * 12.0)
-		_wheel_timer.start()
+		_settle_timer.start()
 		accept_event()
 	elif has_focus():
 		var direction := Vector2.ZERO
@@ -269,7 +297,7 @@ func _on_mouse_button(button: InputEventMouseButton) -> void:
 				var steps := maxf(button.factor, 1.0) if button.factor > 0.0 else 1.0
 				var factor := pow(WHEEL_STEP, steps)
 				zoom_at(factor if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / factor, button.position)
-				_wheel_timer.start()
+				_settle_timer.start()
 			accept_event()
 		MOUSE_BUTTON_LEFT:
 			if button.pressed:
@@ -321,6 +349,10 @@ func _cancel_gestures() -> void:
 	_pinched = false
 	_touches.clear()
 	mouse_default_cursor_shape = CURSOR_CROSS
+
+
+func _on_settle_timeout() -> void:
+	frame_settled.emit()
 
 
 func _on_resized() -> void:

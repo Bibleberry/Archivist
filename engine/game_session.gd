@@ -665,6 +665,26 @@ func known_contacts() -> Array[StringName]:
 	return progress.known_contacts.duplicate()
 
 
+## Known contacts for the telephone: first those with at least one inquiry received
+## and not resolved (wherever they are), then the rest (unheard questions, resolved
+## inquiries); each group in the order they left word. Nobody is left out.
+func contacts_by_priority() -> Array[StringName]:
+	var active: Array[StringName] = []
+	var others: Array[StringName] = []
+	for character_id in progress.known_contacts:
+		(active if has_open_inquiry(character_id) else others).append(character_id)
+	return active + others
+
+
+## This character brought an inquiry that is received and not resolved.
+func has_open_inquiry(character_id: StringName) -> bool:
+	for case_id in progress.received_cases:
+		var inquiry := content.inquiry(case_id)
+		if inquiry and inquiry.visitor_id == character_id and is_open(case_id):
+			return true
+	return false
+
+
 func knows_contact(character_id: StringName) -> bool:
 	return progress.known_contacts.has(character_id)
 

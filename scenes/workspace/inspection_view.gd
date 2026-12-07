@@ -164,6 +164,7 @@ func _ready() -> void:
 ## (view ID -> WorkspaceState.ViewFrame); faces without one are shown fitted.
 func open_artifact(artifact: ArtifactData, view_id: StringName, frames: Dictionary[StringName, WorkspaceState.ViewFrame],
 		back_label := "Back to desk", back_to := "the desk") -> void:
+	flush_pending_frame()
 	_artifact = artifact
 	_picture = false
 	_frames = frames.duplicate()
@@ -196,6 +197,7 @@ func open_artifact(artifact: ArtifactData, view_id: StringName, frames: Dictiona
 ## Opens a page's illustration for a closer look. Nothing about it is recorded: the
 ## page itself is the evidence, collected in the reader.
 func open_picture(title: String, caption: String, image_path: String, back_label := "Back to page", back_to := "the page") -> void:
+	flush_pending_frame()
 	_artifact = null
 	_picture = true
 	_view_id = &""
@@ -235,6 +237,7 @@ func select_face(view_id: StringName) -> void:
 func close() -> void:
 	if not visible:
 		return
+	flush_pending_frame()
 	_remember_frame()
 	hide()
 	# Release the large artwork; it is loaded again when next inspected.
@@ -244,6 +247,13 @@ func close() -> void:
 
 func is_open() -> bool:
 	return visible
+
+
+## Records now a wheel or trackpad frame still waiting for its pause, against the face
+## it was made on. Called before the face changes, the view closes or the game saves on
+## its way out; the pause can then never end against another face.
+func flush_pending_frame() -> void:
+	_canvas.flush_settle()
 
 
 func is_picture() -> bool:
@@ -335,6 +345,7 @@ func displayed_text() -> String:
 
 
 func _show_face(view_id: StringName) -> void:
+	flush_pending_frame()
 	_remember_frame()
 	_view_id = view_id
 	var face := _artifact.view(view_id)
@@ -363,6 +374,8 @@ func _on_frame_settled() -> void:
 
 
 func _update_zoom_buttons() -> void:
+	if not is_inside_tree():
+		return
 	_zoom_in_button.disabled = not _canvas.can_zoom_in()
 	_zoom_out_button.disabled = not _canvas.can_zoom_out()
 	_fit_button.disabled = _canvas.texture == null

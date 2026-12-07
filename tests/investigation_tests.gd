@@ -968,6 +968,9 @@ func _test_submission_flow() -> void:
 		"the door now opens on an empty corridor")
 	office.doorway_view.close()
 	office.open_notebook()
+	t._check(not office.notebook.displayed_text().contains("Kell's Crossing") and office.notebook.archive_button() != null,
+		"the resolved inquiry leaves the working list for the completed-inquiries archive")
+	office.notebook.show_archive(true)
 	var text := office.notebook.displayed_text()
 	t._check(text.contains("Kell's Crossing (resolved)") and text.contains("The findings you presented")
 		and office.notebook.summary_for(CASE_ID).remove_button(P_SPRING) == null and office.notebook.presence_text(CASE_ID).is_empty(),

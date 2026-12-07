@@ -20,6 +20,13 @@ extends Control
 ## how to reach them: their inquiries are not received, so nothing of the question,
 ## findings or hints appears for them.
 ##
+## Resolved inquiries leave the working list for the completed-inquiries archive,
+## reached by the "Completed" button beside Close (shown once anything is resolved).
+## The archive keeps each one whole: who asked, the question, the findings presented
+## (with "Look again" and "Read in the Bible" as before), the visitor's answer and any
+## hints. Which list is shown is presentation only, never saved: the inquiry's own
+## resolved status decides where it is listed.
+##
 ## It renders from the session and emits requests; the office applies them and
 ## calls `refresh()`.
 
@@ -39,6 +46,10 @@ const EMPTY_TEXT := "No inquiries yet. When someone brings a question to the off
 const INK := Color(0.13, 0.1, 0.07)
 const MUTED_INK := Color(0.38, 0.28, 0.18)
 const SELECTED_TEXT := "Selected for research: pages you add and places you choose go to this inquiry."
+const WORKING_TITLE := "Research Notebook"
+const ARCHIVE_TITLE := "Completed Inquiries"
+const ARCHIVE_INTRO := "Inquiries you have resolved, with the findings you presented and what was said."
+const NOTHING_OPEN_TEXT := "No open inquiries just now. The inquiries you have resolved are kept under Completed."
 
 var _summaries: Dictionary[StringName, FindingsSummary] = {}
 ## Whether collected passages offer "Read in the Bible" (the office sets it: only
@@ -49,22 +60,38 @@ var _presence_labels: Dictionary[StringName, Label] = {}
 var _select_buttons: Dictionary[StringName, Button] = {}
 var _portraits: Dictionary[StringName, CharacterPortrait] = {}
 var _selected_style: StyleBoxFlat
+## Showing the completed-inquiries archive rather than the working list.
+var _archive := false
+var _session: GameSession
+var _archive_button: Button
 
 @onready var _frame: MarginContainer = %Frame
 @onready var _scroll: ScrollContainer = %Scroll
 @onready var _entries: VBoxContainer = %Entries
 @onready var _close_button: Button = %CloseButton
+@onready var _title: Label = $Frame/Sheet/Layout/Header/Title
 
 
 func _ready() -> void:
 	hide()
 	_close_button.pressed.connect(close)
+	_archive_button = Button.new()
+	_archive_button.name = "ArchiveButton"
+	_archive_button.custom_minimum_size = Vector2(200, 64)
+	_archive_button.hide()
+	_archive_button.pressed.connect(func() -> void: show_archive(not _archive))
+	_close_button.add_sibling(_archive_button)
+	_close_button.get_parent().move_child(_archive_button, _close_button.get_index())
 	resized.connect(_update_frame_margins)
 	_update_frame_margins()
 
 
-## `back_label` names where closing leads, e.g. back to a seated visitor.
-func open_notebook(session: GameSession, back_label := "Close") -> void:
+## `back_label` names where closing leads, e.g. back to a seated visitor. It opens on
+## the working list, unless `keep_list` (coming back from something opened from it,
+## such as "Look again"), when it shows the list it was showing.
+func open_notebook(session: GameSession, back_label := "Close", keep_list := false) -> void:
+	if not keep_list:
+		_archive = false
 	_close_button.text = back_label
 	_close_button.accessibility_name = "Close the notebook" if back_label == "Close" else back_label
 	show()
@@ -82,6 +109,26 @@ func close() -> void:
 
 func is_open() -> bool:
 	return visible
+
+
+## Shows the completed-inquiries archive (or, with false, the working list).
+func show_archive(on: bool) -> void:
+	_archive = on
+	if _session:
+		refresh(_session)
+	_scroll.scroll_vertical = 0
+	if is_open() and _archive_button.visible:
+		_archive_button.grab_focus(true)
+
+
+func is_showing_archive() -> bool:
+	return _archive
+
+
+## The button beside Close that switches between the working list and the archive
+## (hidden while nothing is resolved).
+func archive_button() -> Button:
+	return _archive_button if _archive_button.visible else null
 
 
 func summary_for(case_id: StringName) -> FindingsSummary:
@@ -119,6 +166,7 @@ func displayed_text() -> String:
 
 
 func refresh(session: GameSession) -> void:
+	_session = session
 	var focus_owner := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var had_focus := focus_owner != null and _entries.is_ancestor_of(focus_owner)
 	for child in _entries.get_children():
@@ -133,22 +181,50 @@ func refresh(session: GameSession) -> void:
 	for case_id in session.progress.deferred_cases:
 		if session.is_deferred(case_id):
 			unheard.append(case_id)
-	if session.progress.received_cases.is_empty() and unheard.is_empty():
-		_label(_entries, EMPTY_TEXT, 22, MUTED_INK)
-	elif session.open_case_ids().size() > 1:
-		var selected := session.content.inquiry(session.selected_case_id())
-		_label(_entries, "Research is going to: %s" % (selected.title if selected else "no inquiry yet; choose one below"),
-			22, Color(0.2, 0.3, 0.24))
+	var resolved: Array[StringName] = []
 	for case_id in session.progress.received_cases:
-		var inquiry := session.content.inquiry(case_id)
-		if inquiry:
-			_add_inquiry(session, inquiry)
-	if not unheard.is_empty():
-		_label(_entries, "Not yet heard", 28, Color(0.35, 0.22, 0.12))
-		for case_id in unheard:
-			_add_unheard(session, case_id)
+		if session.is_resolved(case_id) and session.content.inquiry(case_id):
+			resolved.append(case_id)
+	if resolved.is_empty():
+		_archive = false
+	_update_header(resolved.size())
+	if _archive:
+		_label(_entries, ARCHIVE_INTRO, 20, MUTED_INK)
+		for case_id in resolved:
+			_add_inquiry(session, session.content.inquiry(case_id))
+	else:
+		var open_ids := session.open_case_ids()
+		if session.progress.received_cases.is_empty() and unheard.is_empty():
+			_label(_entries, EMPTY_TEXT, 22, MUTED_INK)
+		elif open_ids.is_empty() and unheard.is_empty():
+			_label(_entries, NOTHING_OPEN_TEXT, 22, MUTED_INK)
+		elif open_ids.size() > 1:
+			var selected := session.content.inquiry(session.selected_case_id())
+			_label(_entries, "Research is going to: %s" % (selected.title if selected else "no inquiry yet; choose one below"),
+				22, Color(0.2, 0.3, 0.24))
+		for case_id in open_ids:
+			var inquiry := session.content.inquiry(case_id)
+			if inquiry:
+				_add_inquiry(session, inquiry)
+		if not unheard.is_empty():
+			_label(_entries, "Not yet heard", 28, Color(0.35, 0.22, 0.12))
+			for case_id in unheard:
+				_add_unheard(session, case_id)
 	if had_focus:
 		_close_button.grab_focus(true)
+
+
+func _update_header(resolved_count: int) -> void:
+	_title.text = ARCHIVE_TITLE if _archive else WORKING_TITLE
+	_archive_button.visible = resolved_count > 0
+	if _archive:
+		_archive_button.text = "Open inquiries"
+		_archive_button.tooltip_text = "Back to the inquiries you are working on"
+		_archive_button.accessibility_name = "Show the open inquiries"
+	else:
+		_archive_button.text = "Completed (%d)" % resolved_count
+		_archive_button.tooltip_text = "The inquiries you have resolved"
+		_archive_button.accessibility_name = "Show the %d completed %s" % [resolved_count, "inquiry" if resolved_count == 1 else "inquiries"]
 
 
 func _add_inquiry(session: GameSession, inquiry: CaseData) -> void:

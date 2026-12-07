@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://scenes/office/cabinet_view.gd" id="21_cabinet_view"]
 [ext_resource type="Script" path="res://scenes/objects/visitor_chair.gd" id="19_chair"]
 [ext_resource type="Script" path="res://scenes/visitors/doorway_view.gd" id="20_doorway"]
+[ext_resource type="Script" path="res://scenes/objects/comparison_stand.gd" id="22_stand"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_diag"]
 content_margin_left = 24.0
@@ -302,6 +303,15 @@ anchor_top = 0.74
 anchor_right = 0.992
 anchor_bottom = 0.995
 script = ExtResource("20_cabinet")
+
+[node name="CompareStand" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.008
+anchor_top = 0.82
+anchor_right = 0.122
+anchor_bottom = 0.995
+script = ExtResource("22_stand")
 
 [node name="Workspace" parent="." instance=ExtResource("3_desk")]
 unique_name_in_owner = true

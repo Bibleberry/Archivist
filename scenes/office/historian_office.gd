@@ -31,6 +31,13 @@ extends Control
 ##   closing it then returns to the notebook.
 ## - With several maps, the wall map opens the one last looked at, and the map view
 ##   offers the next.
+## - Comparison (Build 009): "Compare" in a book, the Bible, an inspection or the map
+##   sets that source, as shown, in the left pane of ComparisonView, beside whatever
+##   the right pane last held (or its chooser); closing the comparison returns to that
+##   view, as it was before comparing. The reading stand beside the desk opens the last
+##   pair as it was left, and closing returns to the desk. Panes keep their own places
+##   (GameSession.compare_*): comparing never moves an ordinary bookmark, face, frame or
+##   map selection.
 ## One view is open at a time; everything beneath it is inert (pointer and focus).
 ## Which view is open, and what it returns to, is saved and restored.
 ##
@@ -82,6 +89,8 @@ const DEFAULT_SAVE_PATH := "user://save_slot_1.json"
 const BOOK_OBJECT_SCENE := preload("res://scenes/objects/book_object.tscn")
 const SCRIPTURE_READER_SCRIPT := preload("res://scenes/workspace/scripture_reader.gd")
 const INSPECTION_VIEW_SCRIPT := preload("res://scenes/workspace/inspection_view.gd")
+const COMPARISON_VIEW_SCRIPT := preload("res://scenes/workspace/comparison_view.gd")
+const VIEW_COMPARE := WorkspaceState.VIEW_COMPARE
 const VIEW_CABINET := WorkspaceState.VIEW_CABINET
 const VIEW_ARTIFACT := WorkspaceState.VIEW_ARTIFACT
 const VIEW_NONE := WorkspaceState.VIEW_NONE
@@ -150,6 +159,8 @@ var _transition_done := Callable()
 var _departing: CharacterData
 ## A page's illustration is open for a closer look over the reader.
 var _illustration_open := false
+## Two sources side by side (made in code, above the inspection view).
+var comparison_view: ComparisonView
 
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var reader: BookReader = %Reader
@@ -167,6 +178,7 @@ var _illustration_open := false
 @onready var correspondence_tray: CorrespondenceTray = %CorrespondenceTray
 @onready var telephone: CandlestickTelephone = %Telephone
 @onready var specimen_cabinet: SpecimenCabinet = %SpecimenCabinet
+@onready var compare_stand: ComparisonStand = %CompareStand
 @onready var office_window: OfficeWindow = %Window
 @onready var shelf_view: ShelfView = %ShelfView
 @onready var inbox_view: InboxView = %InboxView
@@ -258,6 +270,31 @@ func _ready() -> void:
 	inspection_view.switch_inquiry_requested.connect(_on_switch_inquiry)
 	inspection_view.closed.connect(_on_inspection_closed)
 	reader.illustration_requested.connect(_on_illustration_requested)
+	comparison_view = COMPARISON_VIEW_SCRIPT.new()
+	comparison_view.name = "ComparisonView"
+	inspection_view.add_sibling(comparison_view)
+	comparison_view.closed.connect(_on_comparison_closed)
+	comparison_view.change_requested.connect(_on_comparison_change_requested)
+	comparison_view.source_chosen.connect(_on_comparison_source_chosen)
+	comparison_view.switch_inquiry_requested.connect(_on_switch_inquiry)
+	comparison_view.page_changed.connect(_on_pane_moved)
+	comparison_view.verse_changed.connect(_on_pane_moved)
+	comparison_view.face_selected.connect(_on_pane_moved)
+	comparison_view.pin_selected.connect(_on_pane_pin_selected)
+	comparison_view.frame_settled.connect(_on_pane_frame_settled)
+	comparison_view.selection_changed.connect(func(_pane: int) -> void: _refresh_comparison())
+	comparison_view.collect_toggled.connect(_on_pane_collect_toggled)
+	comparison_view.location_chosen.connect(func(_pane: int, map_id: StringName, pin_id: StringName) -> void:
+		_on_findings_location_chosen(map_id, pin_id))
+	comparison_view.location_cleared.connect(func(_pane: int, map_id: StringName) -> void: _on_findings_location_cleared(map_id))
+	reader.compare_requested.connect(func(book_id: StringName, _page: StringName) -> void:
+		_compare_from(WorkspaceState.VIEW_BOOK, book_id, _reader_from))
+	scripture_reader.compare_requested.connect(func(_verse: StringName) -> void:
+		_compare_from(WorkspaceState.VIEW_BOOK, scripture_reader.volume_id(), _reader_from))
+	inspection_view.compare_requested.connect(func(artifact_id: StringName, _view: StringName) -> void:
+		_compare_from(VIEW_ARTIFACT, artifact_id, _inspection_from))
+	map_view.compare_requested.connect(func(map_id: StringName) -> void: _compare_from(WorkspaceState.VIEW_MAP, map_id, VIEW_NONE))
+	compare_stand.pressed.connect(open_comparison)
 	_dismiss_button.pressed.connect(_dismiss_diagnostics)
 	for i in _save_notice_buttons.size():
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
@@ -344,7 +381,7 @@ func selected_location() -> Dictionary:
 func is_modal_open() -> bool:
 	return reader.is_open() or scripture_reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
-		or cabinet_view.is_open() or inspection_view.is_open() \
+		or cabinet_view.is_open() or inspection_view.is_open() or comparison_view.is_open() \
 		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible
 
 
@@ -632,15 +669,202 @@ func open_calendar() -> bool:
 	return true
 
 
-func open_notebook() -> bool:
+## Opens the notebook at the desk; `keep_list` keeps the list it last showed (coming
+## back to it from something opened from it).
+func open_notebook(keep_list := false) -> bool:
 	if is_modal_open():
 		return false
 	_set_office_interactive(false)
 	_notebook_from = VIEW_NONE
 	notebook.can_read_scripture = true
-	notebook.open_notebook(session)
+	notebook.open_notebook(session, "Close", keep_list)
 	session.set_open_view(WorkspaceState.VIEW_NOTEBOOK)
 	return true
+
+
+# --- Actions: comparison -------------------------------------------------------------
+
+## Opens the comparative workspace from the desk (the reading stand): the last pair as
+## it was left; an empty pane offers the choice of a source. Closing returns to the desk.
+func open_comparison() -> bool:
+	if is_modal_open() or not session.open_comparison_view():
+		return false
+	_set_office_interactive(false)
+	_show_comparison()
+	return true
+
+
+## "Compare" in a single view: its source goes in the left pane, where that view shows
+## it; the right pane keeps what it last showed (or offers the chooser). Closing the
+## comparison returns to that view (`kind`, `resource_id`, opened from `from`).
+func _compare_from(kind: StringName, resource_id: StringName, from: StringName) -> bool:
+	if comparison_view.is_open() or not session.open_comparison_view(kind, resource_id, from):
+		return false
+	match kind:
+		WorkspaceState.VIEW_BOOK:
+			if scripture_reader.is_open():
+				session.record_scripture_viewed(resource_id, scripture_reader.position_id())
+				scripture_reader.dismiss()
+			else:
+				session.record_page_viewed(resource_id, reader.current_page().id)
+				reader.dismiss()
+			_reader_from = VIEW_NONE
+		VIEW_ARTIFACT:
+			inspection_view.dismiss()
+			_inspection_from = VIEW_NONE
+		WorkspaceState.VIEW_MAP:
+			map_view.dismiss()
+	session.compare_source(0, resource_id)
+	_show_comparison()
+	return true
+
+
+func _show_comparison() -> void:
+	var back := session.workspace.comparison_back_view
+	var back_id := session.workspace.comparison_back_id
+	var back_to := "the desk"
+	if back == WorkspaceState.VIEW_BOOK:
+		back_to = _books[back_id].title if _books.has(back_id) else "the book"
+	elif back == VIEW_ARTIFACT:
+		back_to = session.content.artifact(back_id).title
+	elif back == WorkspaceState.VIEW_MAP:
+		back_to = "the map"
+	comparison_view.open(back_to)
+	for pane in WorkspaceState.COMPARE_PANES:
+		_render_pane(pane)
+	_refresh_comparison()
+	comparison_view.focus_pane(0)
+
+
+## Shows in a pane what the session says it holds, or the chooser when it holds nothing.
+func _render_pane(pane: int) -> void:
+	var source := session.compared(pane)
+	if source == null:
+		comparison_view.show_chooser(pane, _chooser_entries())
+		return
+	match source.kind:
+		WorkspaceState.VIEW_BOOK:
+			comparison_view.show_book(pane, _books[source.resource_id], source.at)
+		VIEW_ARTIFACT:
+			comparison_view.show_artifact(pane, session.content.artifact(source.resource_id), source.at, source.frames)
+		WorkspaceState.VIEW_MAP:
+			var map := _map_named(source.resource_id)
+			comparison_view.show_map(pane, map, _map_artwork.get(map.id), source.at)
+
+
+## Everything available to compare, under plain headings, in the order of the shelf,
+## the tray, the cabinet and the wall. Titles only: nothing hints at an inquiry.
+func _chooser_entries() -> Array[Dictionary]:
+	var groups: Dictionary[String, Array] = {"Books": [], "Letters": [], "Photographs and objects": [], "Maps": []}
+	for resource_id in session.comparable_resources():
+		var book := session.content.book(resource_id)
+		var artifact := session.content.artifact(resource_id)
+		if book:
+			groups["Letters" if book.is_correspondence() else "Books"].append({"id": resource_id, "title": book.title})
+		elif artifact:
+			groups["Photographs and objects"].append({"id": resource_id, "title": artifact.title})
+		else:
+			groups["Maps"].append({"id": resource_id, "title": _map_named(resource_id).title})
+	var entries: Array[Dictionary] = []
+	for group: String in groups:
+		for entry: Dictionary in groups[group]:
+			entry["group"] = group
+			entries.append(entry)
+	return entries
+
+
+## Keeps what the panes show in the session before anything changes: a wheel or
+## trackpad frame still settling, and where each Bible pane has been scrolled to.
+func _flush_comparison() -> void:
+	if comparison_view == null:
+		return
+	comparison_view.flush_pending_frames()
+	for pane in WorkspaceState.COMPARE_PANES:
+		_sync_scripture_pane(pane)
+
+
+func _sync_scripture_pane(pane: int) -> void:
+	var source := session.compared(pane)
+	var view := comparison_view.scripture_reader(pane)
+	if source and view and view.volume_id() == source.resource_id and comparison_view.resource_in(pane) == source.resource_id:
+		session.compare_move(pane, view.position_id())
+
+
+func _on_comparison_change_requested(pane: int) -> void:
+	_sync_scripture_pane(pane)
+	comparison_view.show_chooser(pane, _chooser_entries(), session.compared(pane) != null)
+
+
+func _on_comparison_source_chosen(pane: int, resource_id: StringName) -> void:
+	comparison_view.flush_pane(pane)
+	_sync_scripture_pane(pane)
+	var current := session.compared(pane)
+	if current == null or current.resource_id != resource_id:
+		if not session.compare_source(pane, resource_id):
+			return
+	_render_pane(pane)
+	_refresh_comparison()
+
+
+## A pane turned a page, changed chapter or showed another face: that pane's place.
+func _on_pane_moved(pane: int, at: StringName) -> void:
+	session.compare_move(pane, at)
+	_refresh_comparison()
+
+
+func _on_pane_pin_selected(pane: int, pin_id: StringName) -> void:
+	session.compare_move(pane, pin_id)
+	var source := session.compared(pane)
+	if source:
+		location_selected.emit(source.resource_id, pin_id)
+	_refresh_comparison()
+
+
+func _on_pane_frame_settled(pane: int, view_id: StringName, zoom: float, center: Vector2) -> void:
+	session.compare_frame(pane, view_id, zoom, center)
+
+
+func _on_pane_collect_toggled(_pane: int, evidence_id: StringName) -> void:
+	var case_id := session.active_case_id()
+	if session.is_collected(case_id, evidence_id):
+		session.release_evidence(case_id, evidence_id)
+	else:
+		session.collect_evidence(case_id, evidence_id)
+	_refresh_comparison()
+
+
+## Both panes' collect controls and the shared line naming the inquiry, from the
+## session, with the same rules as the single views.
+func _refresh_comparison() -> void:
+	if not comparison_view.is_open():
+		return
+	var case_id := session.active_case_id()
+	comparison_view.set_inquiry(_case_title(case_id), session.open_case_ids().size())
+	for pane in WorkspaceState.COMPARE_PANES:
+		match comparison_view.showing(pane):
+			WorkspaceState.VIEW_BOOK:
+				if comparison_view.is_scripture(pane):
+					_refresh_scripture(comparison_view.scripture_reader(pane))
+				else:
+					_refresh_collect(comparison_view.book_reader(pane))
+			VIEW_ARTIFACT:
+				_refresh_inspection_collect(comparison_view.inspection_view(pane))
+			WorkspaceState.VIEW_MAP:
+				_refresh_map_findings(comparison_view.map_view(pane))
+
+
+## The comparison closed: back to the view it was opened from (as it was before
+## comparing), or to the desk.
+func _on_comparison_closed() -> void:
+	_flush_comparison()
+	var back := session.workspace.comparison_back_view
+	var back_id := session.workspace.comparison_back_id
+	var back_from := session.workspace.comparison_back_from
+	session.set_open_view(VIEW_NONE)
+	_set_office_interactive(true)
+	_render_markers()
+	if back == VIEW_NONE or not _reopen_view(back, back_id, back_from, true):
+		compare_stand.grab_focus(true)
 
 
 # --- Actions: visitors --------------------------------------------------------------
@@ -736,6 +960,7 @@ func _start_session(library: LibraryLoader.Result) -> bool:
 	autosaver.save_failed.connect(_on_save_failed)
 	autosaver.save_succeeded.connect(_on_save_succeeded)
 	autosaver.flushing.connect(inspection_view.flush_pending_frame)
+	autosaver.flushing.connect(_flush_comparison)
 
 	var path := _resolve_save_path()
 	if path.is_empty():
@@ -869,30 +1094,12 @@ func _restore_open_view() -> void:
 	var from := session.workspace.open_view_from
 	var seated := session.seated_case_id()
 	match view:
-		WorkspaceState.VIEW_BOOK:
-			if from == VIEW_SHELF:
-				open_shelf()
-			elif from == VIEW_INBOX:
-				open_inbox()
-			elif from == WorkspaceState.VIEW_NOTEBOOK and seated == &"":
-				open_notebook()
-			if not open_book(resource_id, from):
-				shelf_view.close()
-				inbox_view.close()
-				notebook.close()
-				open_book(resource_id)
-		VIEW_ARTIFACT:
-			if from == VIEW_CABINET:
-				open_cabinet()
-			elif from == WorkspaceState.VIEW_NOTEBOOK and seated == &"":
-				open_notebook()
-			if not open_artifact(resource_id, from):
-				cabinet_view.close()
-				notebook.close()
-				open_artifact(resource_id)
-		WorkspaceState.VIEW_MAP:
-			if not open_map(resource_id):
-				open_map()
+		WorkspaceState.VIEW_BOOK, VIEW_ARTIFACT, WorkspaceState.VIEW_MAP:
+			_reopen_view(view, resource_id, from)
+		VIEW_COMPARE:
+			if seated == &"":
+				_set_office_interactive(false)
+				_show_comparison()
 		WorkspaceState.VIEW_NOTEBOOK:
 			if from == VIEW_VISITOR and seated != &"":
 				show_seated_visitor()
@@ -912,6 +1119,7 @@ func _restore_open_view() -> void:
 		VIEW_CABINET:
 			open_cabinet()
 	if seated != &"" and not visitor_view.is_open() and not notebook.is_open():
+		comparison_view.hide()
 		reader.close()
 		scripture_reader.close()
 		map_view.close()
@@ -922,6 +1130,41 @@ func _restore_open_view() -> void:
 		inspection_view.close()
 		doorway_view.hide()
 		show_seated_visitor()
+
+
+## Opens a book, an artifact or a map as it was opened before (from its storage, the
+## notebook at the desk, or the desk), first opening what it returns to. Used on a
+## restart and when the comparison closes. `keep_list`: the notebook keeps the list it
+## showed. Returns false when it could not be opened at all.
+func _reopen_view(kind: StringName, resource_id: StringName, from: StringName, keep_list := false) -> bool:
+	var seated := session.seated_case_id()
+	match kind:
+		WorkspaceState.VIEW_BOOK:
+			if from == VIEW_SHELF:
+				open_shelf()
+			elif from == VIEW_INBOX:
+				open_inbox()
+			elif from == WorkspaceState.VIEW_NOTEBOOK and seated == &"":
+				open_notebook(keep_list)
+			if not open_book(resource_id, from):
+				shelf_view.close()
+				inbox_view.close()
+				notebook.close()
+				return open_book(resource_id)
+			return true
+		VIEW_ARTIFACT:
+			if from == VIEW_CABINET:
+				open_cabinet()
+			elif from == WorkspaceState.VIEW_NOTEBOOK and seated == &"":
+				open_notebook(keep_list)
+			if not open_artifact(resource_id, from):
+				cabinet_view.close()
+				notebook.close()
+				return open_artifact(resource_id)
+			return true
+		WorkspaceState.VIEW_MAP:
+			return open_map(resource_id) or open_map()
+	return false
 
 
 func _populate(library: LibraryLoader.Result) -> void:
@@ -1091,18 +1334,20 @@ func _on_face_collect_toggled(view_id: StringName) -> void:
 	_refresh_inspection_collect()
 
 
-func _refresh_inspection_collect() -> void:
-	if not inspection_view.is_open() or inspection_view.is_picture():
+## The collect control of an inspection (the office's own, or a comparison pane's).
+func _refresh_inspection_collect(target: InspectionView = null) -> void:
+	target = target if target else inspection_view
+	if not target.is_open() or target.is_picture():
 		return
 	var case_id := session.active_case_id()
-	var view_id := inspection_view.current_view_id()
+	var view_id := target.current_view_id()
 	var collected := session.is_collected(case_id, view_id)
-	inspection_view.set_collect_state(case_id != &"" and (collected or session.can_collect(case_id, view_id)), collected)
+	target.set_collect_state(case_id != &"" and (collected or session.can_collect(case_id, view_id)), collected)
 	var also: PackedStringArray = []
 	for other in session.open_case_ids():
 		if other != case_id and session.is_collected(other, view_id):
 			also.append(session.content.inquiry(other).title)
-	inspection_view.set_inquiry_state(_case_title(case_id), session.open_case_ids().size(), also)
+	target.set_inquiry_state(_case_title(case_id), session.open_case_ids().size(), also)
 
 
 func _on_inspection_closed() -> void:
@@ -1195,18 +1440,20 @@ func _on_collect_toggled(_book_id: StringName, page_id: StringName) -> void:
 	_refresh_collect()
 
 
-func _refresh_collect() -> void:
-	if not reader.is_open():
+## The collect control of a book reader (the office's own, or a comparison pane's).
+func _refresh_collect(target: BookReader = null) -> void:
+	target = target if target else reader
+	if not target.is_open():
 		return
 	var case_id := session.active_case_id()
-	var page_id := reader.current_page().id
+	var page_id := target.current_page().id
 	var collected := session.is_collected(case_id, page_id)
-	reader.set_collect_state(case_id != &"" and (collected or session.can_collect(case_id, page_id)), collected)
+	target.set_collect_state(case_id != &"" and (collected or session.can_collect(case_id, page_id)), collected)
 	var also: PackedStringArray = []
 	for other in session.open_case_ids():
 		if other != case_id and session.is_collected(other, page_id):
 			also.append(session.content.inquiry(other).title)
-	reader.set_inquiry_state(_case_title(case_id), session.open_case_ids().size(), also)
+	target.set_inquiry_state(_case_title(case_id), session.open_case_ids().size(), also)
 
 
 ## The player asked to work on another open inquiry (from the reader or the map).
@@ -1217,6 +1464,7 @@ func _on_switch_inquiry() -> void:
 	_refresh_inspection_collect()
 	_refresh_scripture()
 	_refresh_map_findings()
+	_refresh_comparison()
 
 
 func _case_title(case_id: StringName) -> String:
@@ -1232,19 +1480,23 @@ func _on_pin_selected(map_id: StringName, pin_id: StringName) -> void:
 func _on_findings_location_chosen(map_id: StringName, pin_id: StringName) -> void:
 	session.propose_location(session.active_case_id(), map_id, pin_id)
 	_refresh_map_findings()
+	_refresh_comparison()
 
 
 func _on_findings_location_cleared(_map_id: StringName) -> void:
 	session.clear_location(session.active_case_id())
 	_refresh_map_findings()
+	_refresh_comparison()
 
 
-func _refresh_map_findings() -> void:
-	if not map_view.is_open():
+## The findings controls of a map view (the office's own, or a comparison pane's).
+func _refresh_map_findings(target: MapView = null) -> void:
+	target = target if target else map_view
+	if not target.is_open():
 		return
 	var case_id := session.active_case_id()
 	var record := session.findings(case_id)
-	map_view.set_findings_state(case_id != &"", record.pin_id if record.map_id == map_view.current_map().id else &"",
+	target.set_findings_state(case_id != &"", record.pin_id if record.map_id == target.current_map().id else &"",
 		_case_title(case_id), session.open_case_ids().size())
 
 
@@ -1281,29 +1533,33 @@ func _on_scripture_collect_toggled(passage_id: StringName) -> void:
 
 ## Selection is possible while an inquiry is selected for research; the passages
 ## already in its findings are marked; the collect control follows the selection.
-func _refresh_scripture() -> void:
-	if not scripture_reader.is_open():
+## The Bible reader's selection, marks and collect control (the office's own, or a
+## comparison pane's).
+func _refresh_scripture(target: ScriptureReader = null) -> void:
+	target = target if target else scripture_reader
+	if not target.is_open():
 		return
 	var case_id := session.active_case_id()
-	scripture_reader.set_selectable(case_id != &"")
-	scripture_reader.set_marked(session.collected_passages(case_id))
-	_refresh_scripture_collect()
+	target.set_selectable(case_id != &"")
+	target.set_marked(session.collected_passages(case_id))
+	_refresh_scripture_collect(target)
 
 
-func _refresh_scripture_collect() -> void:
-	if not scripture_reader.is_open():
+func _refresh_scripture_collect(target: ScriptureReader = null) -> void:
+	target = target if target else scripture_reader
+	if not target.is_open():
 		return
 	var case_id := session.active_case_id()
-	var passage_id := scripture_reader.selection_id()
+	var passage_id := target.selection_id()
 	var collected := passage_id != &"" and session.is_collected(case_id, passage_id)
-	scripture_reader.set_collect_state(passage_id != &"" and (collected or session.can_collect(case_id, passage_id)), collected)
+	target.set_collect_state(passage_id != &"" and (collected or session.can_collect(case_id, passage_id)), collected)
 	var also: PackedStringArray = []
 	if passage_id != &"":
 		for other in session.open_case_ids():
 			if other != case_id and session.is_collected(other, passage_id):
 				also.append(session.content.inquiry(other).title)
-	scripture_reader.set_inquiry_state(_case_title(case_id), session.open_case_ids().size(), also)
-	scripture_reader.set_marked(session.collected_passages(case_id))
+	target.set_inquiry_state(_case_title(case_id), session.open_case_ids().size(), also)
+	target.set_marked(session.collected_passages(case_id))
 
 
 func _on_scripture_closed() -> void:

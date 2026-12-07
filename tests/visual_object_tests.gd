@@ -417,7 +417,7 @@ func _test_save_version6() -> void:
 	session.set_open_view(WorkspaceState.VIEW_ARTIFACT, TOKEN, WorkspaceState.VIEW_NONE)
 	var encoded := SaveCodec.encode(session)
 	var workspace: Dictionary = encoded["workspace"]
-	t._check(encoded["save_version"] == 6 and SaveCodec.SAVE_VERSION == 6, "this build writes save version 6")
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and SaveCodec.SAVE_VERSION >= 6, "this build writes save version 6 or later")
 	t._check((workspace["desk"] as Array).any(func(e: Dictionary) -> bool: return e.get("resource_id") == String(TOKEN) and is_equal_approx(e["x"], 0.25))
 		and not JSON.stringify(workspace["desk"]).contains("book_id"), "desk entries name any resource, artifacts included")
 	var inspections: Dictionary = workspace["inspections"]
@@ -463,7 +463,7 @@ func _test_save_version6() -> void:
 		var result := SaveCodec.decode(data, _library)
 		t._check(result.status == SaveCodec.Status.INVALID, "a save with %s is refused as invalid" % name)
 	var newer: Dictionary = JSON.parse_string(text)
-	newer["save_version"] = 7
+	newer["save_version"] = SaveCodec.SAVE_VERSION + 1
 	t._check(SaveCodec.decode(newer, _library).status == SaveCodec.Status.NEWER_VERSION, "a save from a newer build is refused, not migrated")
 
 
@@ -923,8 +923,8 @@ func _test_build007_save_in_office() -> void:
 	await t._frames(2)
 	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
-	t._check(written is Dictionary and written["save_version"] == 6 and written["workspace"]["inspections"] == {}
-		and backup is Dictionary and backup["save_version"] == 5, "the first save writes version 6, keeping the Build 007 file as the backup")
+	t._check(written is Dictionary and written["save_version"] == SaveCodec.SAVE_VERSION and written["workspace"]["inspections"] == {}
+		and backup is Dictionary and backup["save_version"] == 5, "the first save writes the current version, keeping the Build 007 file as the backup")
 	office.scripture_reader.close()
 	office.notebook.close()
 	await t._frames(1)

@@ -16,6 +16,12 @@ extends Control
 ## printed caption and a "Look closely" button (`illustration_requested`), which the
 ## office answers with the inspection view. The picture belongs to the page: adding
 ## the page to findings adds what it shows.
+##
+## "Compare" (`compare_requested`) asks to set this page beside another source. The
+## same reader also runs embedded in a pane of the comparative workspace
+## (`set_embedded`): no dimmer or outer margin, no way back of its own (the pane has
+## it), no inquiry line (the comparison names the inquiry once for both panes), a
+## narrower footer, and keys only while its pane is the active one.
 
 signal page_changed(book_id: StringName, page_id: StringName)
 signal closed(book_id: StringName, page_id: StringName)
@@ -25,6 +31,8 @@ signal collect_toggled(book_id: StringName, page_id: StringName)
 signal switch_inquiry_requested
 ## "Look closely" under the page's illustration.
 signal illustration_requested(book_id: StringName, page_id: StringName)
+## "Compare": set this book, at this page, beside another source.
+signal compare_requested(book_id: StringName, page_id: StringName)
 
 const COLLECT_TEXT := "Add to findings"
 const COLLECTED_TEXT := "In findings: remove"
@@ -47,6 +55,11 @@ var _illustration_box: VBoxContainer
 var _illustration: TextureRect
 var _caption: Label
 var _look_button: Button
+var _compare_button: Button
+## Shown in a comparison pane rather than over the office (see set_embedded).
+var embedded := false
+## Embedded: whether this pane takes the keyboard (the comparison's active pane).
+var keys_enabled := true
 
 @onready var _frame: MarginContainer = %Frame
 @onready var _book_title: Label = %BookTitle
@@ -92,6 +105,53 @@ func _ready() -> void:
 	_collect_button.get_parent().get_parent().move_child(_inquiry_row, _collect_button.get_parent().get_index())
 	_inquiry_row.hide()
 	_build_illustration()
+	_compare_button = Button.new()
+	_compare_button.name = "CompareButton"
+	_compare_button.text = "Compare"
+	_compare_button.custom_minimum_size = Vector2(150, 64)
+	_compare_button.accessibility_name = "Compare this page with another source, side by side"
+	_compare_button.tooltip_text = "Set this page beside another source"
+	_compare_button.pressed.connect(func() -> void:
+		if is_open() and not embedded:
+			compare_requested.emit(_book.id, current_page().id))
+	_close_button.add_sibling(_compare_button)
+	_close_button.get_parent().move_child(_compare_button, _close_button.get_index())
+
+
+## Shows the reader in a comparison pane (true) or as the office's own modal view.
+## Embedded, it fills its pane: no dimmer, no outer margin, no Close or Compare (the
+## pane has its own controls), no inquiry line, and a footer that fits half a screen.
+func set_embedded(on: bool) -> void:
+	embedded = on
+	($Dimmer as CanvasItem).visible = not on
+	_close_button.visible = not on
+	_compare_button.visible = not on
+	_inquiry_row.visible = _inquiry_row.visible and not on
+	for button: Button in [_previous_button, _next_button]:
+		button.custom_minimum_size.x = 104.0 if on else 180.0
+	_previous_button.text = "‹ Previous" if on else "Previous"
+	_next_button.text = "Next ›" if on else "Next"
+	_collect_button.custom_minimum_size.x = 196.0 if on else 250.0
+	_collect_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var page := _frame.get_node("Page") as PanelContainer
+	var style := page.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	for side: Side in [SIDE_LEFT, SIDE_RIGHT]:
+		style.set_content_margin(side, 14.0 if on else 28.0)
+	style.shadow_size = 0 if on else 12
+	page.add_theme_stylebox_override("panel", style)
+	_update_frame_margins()
+	if _book:
+		_refresh()
+
+
+## Hides the reader without `closed`: the office has set its page beside another
+## source, and will open it again when the comparison closes.
+func dismiss() -> void:
+	hide()
+
+
+func compare_button() -> Button:
+	return _compare_button
 
 
 func _build_illustration() -> void:
@@ -190,7 +250,7 @@ func set_collect_state(available: bool, collected: bool) -> void:
 ## Names the inquiry research goes to ("" when none is open). `open_count` is how
 ## many inquiries are open; `also_in` lists other inquiries that have this page.
 func set_inquiry_state(title: String, open_count: int, also_in: PackedStringArray = []) -> void:
-	_inquiry_row.visible = open_count > 0
+	_inquiry_row.visible = open_count > 0 and not embedded
 	var text := ("Findings for: %s" % title) if not title.is_empty() else "No inquiry selected for research"
 	if not also_in.is_empty():
 		text += " (also in %s)" % ", ".join(also_in)
@@ -226,9 +286,9 @@ func previous_page() -> bool:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not is_open():
+	if not is_open() or (embedded and not keys_enabled):
 		return
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("ui_cancel") and not embedded:
 		close()
 	elif event.is_action_pressed("ui_page_down"):
 		next_page()
@@ -265,7 +325,8 @@ func _refresh() -> void:
 	_caption.text = page.caption
 	_caption.visible = not page.caption.is_empty()
 	_look_button.accessibility_name = "Look closely at the illustration%s" % (": %s" % page.caption if not page.caption.is_empty() else "")
-	_page_label.text = "Page %d of %d" % [_page_index + 1, _book.page_count()]
+	_page_label.text = ("%d of %d" if embedded else "Page %d of %d") % [_page_index + 1, _book.page_count()]
+	_page_label.tooltip_text = "Page %d of %d" % [_page_index + 1, _book.page_count()]
 	_scroll.scroll_vertical = 0
 	_previous_button.disabled = _page_index == 0
 	_next_button.disabled = _page_index == _book.page_count() - 1
@@ -299,8 +360,8 @@ func _keep_focus_usable() -> void:
 
 
 func _update_frame_margins() -> void:
-	var side := maxi(EDGE_MARGIN, int((size.x - MAX_PAGE_WIDTH) / 2.0))
+	var side := 0 if embedded else maxi(EDGE_MARGIN, int((size.x - MAX_PAGE_WIDTH) / 2.0))
 	_frame.add_theme_constant_override("margin_left", side)
 	_frame.add_theme_constant_override("margin_right", side)
-	_frame.add_theme_constant_override("margin_top", EDGE_MARGIN)
-	_frame.add_theme_constant_override("margin_bottom", EDGE_MARGIN)
+	_frame.add_theme_constant_override("margin_top", 0 if embedded else EDGE_MARGIN)
+	_frame.add_theme_constant_override("margin_bottom", 0 if embedded else EDGE_MARGIN)

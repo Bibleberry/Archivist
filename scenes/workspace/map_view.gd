@@ -11,6 +11,10 @@ extends Control
 ## marked separately on the map. The view only requests the change. The findings
 ## box names the inquiry the place would go to and, when several inquiries are
 ## open, offers "Switch inquiry".
+##
+## "Compare" (`compare_requested`) asks to set the map beside another source. The same
+## view runs embedded in a comparison pane (`set_embedded`): no dimmer or outer margin,
+## no way back, next map or inquiry line of its own, and a narrower notes column.
 
 signal pin_selected(map_id: StringName, pin_id: StringName)
 signal closed(map_id: StringName)
@@ -20,6 +24,8 @@ signal findings_location_cleared(map_id: StringName)
 signal switch_inquiry_requested
 ## The player asked to look at another of the office's maps.
 signal map_requested(map_id: StringName)
+## "Compare": set this map beside another source.
+signal compare_requested(map_id: StringName)
 
 const MAX_SHEET_WIDTH := 1500.0
 const EDGE_MARGIN := 16
@@ -37,6 +43,11 @@ var _inquiry_label: Label
 var _switch_button: Button
 var _other_map_button: Button
 var _other_map_id: StringName = &""
+var _compare_button: Button
+## Shown in a comparison pane rather than over the office (see set_embedded).
+var embedded := false
+## Embedded: whether this pane takes the keyboard (the comparison's active pane).
+var keys_enabled := true
 
 @onready var _frame: MarginContainer = %Frame
 @onready var _title: Label = %MapTitle
@@ -82,6 +93,42 @@ func _ready() -> void:
 	_close_button.add_sibling(_other_map_button)
 	_close_button.get_parent().move_child(_other_map_button, _close_button.get_index())
 	_other_map_button.hide()
+	_compare_button = Button.new()
+	_compare_button.name = "CompareButton"
+	_compare_button.text = "Compare"
+	_compare_button.custom_minimum_size = Vector2(150, 64)
+	_compare_button.accessibility_name = "Compare this map with another source, side by side"
+	_compare_button.tooltip_text = "Set this map beside another source"
+	_compare_button.pressed.connect(func() -> void:
+		if is_open() and not embedded:
+			compare_requested.emit(_map.id))
+	_close_button.add_sibling(_compare_button)
+	_close_button.get_parent().move_child(_compare_button, _close_button.get_index())
+
+
+## Shows the map filling a comparison pane (true) instead of over the office: no
+## dimmer or outer margin, no Close, Compare, next map or inquiry line (the pane and
+## the comparison have them), a smaller notice and a narrower notes column.
+func set_embedded(on: bool) -> void:
+	embedded = on
+	($Dimmer as CanvasItem).visible = not on
+	_close_button.visible = not on
+	_compare_button.visible = not on
+	_other_map_button.visible = _other_map_id != &"" and not on
+	_notice.add_theme_font_size_override("font_size", 16 if on else 20)
+	(_frame.get_node("Sheet/Layout/Body/DetailsPanel") as Control).custom_minimum_size.x = 230.0 if on else 300.0
+	_canvas.custom_minimum_size = Vector2(200, 160) if on else Vector2(320, 200)
+	_update_frame_margins()
+	_refresh_findings()
+
+
+## Hides the map without `closed`: the office has set it beside another source.
+func dismiss() -> void:
+	hide()
+
+
+func compare_button() -> Button:
+	return _compare_button
 
 
 ## Shows the map, with the pin of the given ID selected (none if empty or unknown).
@@ -93,14 +140,15 @@ func open_map(map: MapData, artwork: Texture2D, pin_id: StringName = &"") -> voi
 	_canvas.show_map(map, artwork)
 	_show_selection(map.pin(pin_id))
 	show()
-	var focus_target: Control = _canvas.marker(_selected.id) if _selected else _close_button
-	focus_target.grab_focus(true)
+	var focus_target: Control = _canvas.marker(_selected.id) if _selected else (null if embedded else _close_button)
+	if focus_target:
+		focus_target.grab_focus(true)
 
 
 ## Offers a way to another map (`map_id` &"" for none), as "Next map: title".
 func set_other_map(map_id: StringName, title := "") -> void:
 	_other_map_id = map_id
-	_other_map_button.visible = map_id != &""
+	_other_map_button.visible = map_id != &"" and not embedded
 	_other_map_button.text = "Next map: %s" % title
 	_other_map_button.tooltip_text = title
 	_other_map_button.accessibility_name = "Look at another map: %s" % title
@@ -186,9 +234,10 @@ func _show_selection(pin: MapPin) -> void:
 
 func _refresh_findings() -> void:
 	_findings_box.visible = _open_count > 0
+	_inquiry_label.visible = not embedded
 	_inquiry_label.text = ("For: %s" % _inquiry_title) if not _inquiry_title.is_empty() else "No inquiry selected"
 	_inquiry_label.tooltip_text = _inquiry_label.text
-	_switch_button.visible = _open_count > 1 or not _findings_enabled
+	_switch_button.visible = (_open_count > 1 or not _findings_enabled) and not embedded
 	_switch_button.text = "Switch inquiry" if _findings_enabled else "Choose inquiry"
 	_findings_label.visible = _findings_enabled
 	_findings_button.visible = _findings_enabled
@@ -221,14 +270,14 @@ func _on_findings_pressed() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if is_open() and event.is_action_pressed("ui_cancel"):
+	if is_open() and not embedded and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 
 
 func _update_frame_margins() -> void:
-	var side := maxi(EDGE_MARGIN, int((size.x - MAX_SHEET_WIDTH) / 2.0))
+	var side := 0 if embedded else maxi(EDGE_MARGIN, int((size.x - MAX_SHEET_WIDTH) / 2.0))
 	_frame.add_theme_constant_override("margin_left", side)
 	_frame.add_theme_constant_override("margin_right", side)
-	_frame.add_theme_constant_override("margin_top", EDGE_MARGIN)
-	_frame.add_theme_constant_override("margin_bottom", EDGE_MARGIN)
+	_frame.add_theme_constant_override("margin_top", 0 if embedded else EDGE_MARGIN)
+	_frame.add_theme_constant_override("margin_bottom", 0 if embedded else EDGE_MARGIN)

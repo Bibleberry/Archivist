@@ -14,6 +14,11 @@ extends Control
 ## The view presents only what it is given and emits requests; the office records
 ## faces looked at, frames and findings in the session. It keeps each face's frame
 ## while open, so switching faces and back returns to the same detail.
+##
+## "Compare" (`compare_requested`) asks to set the artifact beside another source. The
+## same view runs embedded in a pane of the comparative workspace (`set_embedded`):
+## no dimmer, a narrower column, no way back of its own except from a page's
+## illustration, no inquiry line, and keys only while its pane is the active one.
 
 signal closed
 ## The player switched to another face of the artifact.
@@ -23,11 +28,17 @@ signal frame_settled(view_id: StringName, zoom: float, center: Vector2)
 ## Add this face to the findings of the inquiry research goes to (or remove it).
 signal collect_toggled(view_id: StringName)
 signal switch_inquiry_requested
+## "Compare": set this artifact, at this face, beside another source.
+signal compare_requested(artifact_id: StringName, view_id: StringName)
 
 const COLLECT_TEXT := "Add this face to findings"
 const COLLECTED_TEXT := "In findings: remove"
 const EDGE_MARGIN := 16
 const COLUMN_WIDTH := 360.0
+## The column in a comparison pane: narrower, so the image keeps most of the pane.
+const EMBEDDED_COLUMN_WIDTH := 290.0
+## The collect control's label in a comparison pane's narrower column.
+const EMBEDDED_COLLECT_TEXT := "Add to findings"
 const INK := Color(0.13, 0.1, 0.07)
 const MUTED_INK := Color(0.38, 0.28, 0.18)
 
@@ -56,16 +67,22 @@ var _switch_button: Button
 var _collect_button: Button
 var _frame: MarginContainer
 var _layout: BoxContainer
+var _compare_button: Button
+var _dimmer: ColorRect
+## Shown in a comparison pane rather than over the office (see set_embedded).
+var embedded := false
+## Embedded: whether this pane takes the keyboard (the comparison's active pane).
+var keys_enabled := true
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var dimmer := ColorRect.new()
-	dimmer.name = "Dimmer"
-	dimmer.color = Color(0.05, 0.04, 0.03, 0.85)
-	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dimmer)
+	_dimmer = ColorRect.new()
+	_dimmer.name = "Dimmer"
+	_dimmer.color = Color(0.05, 0.04, 0.03, 0.85)
+	_dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_dimmer)
 	_frame = MarginContainer.new()
 	_frame.name = "Frame"
 	_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -101,9 +118,21 @@ func _ready() -> void:
 	_title.add_theme_color_override("font_color", INK)
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	column.add_child(_title)
-	_close_button = _button(column, "Back to desk")
+	var way_row := HBoxContainer.new()
+	way_row.name = "Ways"
+	way_row.add_theme_constant_override("separation", 8)
+	column.add_child(way_row)
+	_close_button = _button(way_row, "Back to desk", "", 150.0)
 	_close_button.name = "CloseButton"
+	_close_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_close_button.pressed.connect(close)
+	_compare_button = _button(way_row, "Compare", "Compare this face with another source, side by side", 130.0)
+	_compare_button.name = "CompareButton"
+	_compare_button.tooltip_text = "Set this beside another source"
+	_compare_button.pressed.connect(func() -> void:
+		if _artifact and not _picture and not embedded and visible:
+			flush_pending_frame()
+			compare_requested.emit(_artifact.id, _view_id))
 
 	_faces_row = HBoxContainer.new()
 	_faces_row.name = "Faces"
@@ -187,11 +216,14 @@ func open_artifact(artifact: ArtifactData, view_id: StringName, frames: Dictiona
 		_face_buttons[face.id] = button
 	_faces_row.visible = artifact.views.size() > 1
 	_view_id = &""
+	_close_button.visible = not embedded
+	_compare_button.visible = not embedded
+	_title.visible = not embedded
 	show()
 	move_to_front()
 	_show_face(view_id if artifact.view(view_id) else artifact.views[0].id)
 	_update_layout()
-	_close_button.grab_focus(true)
+	_focus_first()
 
 
 ## Opens a page's illustration for a closer look. Nothing about it is recorded: the
@@ -215,12 +247,15 @@ func open_picture(title: String, caption: String, image_path: String, back_label
 	_faces_row.hide()
 	_inquiry_row.hide()
 	_collect_button.hide()
+	_close_button.show()
+	_compare_button.hide()
+	_title.show()
 	show()
 	move_to_front()
 	_canvas.show_image(load(image_path) as Texture2D if not image_path.is_empty() else null)
 	_update_zoom_buttons()
 	_update_layout()
-	_close_button.grab_focus(true)
+	_focus_first()
 
 
 ## Shows another face of the open artifact, as it was last framed.
@@ -247,6 +282,47 @@ func close() -> void:
 
 func is_open() -> bool:
 	return visible
+
+
+## Shows the view filling a comparison pane (true) instead of over the office: no
+## dimmer or outer margin, a narrower column, and no way back of its own except from
+## a page's illustration (the pane has its own controls).
+func set_embedded(on: bool) -> void:
+	embedded = on
+	_dimmer.visible = not on
+	for side: String in ["left", "right", "top", "bottom"]:
+		_frame.add_theme_constant_override("margin_" + side, 0 if on else EDGE_MARGIN)
+	_close_button.visible = _picture or not on
+	_compare_button.visible = not on and not _picture
+	_inquiry_row.visible = _inquiry_row.visible and not on
+	# The pane's bar names the artifact; − and + narrow so "Fit" keeps its word.
+	_title.visible = _picture or not on
+	for button: Button in [_zoom_out_button, _zoom_in_button]:
+		button.custom_minimum_size.x = 80.0 if on else 88.0
+	_update_layout()
+
+
+## Hides the view without `closed`, keeping what a pending gesture did: the office has
+## set this artifact beside another source (or replaced it in a pane).
+func dismiss() -> void:
+	flush_pending_frame()
+	if visible:
+		_remember_frame()
+		hide()
+	_canvas.show_image(null)
+
+
+func compare_button() -> Button:
+	return _compare_button
+
+
+func _focus_first() -> void:
+	if _close_button.visible:
+		_close_button.grab_focus(true)
+	elif _faces_row.visible and _face_buttons.has(_view_id):
+		_face_buttons[_view_id].grab_focus(true)
+	else:
+		_canvas.grab_focus(true)
 
 
 ## Records now a wheel or trackpad frame still waiting for its pause, against the face
@@ -304,7 +380,7 @@ func switch_button() -> Button:
 func set_collect_state(available: bool, collected: bool) -> void:
 	_collect_button.visible = available and not _picture
 	_collect_button.set_pressed_no_signal(collected)
-	_collect_button.text = COLLECTED_TEXT if collected else COLLECT_TEXT
+	_collect_button.text = COLLECTED_TEXT if collected else (EMBEDDED_COLLECT_TEXT if embedded else COLLECT_TEXT)
 	var face := _artifact.view(_view_id) if _artifact else null
 	var what := "the %s of %s" % [face.label.to_lower(), _artifact.title] if face else "this face"
 	_collect_button.accessibility_name = ("Remove %s from findings" if collected else "Add %s to findings") % what
@@ -313,7 +389,7 @@ func set_collect_state(available: bool, collected: bool) -> void:
 ## Names the inquiry research goes to ("" when none is selected); `also_in` lists
 ## other inquiries that hold this face.
 func set_inquiry_state(title: String, open_count: int, also_in: PackedStringArray = []) -> void:
-	_inquiry_row.visible = open_count > 0 and not _picture
+	_inquiry_row.visible = open_count > 0 and not _picture and not embedded
 	var text := ("Findings for: %s" % title) if not title.is_empty() else "No inquiry selected for research"
 	if not also_in.is_empty():
 		text += " (also in %s)" % ", ".join(also_in)
@@ -399,16 +475,22 @@ func _update_layout() -> void:
 	if _layout == null:
 		return
 	var column := _layout.get_node("Column") as Control
-	column.custom_minimum_size.x = minf(COLUMN_WIDTH, maxf(260.0, size.x * 0.34))
+	if embedded:
+		column.custom_minimum_size.x = clampf(size.x * 0.4, 260.0, EMBEDDED_COLUMN_WIDTH)
+	else:
+		column.custom_minimum_size.x = minf(COLUMN_WIDTH, maxf(260.0, size.x * 0.34))
 	if _canvas.texture or visible:
 		_canvas.queue_redraw()
 	_update_zoom_buttons.call_deferred()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not is_open():
+	if not is_open() or (embedded and not keys_enabled):
 		return
 	if event.is_action_pressed("ui_cancel"):
+		if embedded and not _picture:
+			# In a pane, Escape belongs to the comparison (back to both, or close).
+			return
 		close()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).keycode:

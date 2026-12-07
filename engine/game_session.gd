@@ -67,6 +67,13 @@ extends RefCounted
 ##   possible.
 ##   Reading the Bible never collects anything, and with no open inquiry it is free
 ##   reading.
+## - Comparison (Build 009): two panes, each showing an available source (book, letter,
+##   Bible, artifact or map) at a place of its own. What a pane shows is recorded as
+##   encountered exactly as if it were read alone, but panes never move the ordinary
+##   reading positions (a book's page, the Bible's verse, an artifact's face and
+##   frames, a map's inspected pin); a source put in a pane starts where ordinary
+##   reading left it. Collecting from a pane is the same explicit action, into the
+##   selected inquiry. The pair is kept when the comparison closes.
 ## - Submitting evaluates that inquiry's own findings with InquiryValidator, and only
 ##   while its visitor is seated. Incorrect or rejected findings change nothing but
 ##   the visitor's presence. Resolution, the selected solution's connections and the
@@ -317,8 +324,7 @@ func record_page_viewed(book_id: StringName, page_id: StringName) -> bool:
 	var book := content.book(book_id)
 	if book == null or not is_available(book_id) or book.index_of_page(page_id) < 0:
 		return false
-	var dirty := _mark(progress.encountered_resources, book_id)
-	dirty = _mark(progress.encountered_evidence, page_id) or dirty
+	var dirty := _encounter_page(book_id, page_id)
 	if workspace.page_for(book_id) != page_id:
 		workspace.remember_page(book_id, page_id)
 		dirty = true
@@ -338,8 +344,7 @@ func record_scripture_viewed(volume_id: StringName, verse_id: StringName) -> boo
 	var passage := volume.scripture.resolve(verse_id)
 	if not passage.is_valid() or passage.first != passage.last:
 		return false
-	var dirty := _mark(progress.encountered_resources, volume_id)
-	dirty = _mark(progress.encountered_scripture, passage.chapter_id()) or dirty
+	var dirty := _encounter_chapter(volume_id, passage)
 	if workspace.page_for(volume_id) != passage.id():
 		workspace.remember_page(volume_id, passage.id())
 		dirty = true
@@ -360,8 +365,7 @@ func record_face_viewed(artifact_id: StringName, view_id: StringName) -> bool:
 	var artifact := content.artifact(artifact_id)
 	if artifact == null or not is_available(artifact_id) or artifact.view(view_id) == null:
 		return false
-	var dirty := _mark(progress.encountered_resources, artifact_id)
-	dirty = _mark(progress.encountered_evidence, view_id) or dirty
+	var dirty := _encounter_face(artifact_id, view_id)
 	if workspace.face_for(artifact_id) != view_id:
 		workspace.remember_face(artifact_id, view_id)
 		dirty = true
@@ -409,10 +413,7 @@ func inspect_pin(map_id: StringName, pin_id: StringName) -> bool:
 	var map := content.map(map_id)
 	if map == null or not is_available(map_id) or map.pin(pin_id) == null:
 		return false
-	var dirty := _mark(progress.encountered_resources, map_id)
-	if not progress.encountered_locations.has(map_id):
-		progress.encountered_locations[map_id] = {}
-	dirty = _mark(progress.encountered_locations[map_id], pin_id) or dirty
+	var dirty := _encounter_pin(map_id, pin_id)
 	var was_last := workspace.last_location() == {"map_id": map_id, "pin_id": pin_id}
 	if workspace.pin_for(map_id) != pin_id or not was_last:
 		workspace.select_pin(map_id, pin_id)
@@ -420,6 +421,236 @@ func inspect_pin(map_id: StringName, pin_id: StringName) -> bool:
 	if dirty:
 		changed.emit()
 	return true
+
+
+# What showing something records, whether read alone or in a comparison pane.
+func _encounter_page(book_id: StringName, page_id: StringName) -> bool:
+	var dirty := _mark(progress.encountered_resources, book_id)
+	return _mark(progress.encountered_evidence, page_id) or dirty
+
+
+func _encounter_chapter(volume_id: StringName, passage: ScriptureCorpus.Passage) -> bool:
+	var dirty := _mark(progress.encountered_resources, volume_id)
+	return _mark(progress.encountered_scripture, passage.chapter_id()) or dirty
+
+
+func _encounter_face(artifact_id: StringName, view_id: StringName) -> bool:
+	var dirty := _mark(progress.encountered_resources, artifact_id)
+	return _mark(progress.encountered_evidence, view_id) or dirty
+
+
+func _encounter_pin(map_id: StringName, pin_id: StringName) -> bool:
+	var dirty := _mark(progress.encountered_resources, map_id)
+	if not progress.encountered_locations.has(map_id):
+		progress.encountered_locations[map_id] = {}
+	return _mark(progress.encountered_locations[map_id], pin_id) or dirty
+
+
+# --- Comparison ----------------------------------------------------------------------
+
+## Whether a source can be shown in a comparison pane: an available book, letter, the
+## Bible, an artifact or a map. Nothing unavailable is offered or accepted.
+func can_compare(resource_id: StringName) -> bool:
+	return is_available(resource_id) and compare_kind(resource_id, content) != &""
+
+
+## What the comparison offers: every available book and letter (the Bible among
+## them), then photographs and objects, then maps, each in manifest order. Only what
+## the player can already reach; nothing is suggested or left out for an inquiry.
+func comparable_resources() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for book in content.books:
+		if is_available(book.id):
+			ids.append(book.id)
+	for artifact in content.artifacts:
+		if is_available(artifact.id):
+			ids.append(artifact.id)
+	for map in content.maps:
+		if is_available(map.id):
+			ids.append(map.id)
+	return ids
+
+
+## A copy of what a comparison pane shows (0 left, 1 right), or null when it is empty.
+func compared(pane: int) -> WorkspaceState.ComparedSource:
+	return workspace.compared(pane)
+
+
+## Shows a source in one comparison pane, replacing what that pane showed; the other
+## pane is untouched (it may show the same source, at its own place). The source opens
+## where ordinary reading last left it (the page, the Bible's verse, the face with its
+## framing, the inspected place) or at its beginning. What the pane shows is recorded
+## as encountered; ordinary positions do not change. Refuses an unavailable or unknown
+## source, or a pane that does not exist, changing nothing.
+func compare_source(pane: int, resource_id: StringName) -> bool:
+	if pane < 0 or pane >= WorkspaceState.COMPARE_PANES or not can_compare(resource_id):
+		return false
+	var source := WorkspaceState.ComparedSource.new(compare_kind(resource_id, content), resource_id)
+	match source.kind:
+		WorkspaceState.VIEW_BOOK:
+			var book := content.book(resource_id)
+			var saved := workspace.page_for(resource_id)
+			if book.is_scripture():
+				var place := book.scripture.resolve(saved)
+				var first := book.scripture.books[0].key
+				source.at = place.id() if place.is_valid() and place.first == place.last else ScriptureCorpus.make_id(first, 1, 1)
+			else:
+				source.at = saved if book.index_of_page(saved) >= 0 else book.pages[0].id
+		WorkspaceState.VIEW_ARTIFACT:
+			source.at = face_to_show(resource_id)
+			for face in content.artifact(resource_id).views:
+				var frame := workspace.frame_for(face.id)
+				if frame:
+					source.frames[face.id] = WorkspaceState.ViewFrame.new(frame.zoom, frame.center)
+		WorkspaceState.VIEW_MAP:
+			var pin := workspace.pin_for(resource_id)
+			source.at = pin if content.map(resource_id).pin(pin) != null else &""
+	return _show_compared(pane, source)
+
+
+## Moves a pane within its own source: to a page of its book, a verse of the Bible (the
+## verse now at the top of the pane), a face of its artifact, or a place on its map
+## (inspecting it). What is now shown is recorded as encountered; ordinary positions
+## and the other pane are untouched.
+func compare_move(pane: int, at: StringName) -> bool:
+	var source := workspace.compared(pane)
+	if source == null:
+		return false
+	source.at = at
+	return _show_compared(pane, source)
+
+
+## Remembers how a pane showing an artifact framed one of its faces (zoom 1 = fitted,
+## centre normalized), apart from the ordinary framing and from the other pane.
+func compare_frame(pane: int, view_id: StringName, zoom: float, center: Vector2) -> bool:
+	var source := workspace.compared(pane)
+	if source == null or source.kind != WorkspaceState.VIEW_ARTIFACT or not is_available(source.resource_id):
+		return false
+	var artifact := content.artifact(source.resource_id)
+	if artifact.view(view_id) == null or not progress.encountered_evidence.has(view_id):
+		return false
+	var frame := WorkspaceState.ViewFrame.new(zoom, center)
+	if source.frames.has(view_id) and source.frames[view_id].equals(frame):
+		return true
+	source.frames[view_id] = frame
+	workspace.set_compared(pane, source)
+	changed.emit()
+	return true
+
+
+func _show_compared(pane: int, source: WorkspaceState.ComparedSource) -> bool:
+	if not compared_problem(source, content, progress, false).is_empty():
+		return false
+	var dirty := false
+	match source.kind:
+		WorkspaceState.VIEW_BOOK:
+			var book := content.book(source.resource_id)
+			if book.is_scripture():
+				dirty = _encounter_chapter(book.id, book.scripture.resolve(source.at))
+			else:
+				dirty = _encounter_page(book.id, source.at)
+		WorkspaceState.VIEW_ARTIFACT:
+			dirty = _encounter_face(source.resource_id, source.at)
+		WorkspaceState.VIEW_MAP:
+			dirty = _mark(progress.encountered_resources, source.resource_id)
+			if source.at != &"":
+				dirty = _encounter_pin(source.resource_id, source.at) or dirty
+	if not source.equals(workspace.compared(pane)):
+		workspace.set_compared(pane, source)
+		dirty = true
+	if dirty:
+		changed.emit()
+	return true
+
+
+## The comparison pane kind for a resource: VIEW_BOOK, VIEW_ARTIFACT, VIEW_MAP, or &"".
+static func compare_kind(resource_id: StringName, library: LibraryLoader.Result) -> StringName:
+	if library.book(resource_id):
+		return WorkspaceState.VIEW_BOOK
+	if library.artifact(resource_id):
+		return WorkspaceState.VIEW_ARTIFACT
+	if library.map(resource_id):
+		return WorkspaceState.VIEW_MAP
+	return &""
+
+
+## Why a comparison pane is impossible for these facts, or "" when it is valid (a null
+## pane is empty, and valid). Shared with SaveCodec. With `require_seen` false only
+## the shape is checked (the source is available and the place is part of it), as
+## before showing it records the encounter.
+static func compared_problem(source: WorkspaceState.ComparedSource, library: LibraryLoader.Result, facts: ProgressState,
+		require_seen := true) -> String:
+	if source == null:
+		return ""
+	if source.kind != compare_kind(source.resource_id, library):
+		return "%s is not a %s" % [source.resource_id, "source of that kind" if source.kind != &"" else "known source"]
+	if not facts.available_resources.has(source.resource_id):
+		return "%s is not available" % source.resource_id
+	if source.kind != WorkspaceState.VIEW_ARTIFACT and not source.frames.is_empty():
+		return "only an artifact's pane has frames"
+	match source.kind:
+		WorkspaceState.VIEW_BOOK:
+			var book := library.book(source.resource_id)
+			if book.is_scripture():
+				var place := book.scripture.resolve(source.at)
+				if not place.is_valid() or place.first != place.last or place.id() != source.at:
+					return "\"%s\" is not a verse of %s" % [source.at, book.id]
+				if require_seen and not facts.encountered_scripture.has(place.chapter_id()):
+					return "the chapter of \"%s\" was never read" % source.at
+			elif book.index_of_page(source.at) < 0:
+				return "\"%s\" is not a page of %s" % [source.at, book.id]
+			elif require_seen and not facts.encountered_evidence.has(source.at):
+				return "page \"%s\" was never viewed" % source.at
+		WorkspaceState.VIEW_ARTIFACT:
+			var artifact := library.artifact(source.resource_id)
+			if artifact.view(source.at) == null:
+				return "\"%s\" is not a face of %s" % [source.at, artifact.id]
+			if require_seen and not facts.encountered_evidence.has(source.at):
+				return "face \"%s\" was never looked at" % source.at
+			for view_id: StringName in source.frames:
+				if artifact.view(view_id) == null or (require_seen and not facts.encountered_evidence.has(view_id)):
+					return "it frames \"%s\", which is not a face of %s that was looked at" % [view_id, artifact.id]
+		WorkspaceState.VIEW_MAP:
+			var map := library.map(source.resource_id)
+			if source.at != &"" and map.pin(source.at) == null:
+				return "\"%s\" is not a place on %s" % [source.at, map.id]
+			if require_seen and source.at != &"" and not facts.is_location_encountered(map.id, source.at):
+				return "place \"%s\" was never inspected" % source.at
+	if require_seen and not facts.encountered_resources.has(source.resource_id):
+		return "%s was never opened" % source.resource_id
+	return ""
+
+
+## Opens the comparison as the current view. `back_*` is the view it was opened from
+## (a book, artifact or map view, with that view's own origin), or the desk; closing
+## the comparison returns there. Refused while a visitor is seated, or when the view to
+## return to is not possible.
+func open_comparison_view(back_kind: StringName = WorkspaceState.VIEW_NONE, back_id: StringName = &"",
+		back_from: StringName = WorkspaceState.VIEW_NONE) -> bool:
+	if not view_problem(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_NONE, content, progress).is_empty() \
+			or not comparison_back_problem(back_kind, back_id, back_from, content, progress).is_empty():
+		return false
+	var same := workspace.open_view == WorkspaceState.VIEW_COMPARE and workspace.comparison_back_view == back_kind \
+		and workspace.comparison_back_id == back_id and workspace.comparison_back_from == back_from
+	if same:
+		return true
+	workspace.open_view = WorkspaceState.VIEW_COMPARE
+	workspace.open_view_id = &""
+	workspace.open_view_from = WorkspaceState.VIEW_NONE
+	workspace.set_comparison_back(back_kind, back_id, back_from)
+	changed.emit()
+	return true
+
+
+## Why the comparison cannot return to this view, or "" when it can: the desk, or a
+## possible book, artifact or map view.
+static func comparison_back_problem(kind: StringName, id: StringName, from: StringName, library: LibraryLoader.Result,
+		facts: ProgressState) -> String:
+	if kind == WorkspaceState.VIEW_NONE:
+		return "" if id == &"" and from == WorkspaceState.VIEW_NONE else "the desk has no ID or origin"
+	if not kind in [WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_ARTIFACT, WorkspaceState.VIEW_MAP]:
+		return "the comparison returns to the desk, a book, an artifact or a map"
+	return view_problem(kind, id, from, library, facts)
 
 
 # --- Inquiries ---------------------------------------------------------------------
@@ -1031,15 +1262,21 @@ func reveal_next_hint(case_id: StringName) -> String:
 ##   and so does an artifact opened at a collected face;
 ## - the notebook may return to the seated visitor's consultation;
 ## - the doorway shows a visitor at the door while nobody is seated;
+## - the comparison is not open while a visitor is seated, and keeps the view it
+##   returns to with it (see open_comparison_view);
 ## - every other view returns to the desk.
 func set_open_view(kind: StringName, resource_id: StringName = &"", from: StringName = WorkspaceState.VIEW_NONE) -> bool:
 	if not is_valid_view(kind, resource_id, from):
 		return false
 	if kind in [WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_NOTEBOOK, WorkspaceState.VIEW_SHELF,
-			WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE, WorkspaceState.VIEW_CABINET]:
+			WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE, WorkspaceState.VIEW_CABINET, WorkspaceState.VIEW_COMPARE]:
 		resource_id = &""
+	if kind == WorkspaceState.VIEW_COMPARE and workspace.open_view != kind:
+		return open_comparison_view()
 	if workspace.open_view == kind and workspace.open_view_id == resource_id and workspace.open_view_from == from:
 		return true
+	if kind != WorkspaceState.VIEW_COMPARE:
+		workspace.set_comparison_back(WorkspaceState.VIEW_NONE, &"", WorkspaceState.VIEW_NONE)
 	workspace.open_view = kind
 	workspace.open_view_id = resource_id
 	workspace.open_view_from = from
@@ -1092,6 +1329,12 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 			if resource_id == &"" or resource_id != seated:
 				return "no visitor with that inquiry is seated across the desk"
 			return "" if from == WorkspaceState.VIEW_NONE else "the consultation returns to the desk"
+		WorkspaceState.VIEW_COMPARE:
+			if seated != &"":
+				return "the comparison is not open while a visitor is seated"
+			if resource_id != &"":
+				return "the comparison has no ID"
+			return "" if from == WorkspaceState.VIEW_NONE else "the comparison keeps the view it returns to with it"
 		WorkspaceState.VIEW_DOORWAY:
 			if resource_id == &"" or facts.visits.get(resource_id, &"") != VISIT_AT_DOOR:
 				return "no visitor with that inquiry is at the door"

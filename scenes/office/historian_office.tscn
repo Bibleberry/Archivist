@@ -24,6 +24,8 @@
 [ext_resource type="Script" path="res://scenes/visitors/doorway_view.gd" id="20_doorway"]
 [ext_resource type="Script" path="res://scenes/objects/comparison_stand.gd" id="22_stand"]
 [ext_resource type="Script" path="res://scenes/objects/desk_front.gd" id="23_desk_front"]
+[ext_resource type="Script" path="res://scenes/office/wall_view.gd" id="24_wall"]
+[ext_resource type="Script" path="res://scenes/objects/turn_button.gd" id="25_turn"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_diag"]
 content_margin_left = 24.0
@@ -196,17 +198,8 @@ script = ExtResource("19_chair")
 
 [node name="SideCabinet" type="ColorRect" parent="Environment"]
 layout_mode = 1
-anchor_top = 0.46
+anchor_top = 0.8
 anchor_right = 0.13
-anchor_bottom = 1.0
-mouse_filter = 2
-color = Color(0.29, 0.18, 0.1, 1)
-
-[node name="SideTable" type="ColorRect" parent="Environment"]
-layout_mode = 1
-anchor_left = 0.87
-anchor_top = 0.5
-anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(0.29, 0.18, 0.1, 1)
@@ -232,15 +225,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-
-[node name="Bookcase" type="Button" parent="OfficeObjects"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_left = 0.015
-anchor_top = 0.025
-anchor_right = 0.17
-anchor_bottom = 0.385
-script = ExtResource("13_bookcase")
 
 [node name="WallMap" parent="OfficeObjects" instance=ExtResource("4_wallmap")]
 unique_name_in_owner = true
@@ -290,33 +274,6 @@ anchor_top = 0.03
 anchor_right = 0.97
 anchor_bottom = 0.4
 
-[node name="CorrespondenceTray" type="Button" parent="OfficeObjects"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_left = 0.008
-anchor_top = 0.48
-anchor_right = 0.122
-anchor_bottom = 0.8
-script = ExtResource("14_tray")
-
-[node name="Telephone" type="Button" parent="OfficeObjects"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_left = 0.878
-anchor_top = 0.46
-anchor_right = 0.992
-anchor_bottom = 0.72
-script = ExtResource("15_telephone")
-
-[node name="SpecimenCabinet" type="Button" parent="OfficeObjects"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_left = 0.878
-anchor_top = 0.74
-anchor_right = 0.992
-anchor_bottom = 0.995
-script = ExtResource("20_cabinet")
-
 [node name="CompareStand" type="Button" parent="OfficeObjects"]
 unique_name_in_owner = true
 layout_mode = 1
@@ -325,6 +282,35 @@ anchor_top = 0.82
 anchor_right = 0.122
 anchor_bottom = 0.995
 script = ExtResource("22_stand")
+
+[node name="TurnLeft" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.008
+anchor_top = 0.44
+anchor_right = 0.122
+anchor_bottom = 0.68
+script = ExtResource("25_turn")
+
+[node name="TurnRight" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.878
+anchor_top = 0.44
+anchor_right = 0.992
+anchor_bottom = 0.68
+script = ExtResource("25_turn")
+way = 1
+
+[node name="TurnAround" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.878
+anchor_top = 0.82
+anchor_right = 0.992
+anchor_bottom = 0.995
+script = ExtResource("25_turn")
+way = 2
 
 [node name="DeskFront" type="Button" parent="OfficeObjects"]
 unique_name_in_owner = true
@@ -353,6 +339,105 @@ offset_left = 0.0
 offset_top = 0.0
 offset_right = 0.0
 offset_bottom = -64.0
+
+[node name="LeftWall" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("24_wall")
+facing = &"left"
+
+[node name="Bookcase" type="Button" parent="LeftWall"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.24
+anchor_top = 0.17
+anchor_right = 0.76
+anchor_bottom = 0.92
+script = ExtResource("13_bookcase")
+
+[node name="RearWall" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("24_wall")
+facing = &"rear"
+
+[node name="Sideboard" type="ColorRect" parent="RearWall"]
+layout_mode = 1
+anchor_left = 0.17
+anchor_top = 0.64
+anchor_right = 0.5
+anchor_bottom = 0.92
+mouse_filter = 2
+color = Color(0.29, 0.18, 0.1, 1)
+
+[node name="TelephoneTable" type="ColorRect" parent="RearWall"]
+layout_mode = 1
+anchor_left = 0.6
+anchor_top = 0.64
+anchor_right = 0.8
+anchor_bottom = 0.92
+mouse_filter = 2
+color = Color(0.29, 0.18, 0.1, 1)
+
+[node name="CorrespondenceTray" type="Button" parent="RearWall"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.2
+anchor_top = 0.44
+anchor_right = 0.47
+anchor_bottom = 0.68
+script = ExtResource("14_tray")
+
+[node name="Telephone" type="Button" parent="RearWall"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.62
+anchor_top = 0.28
+anchor_right = 0.78
+anchor_bottom = 0.68
+script = ExtResource("15_telephone")
+
+[node name="RightWall" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("24_wall")
+facing = &"right"
+
+[node name="CabinetStand" type="ColorRect" parent="RightWall"]
+layout_mode = 1
+anchor_left = 0.37
+anchor_top = 0.7
+anchor_right = 0.63
+anchor_bottom = 0.92
+mouse_filter = 2
+color = Color(0.29, 0.18, 0.1, 1)
+
+[node name="SpecimenCabinet" type="Button" parent="RightWall"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.38
+anchor_top = 0.19
+anchor_right = 0.62
+anchor_bottom = 0.74
+script = ExtResource("20_cabinet")
 
 [node name="SaveStatus" type="Label" parent="."]
 unique_name_in_owner = true

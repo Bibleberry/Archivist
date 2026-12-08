@@ -446,8 +446,8 @@ func _test_fade_is_presentation_only() -> void:
 	t._click(t._centre(invite))
 	t._check(session.seated_case_id() == EDITH and office.is_transitioning() and not office.is_at_desk() and office.doorway_view.case_id() == EDITH,
 		"inviting her in seats her at once; the fade then begins")
-	t._check(not office.open_notebook() and not office.open_visitor() and not office.open_shelf() and office.arrivals.advance(1000.0) == &"",
-		"nothing else opens and nobody arrives during the fade")
+	t._check(not office.open_notebook() and not office.open_visitor() and not office.turn_to(OfficeRoom.LEFT) and office.arrivals.advance(1000.0) == &"",
+		"nothing else opens, the player cannot turn away, and nobody arrives during the fade")
 	await t._frames(3)
 	t._check(office.seated_figure_id() == EDITH_VISITOR, "she appears in the chair while the doorway fades")
 	# Closing the game mid-fade: the visitor is simply seated after a restart.
@@ -534,6 +534,7 @@ func _test_defer_everyone_then_telephone(window_size: Vector2i) -> void:
 	t._click(t._to_window(t._centre(office.calendar_view.close_button())))
 	await t._frames(1)
 	t._check(session.deferred_away_cases() == [EDITH, HENRY] and session.expected_arrivals().is_empty(), "a new day brings nobody back unasked")
+	await t.go_to(office, office.telephone)
 	t._click(t._to_window(t._centre(office.telephone)))
 	await t._frames(2)
 	var phone := office.telephone_view
@@ -547,6 +548,8 @@ func _test_defer_everyone_then_telephone(window_size: Vector2i) -> void:
 		and phone.confirmation_text().contains("Edith Carrow") and session.progress.received_cases.is_empty(),
 		"each call makes one appointment; nothing is received")
 	t._click(t._to_window(t._centre(phone.close_button())))
+	await t._frames(1)
+	await t.back_to_chair(office)
 	await t.arrive_all(office)
 	for case_id: StringName in [EDITH, HENRY]:
 		await _answer(office, case_id)
@@ -598,12 +601,14 @@ func _test_identity_across_views() -> void:
 	t._check(office.notebook.portrait_for(EDITH).character == session.content.character(EDITH_VISITOR)
 		and office.notebook.portrait_for(HENRY).character == session.content.character(HENRY_VISITOR), "the notebook shows each visitor's portrait")
 	office.notebook.close()
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	await t._frames(1)
 	t._check(office.telephone_view.portrait_for(EDITH_VISITOR).character == session.content.character(EDITH_VISITOR)
 		and office.telephone_view.portrait_for(HENRY_VISITOR).character == session.content.character(HENRY_VISITOR), "the telephone shows each contact's portrait")
 	await t.click_visible(office.telephone_view.request_button(HENRY))
 	office.telephone_view.close()
+	office.return_to_chair()
 	office.arrivals.advance(1.0)
 	t._check(office.office_window.passer == session.content.character(HENRY_VISITOR).appearance, "asked back, Henry's own profile passes the window")
 	t._check(session.open_case_ids().size() == 2, "both were received along the way")
@@ -622,9 +627,11 @@ func _test_return_deferred_at_the_door() -> void:
 	_view_and_collect(session, EDITH, [P_SPRING, P_LAKE])
 	session.inspect_pin(MAP_ID, HARBOUR)
 	session.propose_location(EDITH, MAP_ID, HARBOUR)
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	await t.click_visible(office.telephone_view.request_button(EDITH))
 	office.telephone_view.close()
+	office.return_to_chair()
 	await t.arrive_all(office)
 	await t.answer_door(office, EDITH)
 	t._check(office.doorway_view.speech_text().contains("Kell's Crossing") and office.doorway_view.mode == DoorwayView.Mode.DOORWAY,
@@ -734,9 +741,11 @@ func _test_invitation_fade_isolates_input() -> void:
 	t._check(office.is_at_desk() and office.visitor_chair.is_empty(), "she is seen out after the departure fade")
 
 	# A return consultation: present, notebook and "Not yet" are inert during the fade.
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	await t.click_visible(office.telephone_view.request_button(EDITH))
 	office.telephone_view.close()
+	office.return_to_chair()
 	await t.arrive_all(office)
 	await t.answer_door(office, EDITH)
 	t._key(KEY_ENTER)
@@ -791,7 +800,9 @@ func _test_one_silhouette_per_visit() -> void:
 	# Repeated switching: no time passes away from the desk, no replay, one start.
 	arrivals.advance(1.0)
 	var left := arrivals.seconds_to_knock()
-	for opener: Callable in [office.open_shelf, office.open_notebook, office.open_telephone, office.open_map, office.open_calendar]:
+	var openers: Array[Callable] = [func() -> bool: return office.turn_to(OfficeRoom.LEFT) and office.open_shelf(), office.open_notebook,
+		func() -> bool: return office.turn_to(OfficeRoom.REAR) and office.open_telephone(), office.open_map, office.open_calendar]
+	for opener: Callable in openers:
 		opener.call()
 		t._check(arrivals.advance(1000.0) == &"" and not window.is_passer_visible(), "no profile or knock in a close-up")
 		_close_any(office)
@@ -810,9 +821,12 @@ func _test_one_silhouette_per_visit() -> void:
 	window = office.office_window
 	arrivals.advance(ArrivalDirector.PASSING_SECONDS + 1.0)
 	t._check(not window.is_passer_visible() and arrivals.profile_presented(), "the pass is over; waiting for the knock")
+	office.turn_to(OfficeRoom.LEFT)
 	office.open_shelf()
 	arrivals.advance(1000.0)
 	office.shelf_view.close()
+	arrivals.advance(1000.0)
+	office.return_to_chair()
 	await t._frames(1)
 	t._check(arrivals.advance(ArrivalDirector.POST_PASS_SECONDS - 1.0 - 0.05) == &"" and not window.is_passer_visible(),
 		"interrupted after the pass: no replay, and the time already waited counts")
@@ -875,12 +889,14 @@ func _test_two_calls_two_arrivals() -> void:
 	var started: Array[StringName] = []
 	arrivals.arrival_started.connect(func(case_id: StringName) -> void: started.append(case_id))
 	var knocks := office.door.knock_count
+	await t.go_to(office, office.telephone)
 	t._click(t._centre(office.telephone))
 	await t._frames(1)
 	await t.click_visible(office.telephone_view.request_button(HENRY))
 	await t.click_visible(office.telephone_view.request_button(EDITH))
 	t._click(t._centre(office.telephone_view.close_button()))
 	await t._frames(1)
+	await t.back_to_chair(office)
 	t._check(session.expected_arrivals() == [HENRY, EDITH], "called in reverse order from the same telephone view: Henry is expected first")
 	arrivals.advance(1.0)
 	t._check(arrivals.current_arrival() == HENRY and window.passer == session.content.character(HENRY_VISITOR).appearance,
@@ -905,9 +921,11 @@ func _test_two_calls_two_arrivals() -> void:
 	await t.click_visible(office.doorway_view.defer_button())
 	office.doorway_view.close()
 	await t._frames(1)
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	await t.click_visible(office.telephone_view.request_button(EDITH))
 	office.telephone_view.close()
+	office.return_to_chair()
 	await t._frames(1)
 	arrivals.advance(0.5)
 	t._check(started == [HENRY, EDITH, EDITH] and window.is_passer_visible() and window.passer == session.content.character(EDITH_VISITOR).appearance,
@@ -938,6 +956,7 @@ func _close_any(office: HistorianOffice) -> void:
 	for view: Variant in [office.shelf_view, office.notebook, office.telephone_view, office.map_view, office.calendar_view]:
 		if view.is_open():
 			view.close()
+	office.return_to_chair()
 
 
 ## Sees a seated visitor out with real clicks, through the departing note if any.

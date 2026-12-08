@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 8 and reads versions 1 to 8.
+## Save-format policy: this build writes version 9 and reads versions 1 to 9.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 8 save. Nothing is
-## written while loading; the next autosave writes version 8, and the older file
+## functions; the result is then validated like any version 9 save. Nothing is
+## written while loading; the next autosave writes version 9, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -51,6 +51,13 @@ extends RefCounted
 ##   nothing kept in a drawer is available. The session then makes accessible the
 ##   drawers whose unlock condition holds (as at any session start); opening them is
 ##   left to the player, so no discovery is invented.
+## - `migrate_v8()` (Build 010, before the room's other walls): the player faced the desk,
+##   except that a close-up of a fixture that now stands on a wall (the bookshelf, the
+##   correspondence tray, the telephone, the specimen cabinet), or something read from
+##   it, or a comparison returning to it, is reopened facing that wall, so closing it
+##   leads there (`workspace.facing`, OfficeRoom.facing_for). With a visitor seated the
+##   player stays in the chair: such a close-up (never left open by Build 010, which
+##   showed the seated visitor on restart) becomes the visitor's consultation.
 ## Every other field, stable ID, finding and desk position is kept as it was.
 ##
 ## Invariants checked: resolved cases were received; received cases could have been
@@ -77,9 +84,11 @@ extends RefCounted
 ## held by the saved day with the saved resolutions, each opened drawer is accessible,
 ## and a resource kept in a drawer is available only if its drawer was opened; an
 ## open drawer view names an opened drawer, and a resource read "from" a drawer is
-## kept in an opened one.
+## kept in an opened one; the player faces the desk or a wall from which the open view
+## (and the comparison's way back) is reached, and faces the desk while a visitor is
+## seated (OfficeRoom.facing_problem).
 
-const SAVE_VERSION := 8
+const SAVE_VERSION := 9
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
@@ -89,6 +98,7 @@ const PROGRESS_KEYS: PackedStringArray = [
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections", "comparison",
+	"facing",
 ]
 const PANE_KEYS: PackedStringArray = ["kind", "id", "at", "frames"]
 const RESOURCE_PREFIXES: PackedStringArray = ["book", "map", "artifact"]
@@ -203,6 +213,7 @@ static func encode(session: GameSession) -> Dictionary:
 				"back": {"kind": String(workspace.comparison_back_view), "id": String(workspace.comparison_back_id),
 					"from": String(workspace.comparison_back_from)},
 			},
+			"facing": String(workspace.facing),
 		},
 	}
 
@@ -250,6 +261,8 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v6(root)
 	if int(root["save_version"]) == 7:
 		root = migrate_v7(root)
+	if int(root["save_version"]) == 8:
+		root = migrate_v8(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
@@ -401,6 +414,51 @@ static func migrate_v7(root: Dictionary) -> Dictionary:
 		progress["unlocked_drawers"] = []
 		progress["opened_drawers"] = []
 	return data
+
+
+## Converts a version 8 save (Build 010) to version 9. Pure and deterministic: the input
+## is not modified, and only the placement table of OfficeRoom is consulted. Build 010
+## had one perspective, the seated view, so the player faces the desk, unless the open
+## view is a close-up of a fixture that now stands on a wall (or something read from
+## it, or a comparison returning to it): then the player faces that wall, so the view
+## reopens there and closes back to it. With a visitor seated the player stays in the
+## chair, and such a close-up becomes the seated visitor's consultation, which is what
+## Build 010 showed on restart. Records that are not objects are left for validation.
+static func migrate_v8(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 9
+	var workspace: Variant = data.get("workspace")
+	if not workspace is Dictionary:
+		return data
+	var facing := OfficeRoom.DESK
+	var view: Variant = workspace.get("open_view")
+	if view is Dictionary and view.get("kind") is String and view.get("from") is String:
+		var back_kind := WorkspaceState.VIEW_NONE
+		var back_from := WorkspaceState.VIEW_NONE
+		var comparison: Variant = workspace.get("comparison")
+		var back: Variant = comparison.get("back") if comparison is Dictionary else null
+		if back is Dictionary and back.get("kind") is String and back.get("from") is String:
+			back_kind = StringName(back["kind"])
+			back_from = StringName(back["from"])
+		var required := OfficeRoom.facing_for(StringName(view["kind"]), StringName(view["from"]), back_kind, back_from)
+		if required != OfficeRoom.ANY and required != OfficeRoom.DESK:
+			var seated := _seated_case(data.get("progress"))
+			if seated.is_empty():
+				facing = required
+			else:
+				workspace["open_view"] = {"kind": String(WorkspaceState.VIEW_VISITOR), "id": seated, "from": ""}
+	workspace["facing"] = String(facing)
+	return data
+
+
+## The case of the visitor seated in an undecoded progress record, or "".
+static func _seated_case(progress: Variant) -> String:
+	var visits: Variant = progress.get("visits") if progress is Dictionary else null
+	if visits is Array:
+		for visit: Variant in visits:
+			if visit is Dictionary and visit.get("stage") == String(ProgressState.VISIT_SEATED) and visit.get("case_id") is String:
+				return visit["case_id"]
+	return ""
 
 
 ## Whether Build 004 showed this unreceived visitor case at the door: explicitly
@@ -754,7 +812,23 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 		else:
 			errors.append("open view %s names an ID, but that view shows none." % ContentChecks.describe(view))
 	_decode_comparison(data.get("comparison"), content, progress, workspace, errors)
+	_decode_facing(data.get("facing"), progress, workspace, errors)
 	return workspace
+
+
+## Which way the player faces (Build 011): the desk ("") or a wall, from which the open
+## view and the comparison's way back must be reached; the desk while a visitor is seated.
+static func _decode_facing(raw: Variant, progress: ProgressState, workspace: WorkspaceState, errors: PackedStringArray) -> void:
+	if not raw is String:
+		errors.append("workspace.facing must be a string (found %s)." % ContentChecks.describe(raw))
+		return
+	var seated := progress.visits.values().has(ProgressState.VISIT_SEATED)
+	var problem := OfficeRoom.facing_problem(StringName(raw), workspace.open_view, workspace.open_view_from,
+		workspace.comparison_back_view, workspace.comparison_back_from, seated)
+	if not problem.is_empty():
+		errors.append("facing %s is not possible: %s." % [ContentChecks.describe(raw), problem])
+	else:
+		workspace.facing = StringName(raw)
 
 
 ## The comparison: {"panes": [pane or null, pane or null], "back": {kind, id, from}};

@@ -315,11 +315,11 @@ func _test_save_version8() -> void:
 	session.retrieve_to_desk(WIPER)
 	t._check(session.set_open_view(DRAWER, CENTRE), "the open drawer is a view that can be recorded")
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == 8 and encoded["content_version"] == "demo-7"
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["content_version"] == "demo-7"
 		and encoded["progress"]["unlocked_drawers"] == ["drawer_demo_centre", "drawer_demo_right_1"]
 		and encoded["progress"]["opened_drawers"] == ["drawer_demo_centre"]
 		and encoded["workspace"]["open_view"] == {"kind": "drawer", "id": "drawer_demo_centre", "from": ""},
-		"version 8 records accessible and opened drawers, and the open drawer")
+		"version 8 (and later) records accessible and opened drawers, and the open drawer")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
 	t._check(decoded.is_ok() and decoded.migrated_from == 0, "it loads back: %s" % "; ".join(decoded.errors))
 	if decoded.is_ok():
@@ -364,6 +364,7 @@ func _test_migration_of_build009_saves() -> void:
 		again["content_version"] = "demo-6"
 		again["progress"].erase("unlocked_drawers")
 		again["progress"].erase("opened_drawers")
+		again["workspace"].erase("facing")
 		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(original),
 			"%s: everything else is kept exactly" % path.get_file())
 	for path in OLDER_SAVES:
@@ -416,7 +417,7 @@ func _test_invalid_saves() -> void:
 func _test_playtest_fixture() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYTEST))
 	var decoded := SaveCodec.decode(raw, _library) if raw is Dictionary else null
-	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the playtest save is a valid version 8 save")
+	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 8, "the Build 010 playtest save is a valid version 8 save, migrated to the current version")
 	if decoded == null or not decoded.is_ok():
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)
@@ -590,18 +591,22 @@ func _test_isolation_in_office() -> void:
 	var office: HistorianOffice = await t._new_office(t.save_slot("desk_isolation"))
 	var titles := ["Notice to Room Users", "Felt pen-wiper"]
 	var leaks := func(text: String) -> bool: return titles.any(func(title: String) -> bool: return text.contains(title))
+	office.turn_to(OfficeRoom.LEFT)
 	office.open_shelf()
 	await t._frames(1)
 	var shelf_text := office.shelf_view.displayed_text()
 	office.shelf_view.close()
+	office.turn_to(OfficeRoom.REAR)
 	office.open_inbox()
 	await t._frames(1)
 	var inbox_text := office.inbox_view.displayed_text()
 	office.inbox_view.close()
+	office.turn_to(OfficeRoom.RIGHT)
 	office.open_cabinet()
 	await t._frames(1)
 	var cabinet_text := office.cabinet_view.displayed_text()
 	office.cabinet_view.close()
+	office.return_to_chair()
 	await t._frames(1)
 	t._check(not leaks.call(shelf_text) and not leaks.call(inbox_text) and not leaks.call(cabinet_text),
 		"the shelf, the tray and the cabinet do not list what lies in a drawer")
@@ -760,7 +765,7 @@ func _test_visitors() -> void:
 	await t._free(office)
 
 
-## A real Build 009 save opens as it was; its first save is version 8, with the
+## A real Build 009 save opens as it was; its first save is the current version, with the
 ## Build 009 file kept as the backup; the drawers then work.
 func _test_build009_save_in_office() -> void:
 	var path: String = t.save_slot("desk_build009")
@@ -773,12 +778,13 @@ func _test_build009_save_in_office() -> void:
 	await t._frames(2)
 	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
-	t._check(written is Dictionary and written["save_version"] == 8 and written["progress"]["opened_drawers"] == []
-		and backup is Dictionary and backup["save_version"] == 7, "the first save writes version 8, keeping the Build 009 file as the backup")
+	t._check(written is Dictionary and written["save_version"] == SaveCodec.SAVE_VERSION and written["progress"]["opened_drawers"] == []
+		and backup is Dictionary and backup["save_version"] == 7, "the first save writes the current version, keeping the Build 009 file as the backup")
 	await t.click_visible(office.inspection_view.close_button())
 	await t._frames(1)
 	office.cabinet_view.close()
 	await t._frames(1)
+	t._check(office.facing() == OfficeRoom.RIGHT and office.return_to_chair(), "the cabinet stands on the right wall; back to the chair")
 	t._check(office.open_desk_drawers() and office.open_drawer(CENTRE) and office.session.is_available(NOTICE),
 		"the central drawer can then be opened")
 	await t._frames(3)

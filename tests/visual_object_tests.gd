@@ -532,9 +532,9 @@ func _test_cabinet_inspection_with_mouse(window_size: Vector2i) -> void:
 	await t._frames(3)
 	var screen := office.get_global_rect()
 	var cabinet := office.specimen_cabinet
-	t._check(t._inside(cabinet.get_global_rect(), screen) and not cabinet.get_global_rect().intersects(office.workspace.get_global_rect())
-		and not cabinet.get_global_rect().intersects(office.telephone.get_global_rect()),
-		"the specimen cabinet is on screen, beside the desk and not on it, at %s" % window_size)
+	await t.go_to(office, cabinet)
+	t._check(t._inside(cabinet.get_global_rect(), screen) and office.facing() == OfficeRoom.RIGHT,
+		"the specimen cabinet is on screen, on the right wall, at %s" % window_size)
 	t._check(cabinet.item_count == 1 and cabinet.badge_text().is_empty() and cabinet.accessibility_name.contains("one thing"),
 		"it shows that it holds one thing, nothing new, without saying what at %s" % window_size)
 	t._click(t._to_window(t._centre(cabinet)))
@@ -615,8 +615,8 @@ func _test_cabinet_inspection_with_mouse(window_size: Vector2i) -> void:
 		and object.picture() != null and object.picture().get_width() <= 400,
 		"Take to desk lays it on the desk, shown by its small picture, at %s" % window_size)
 	await t.click_visible(object.put_away_button())
-	t._check(not object.visible and not office.session.is_on_desk(PHOTO) and cabinet.has_focus() and cabinet.item_count == 1,
-		"Put away returns it to the cabinet, which takes focus, at %s" % window_size)
+	t._check(not object.visible and not office.session.is_on_desk(PHOTO) and office.turn_right_button.has_focus() and cabinet.item_count == 1
+		and office.is_at_desk(), "Put away returns it to the cabinet; focus goes to the way to its wall at %s" % window_size)
 	await t._free(office)
 
 
@@ -762,12 +762,12 @@ func _test_modal_isolation_and_arrivals() -> void:
 	t._check(office.is_modal_open() and not office.is_at_desk(), "an inspection is modal")
 	t._check(office.arrivals.advance(1000.0) == &"" and office.session.visitors_at_door().is_empty(),
 		"no one arrives while something is being inspected")
-	# The bookcase lies under the image, the cabinet under the side column.
-	t._click(t._centre(office.bookcase))
-	t._click(t._centre(office.specimen_cabinet))
+	# The ways to turn lie under the image and the side column.
+	t._click(t._centre(office.turn_left_button))
+	t._click(t._centre(office.turn_right_button))
 	await t._frames(1)
-	t._check(not office.shelf_view.is_open() and not office.cabinet_view.is_open() and office.inspection_view.is_open(),
-		"the bookcase and the cabinet beneath do not respond")
+	t._check(office.facing() == OfficeRoom.DESK and not office.cabinet_view.is_open() and office.inspection_view.is_open(),
+		"the ways to turn beneath do not respond")
 	t._check(not office.open_cabinet() and not office.open_artifact(PHOTO) and not office.open_book(MARKS), "nothing else opens over it")
 	office.inspection_view.close()
 	await t._frames(1)
@@ -779,6 +779,7 @@ func _test_modal_isolation_and_arrivals() -> void:
 func _test_restart_restores_inspection() -> void:
 	var slot: String = t.save_slot("visual_restart")
 	var office: HistorianOffice = await t._new_office(slot)
+	office.turn_to(OfficeRoom.RIGHT)
 	office.open_cabinet()
 	office.open_artifact(PHOTO, WorkspaceState.VIEW_CABINET)
 	await t._frames(1)
@@ -800,6 +801,7 @@ func _test_restart_restores_inspection() -> void:
 	t._check(office.cabinet_view.is_open(), "and it still returns to the cabinet it was opened from")
 	office.cabinet_view.close()
 	await t._frames(1)
+	t._check(office.facing() == OfficeRoom.RIGHT and office.return_to_chair(), "the cabinet closes onto the right wall; back to the chair")
 	office.open_artifact(PHOTO)
 	t._check(office.inspection_view.current_view_id() == P_BACK, "opened again later, it shows the face last looked at")
 	await t._free(office)
@@ -946,7 +948,8 @@ func _test_demo_inquiry_in_office() -> void:
 		"day 5's notice says a parcel came and that it is in the specimen cabinet: %s" % result)
 	t._click(t._centre(office.calendar_view.close_button()))
 	await t._frames(1)
-	t._check(office.specimen_cabinet.badge_text() == "New" and office.specimen_cabinet.item_count == 2, "the cabinet shows something new")
+	t._check(office.specimen_cabinet.badge_text() == "New" and office.specimen_cabinet.item_count == 2
+		and office.turn_right_button.badge_text() == "New", "the cabinet, and the way to its wall, show something new")
 	# Earlier visitors are not seen today; Mabel Hurst is.
 	await t.arrive_all(office)
 	await t.answer_and_invite(office, MABEL)
@@ -957,6 +960,7 @@ func _test_demo_inquiry_in_office() -> void:
 	await t._frames(2)
 	t._check(session.is_open(MABEL), "her inquiry is taken on")
 	session.select_case(MABEL)
+	await t.go_to(office, office.specimen_cabinet)
 	t._click(t._centre(office.specimen_cabinet))
 	await t._frames(1)
 	t._check(office.cabinet_view.displayed_text().contains("New: Wooden token"), "the token is marked new in the cabinet")
@@ -975,6 +979,7 @@ func _test_demo_inquiry_in_office() -> void:
 	await t.click_visible(view.close_button())
 	office.cabinet_view.close()
 	await t._frames(1)
+	await t.back_to_chair(office)
 	# A rival answer first: the family story.
 	office.open_book(MARKS)
 	office.reader.next_page()
@@ -1060,7 +1065,8 @@ func _test_single_artifact_override() -> void:
 	await t._frames(3)
 	t._check(office.artifact_ids() == [&"artifact_test_card"] and office.session.stored_resources(CABINET) == [&"artifact_test_card"]
 		and office.save_status_text().begins_with("Not saving"), "--artifact= loads that one artifact into the cabinet, without saving")
-	t._check(office.open_cabinet() and office.cabinet_view.look_button(&"artifact_test_card") != null, "and it can be inspected at once")
+	t._check(office.turn_to(OfficeRoom.RIGHT) and office.open_cabinet() and office.cabinet_view.look_button(&"artifact_test_card") != null,
+		"and it can be inspected at once")
 	await t._free(office)
 
 

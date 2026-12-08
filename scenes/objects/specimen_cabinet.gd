@@ -1,6 +1,7 @@
 class_name SpecimenCabinet
 extends Button
-## A small glass-fronted specimen cabinet on the side table beside the desk: where
+## A glass-fronted specimen cabinet on a stand against the right wall (Build 011; a
+## provisional placement): where
 ## photographs, illustrations and objects are kept when they are not on the desk, and
 ## where new ones are put when they arrive. Pressing it asks the office to open the
 ## cabinet close-up. It shows how many things lie in it and marks any that have not

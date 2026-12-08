@@ -1,6 +1,7 @@
 class_name CorrespondenceTray
 extends Button
-## The correspondence tray on the cabinet beside the desk: where letters arrive and
+## The correspondence tray on the sideboard against the rear wall (Build 011; a
+## provisional placement): where letters arrive and
 ## are kept when they are not on the desk. Pressing it asks the office to open the
 ## correspondence close-up. It shows how many letters lie in it and how many letters
 ## (wherever they are) have not been opened yet; it never says what is in them.

@@ -84,6 +84,14 @@ extends RefCounted
 ##   inquiry. Once found, a drawer's resources are ordinary available resources: read,
 ##   inspected, compared, collected, taken to the desk and put back in their own
 ##   drawer, their one home.
+## - The room (Build 011). The player faces the desk (the seated home view) or one of the
+##   left, rear and right walls (WorkspaceState.facing, OfficeRoom). Turning changes
+##   only the facing: no time passes, nothing on the desk moves, and no rule but the
+##   following depends on it. A storage fixture's close-up (shelf, tray, telephone,
+##   cabinet) is open only while facing its wall (OfficeRoom.FIXTURE_WALLS), and so is
+##   anything read from it, including a comparison that returns there; everything else
+##   is open only in the seated view. Nobody is seated, and nobody turns, while the
+##   player is away from the chair: a seated visitor keeps the player at the desk.
 ## - Submitting evaluates that inquiry's own findings with InquiryValidator, and only
 ##   while its visitor is seated. Incorrect or rejected findings change nothing but
 ##   the visitor's presence. Resolution, the selected solution's connections and the
@@ -735,7 +743,8 @@ static func compared_problem(source: WorkspaceState.ComparedSource, library: Lib
 func open_comparison_view(back_kind: StringName = WorkspaceState.VIEW_NONE, back_id: StringName = &"",
 		back_from: StringName = WorkspaceState.VIEW_NONE) -> bool:
 	if not view_problem(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_NONE, content, progress).is_empty() \
-			or not comparison_back_problem(back_kind, back_id, back_from, content, progress).is_empty():
+			or not comparison_back_problem(back_kind, back_id, back_from, content, progress).is_empty() \
+			or not facing_allows(workspace.facing, WorkspaceState.VIEW_COMPARE, WorkspaceState.VIEW_NONE, back_kind, back_from):
 		return false
 	var same := workspace.open_view == WorkspaceState.VIEW_COMPARE and workspace.comparison_back_view == back_kind \
 		and workspace.comparison_back_id == back_id and workspace.comparison_back_from == back_from
@@ -943,7 +952,7 @@ func seated_case_id() -> StringName:
 func seat_visitor(case_id: StringName) -> bool:
 	if visit_stage(case_id) == VISIT_SEATED:
 		return true
-	if visit_stage(case_id) != VISIT_AT_DOOR or seated_case_id() != &"":
+	if visit_stage(case_id) != VISIT_AT_DOOR or seated_case_id() != &"" or workspace.facing != OfficeRoom.DESK:
 		return false
 	progress.visits[case_id] = VISIT_SEATED
 	if workspace.open_view == WorkspaceState.VIEW_DOORWAY and workspace.open_view_id == case_id:
@@ -1376,9 +1385,16 @@ func reveal_next_hint(case_id: StringName) -> String:
 ##   own home drawer, which must have been opened;
 ## - the comparison is not open while a visitor is seated, and keeps the view it
 ##   returns to with it (see open_comparison_view);
-## - every other view returns to the desk.
+## - every other view returns to the desk;
+## - and the view must be reachable from the way the player faces (Build 011): a
+##   storage close-up, and what is read from it, from that fixture's wall; everything
+##   else from the seated view; nothing open, from anywhere (OfficeRoom.facing_for).
 func set_open_view(kind: StringName, resource_id: StringName = &"", from: StringName = WorkspaceState.VIEW_NONE) -> bool:
 	if not is_valid_view(kind, resource_id, from):
+		return false
+	var comparing := kind == WorkspaceState.VIEW_COMPARE and workspace.open_view == WorkspaceState.VIEW_COMPARE
+	if not facing_allows(workspace.facing, kind, from, workspace.comparison_back_view if comparing else WorkspaceState.VIEW_NONE,
+			workspace.comparison_back_from if comparing else WorkspaceState.VIEW_NONE):
 		return false
 	if kind in [WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_NOTEBOOK, WorkspaceState.VIEW_SHELF,
 			WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE, WorkspaceState.VIEW_CABINET, WorkspaceState.VIEW_COMPARE,
@@ -1395,6 +1411,26 @@ func set_open_view(kind: StringName, resource_id: StringName = &"", from: String
 	workspace.open_view_from = from
 	changed.emit()
 	return true
+
+
+## Turns to face the desk (OfficeRoom.DESK, the seated view) or a wall. Only the facing
+## changes. Refused for an unknown facing, while a visitor is seated, and when the view
+## that is open could not stay open from there (only with nothing open can the player
+## turn anywhere). Turning to the current facing changes nothing.
+func turn_to(facing: StringName) -> bool:
+	if not facing_allows(facing, workspace.open_view, workspace.open_view_from, workspace.comparison_back_view,
+			workspace.comparison_back_from):
+		return false
+	if workspace.facing == facing:
+		return true
+	workspace.facing = facing
+	changed.emit()
+	return true
+
+
+## Whether the player can face `facing` with this view open (see OfficeRoom.facing_problem).
+func facing_allows(facing: StringName, kind: StringName, from: StringName, back_kind: StringName, back_from: StringName) -> bool:
+	return OfficeRoom.facing_problem(facing, kind, from, back_kind, back_from, seated_case_id() != &"").is_empty()
 
 
 func is_valid_view(kind: StringName, resource_id: StringName, from: StringName) -> bool:

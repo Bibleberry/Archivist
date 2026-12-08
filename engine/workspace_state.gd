@@ -2,7 +2,8 @@ class_name WorkspaceState
 extends RefCounted
 ## Research context: where the player was in each book and map, how each artifact was
 ## last being inspected, unfinished findings for each inquiry, which inquiry is
-## selected for research, the desk layout and which view was open.
+## selected for research, the desk layout, which view was open and which way the player
+## faced in the room (Build 011).
 ##
 ## Each book keeps its own last viewed page ID and each map its own inspected pin,
 ## so switching between resources never resets or crosses positions. Nothing here
@@ -134,6 +135,11 @@ var open_view_id: StringName = &""
 ## storage, VIEW_NOTEBOOK for the Bible or an artifact opened from the notebook, or
 ## VIEW_VISITOR for the notebook opened during a consultation.
 var open_view_from: StringName = VIEW_NONE
+## Which way the player faces in the room (Build 011, see OfficeRoom): OfficeRoom.DESK
+## (&"", the seated home view) or the left, rear or right wall. It is the perspective
+## beneath every close-up: a close-up of a fixture on a wall is open while facing that
+## wall and closes back to it. Logical only; nothing about where a wall is drawn.
+var facing: StringName = &""
 ## The inquiry that research actions (adding a page, choosing a place) apply to: a
 ## received, unresolved case, or &"" for none. Chosen explicitly by the player,
 ## or automatically only when exactly one inquiry is open. GameSession keeps it valid.

@@ -42,6 +42,8 @@ func _initialize() -> void:
 	ArrivalDirector.automatic_default = false
 	# Fades show the result at once; the fade itself is checked by the encounter tests.
 	HistorianOffice.transition_seconds = 0.0
+	# Turning in the room shows the new perspective at once (the slide is presentation).
+	HistorianOffice.turn_seconds = 0.0
 	_ordinary_slot_before = _ordinary_slot_state()
 	_run.call_deferred()
 
@@ -88,6 +90,8 @@ func _run() -> void:
 	await comparison.run()
 	var drawers := DeskDrawerTests.new(self)
 	await drawers.run()
+	var room := RoomTests.new(self)
+	await room.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)
@@ -461,8 +465,9 @@ func _test_resize_keeps_book_reachable() -> void:
 				"%s stays on the desk at window size %s" % [book.content_id, window_size])
 		_check(_inside(workspace.get_global_rect(), office.get_global_rect()),
 			"desk stays on screen at window size %s" % window_size)
-		var fixtures: Array[Control] = [office.bookcase, office.office_window, office.wall_map, office.calendar,
-			office.notebook_button, office.door, office.correspondence_tray, office.telephone]
+		var fixtures: Array[Control] = [office.office_window, office.wall_map, office.calendar, office.notebook_button,
+			office.door, office.compare_stand, office.desk_front, office.turn_left_button, office.turn_right_button,
+			office.turn_around_button]
 		var all_placed := true
 		var desk_clear := true
 		for fixture in fixtures:
@@ -471,7 +476,8 @@ func _test_resize_keeps_book_reachable() -> void:
 		_check(all_placed, "every office fixture stays on screen at window size %s" % window_size)
 		_check(desk_clear, "no fixture lies on the desktop at window size %s" % window_size)
 	_check(a.get_global_rect().intersects(c.get_global_rect()), "the overlapping books still overlap after resizing")
-	# The covered book is still reachable through the shelf close-up.
+	# The covered book is still reachable through the shelf close-up, on the left wall.
+	await go_to(office, office.bookcase)
 	_click(_centre(office.bookcase))
 	await _frames(2)
 	await click_visible(office.shelf_view.spine_for(BOOK_A))
@@ -527,6 +533,7 @@ func _test_shelf_and_multiple_books() -> void:
 		"books have their own cover styles")
 
 	# The shelf close-up: every shelved book, with an outline for the one on the desk.
+	await go_to(office, office.bookcase)
 	_click(_centre(office.bookcase))
 	await _frames(2)
 	var shelf := office.shelf_view
@@ -538,9 +545,10 @@ func _test_shelf_and_multiple_books() -> void:
 	_check(shelf.spine_for(LETTER) == null and shelf.take_button(BOOK_A) == null and shelf.take_button(BOOK_B) != null,
 		"a book on the desk offers no Take; a shelved book does")
 	_check(_inside(shelf.close_button().get_global_rect(), office.get_global_rect()), "the shelf's way back is on screen")
-	# Beside the sheet, over the desk (the sheet itself is full of the shelf's own buttons).
-	_click(Vector2(8, _centre(b).y))
-	_check(not b.visible and not office.reader.visible and shelf.is_open(), "the desk beneath the shelf close-up does not react")
+	# Beside the sheet, over the wall (the sheet itself is full of the shelf's own buttons).
+	_click(_centre(office.left_wall.turn_button(TurnButton.Way.LEFT)))
+	_check(not b.visible and not office.reader.visible and shelf.is_open() and office.facing() == OfficeRoom.LEFT,
+		"the wall beneath the shelf close-up does not react")
 
 	# Taking books to the desk (mouse, then touch).
 	await click_visible(shelf.take_button(BOOK_B))
@@ -548,6 +556,7 @@ func _test_shelf_and_multiple_books() -> void:
 		"Take to desk lays the book on the desk and returns to the desk")
 	_check(b.has_focus() and office.is_at_desk() and not office.reader.visible,
 		"the retrieved book has focus, and taking it does not open it")
+	await go_to(office, office.bookcase)
 	_click(_centre(office.bookcase))
 	await _frames(2)
 	var take_presses: Array[int] = [0]  # an array, because lambdas capture ints by value
@@ -559,6 +568,7 @@ func _test_shelf_and_multiple_books() -> void:
 		"books come down to their own places on the desk")
 
 	# Reading from the shelf: the reader returns to the shelf, not the desk.
+	await go_to(office, office.bookcase)
 	_click(_centre(office.bookcase))
 	await _frames(2)
 	await click_visible(shelf.spine_for(BOOK_D))
@@ -571,7 +581,10 @@ func _test_shelf_and_multiple_books() -> void:
 	_check(shelf.is_open() and not office.reader.visible and office.session.workspace.open_view == WorkspaceState.VIEW_SHELF,
 		"closing the reader returns to the shelf")
 	_key(KEY_ESCAPE)
-	_check(office.is_at_desk() and office.bookcase.has_focus(), "Escape leaves the shelf for the desk, focus on the bookcase")
+	_check(not office.is_at_desk() and office.facing() == OfficeRoom.LEFT and office.bookcase.has_focus(),
+		"Escape leaves the shelf for the wall it stands against, focus on the bookcase")
+	_key(KEY_ESCAPE)
+	_check(office.is_at_desk() and office.turn_left_button.has_focus(), "Escape again returns to the chair, focus on the way back there")
 
 	# Moving one book never moves another.
 	var before := [a.position, b.position, c.position]
@@ -597,6 +610,7 @@ func _test_shelf_and_multiple_books() -> void:
 		"a click on a pile opens the book on top")
 	office.reader.close()
 	var pile := [a.position, c.position]
+	await go_to(office, office.bookcase)
 	_click(_centre(office.bookcase))
 	await _frames(2)
 	await click_visible(office.spine_for(BOOK_A))
@@ -613,7 +627,8 @@ func _test_shelf_and_multiple_books() -> void:
 	_click(_centre(b.put_away_button()))
 	_check(not b.visible and not office.session.is_on_desk(BOOK_B) and office.bookcase.book_count() == 5,
 		"Put away returns a book to the shelf")
-	_check(office.bookcase.has_focus() and office.is_at_desk(), "after putting a book away, focus is on the bookcase")
+	_check(office.turn_left_button.has_focus() and office.is_at_desk(),
+		"after putting a book away, focus is on the way to the bookcase's wall; the player stays seated")
 	_check(a.visible and c.visible and [a.position, c.position] == pile, "putting one book away leaves the others where they lie")
 	office.retrieve_book(BOOK_B)
 	_check(b.visible and b.position == b_position and office.session.desk_resources().count(BOOK_B) == 1,
@@ -729,15 +744,15 @@ func _test_map_view() -> void:
 	var book := office.book_object_for(BOOK_A)
 	var book_position := book.position
 	_drag(_centre(book), Vector2(150, 60))
-	_click(_centre(office.bookcase))
+	_click(_centre(office.turn_left_button))
 	await _frames(2)
 	_click(_centre(office.wall_map))
-	_check(book.position == book_position and not office.shelf_view.visible and not office.reader.visible,
+	_check(book.position == book_position and office.facing() == OfficeRoom.DESK and not office.reader.visible,
 		"pointer input over the map view reaches nothing in the office")
 	print("(two expected \"can't grab focus\" warnings follow)")
-	office.bookcase.grab_focus()
+	office.turn_left_button.grab_focus()
 	book.grab_focus()
-	_check(not office.bookcase.has_focus() and not book.has_focus(), "office objects cannot take keyboard focus under the map")
+	_check(not office.turn_left_button.has_focus() and not book.has_focus(), "office objects cannot take keyboard focus under the map")
 	_check(not office.open_book(BOOK_A) and not office.retrieve_book(BOOK_B), "books cannot be opened or retrieved while the map is open")
 
 	# Closing: Escape, the Close button (by touch), and focus returning to the wall map.
@@ -858,11 +873,36 @@ func arrive_all(office: HistorianOffice) -> int:
 	return count
 
 
+## Turns to face the wall a fixture stands against (Build 011), with real clicks in
+## window coordinates: "Back to your chair" from another wall, then the seated view's
+## tab towards that wall. Nothing happens when the player already faces it.
+func go_to(office: HistorianOffice, fixture: Control) -> void:
+	var wall := office.wall_of_fixture(fixture)
+	if office.facing() == wall:
+		return
+	await back_to_chair(office)
+	if wall != OfficeRoom.DESK:
+		_click(_to_window(_centre(office.turn_button_toward(wall))))
+		await _frames(1)
+	_check(office.facing() == wall and fixture.is_visible_in_tree(), "turned to %s to reach %s" % [OfficeRoom.name_of(wall), fixture.name])
+
+
+## From a wall, "Back to your chair" (a real click); nothing when already seated.
+func back_to_chair(office: HistorianOffice) -> void:
+	if office.facing() == OfficeRoom.DESK:
+		return
+	_click(_to_window(_centre(office.wall_view(office.facing()).back_button())))
+	await _frames(1)
+	_check(office.facing() == OfficeRoom.DESK, "\"Back to your chair\" returns to the seated view")
+
+
 ## Takes a book or letter to the desk through its storage close-up, with real clicks
-## (converted to window coordinates): the bookcase or tray, then "Take to desk" (or,
-## if it is already on the desk, its entry there).
+## (converted to window coordinates): the bookcase or tray (turning to its wall first),
+## then "Take to desk" (or, if it is already on the desk, its entry there), which
+## brings the player back to the chair.
 func take_out(office: HistorianOffice, book_id: StringName) -> void:
 	var letter := office.session.home_storage(book_id) == BookData.STORAGE_CORRESPONDENCE
+	await go_to(office, office.correspondence_tray if letter else office.bookcase)
 	_click(_to_window(_centre(office.correspondence_tray if letter else office.bookcase)))
 	await _frames(1)
 	if not (office.inbox_view.is_open() if letter else office.shelf_view.is_open()):
@@ -882,14 +922,18 @@ func take_out(office: HistorianOffice, book_id: StringName) -> void:
 	await click_visible(button)
 
 
-## Asks the visitor of `case_id` back by telephone (real clicks), lets them arrive,
-## answers the door and invites them in, so they are seated for a return consultation
-## (or a first consultation, for a visitor asked to come another time).
+## Asks the visitor of `case_id` back by telephone (real clicks: to the telephone's
+## wall and back to the chair), lets them arrive, answers the door and invites them in,
+## so they are seated for a return consultation (or a first consultation, for a visitor
+## asked to come another time).
 func call_back(office: HistorianOffice, case_id: StringName) -> void:
+	await go_to(office, office.telephone)
 	_click(_to_window(_centre(office.telephone)))
 	await _frames(1)
 	await click_visible(office.telephone_view.request_button(case_id))
 	_click(_to_window(_centre(office.telephone_view.close_button())))
+	await _frames(1)
+	await back_to_chair(office)
 	await arrive_all(office)
 	await answer_and_invite(office, case_id)
 

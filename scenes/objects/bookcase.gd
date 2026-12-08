@@ -1,8 +1,10 @@
 class_name Bookcase
 extends Button
-## The bookcase on the office wall, seen from the desk: shelves with the spines of
-## the books kept there, too far away to read. Pressing it asks the office to open
-## the shelf close-up, where the titles are. It shows only what it is given.
+## The bookcase standing against the left wall (Build 011; a provisional placement):
+## shelves with the spines of the books kept there, too far away to read. Pressing it
+## asks the office to open the shelf close-up, where the titles are. It shows only what
+## it is given. Spines scale with the shelves, and the books are spread over all of
+## them, so it reads as a bookcase at any size it is placed at.
 
 const WOOD := Color(0.36, 0.23, 0.13)
 const BACK := Color(0.2, 0.13, 0.07)
@@ -69,16 +71,19 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, w, h), WOOD)
 	draw_rect(Rect2(8, 8, w - 16, h - 16), BACK)
 	var shelf_h := (h - 16.0) / SHELVES
-	var spine_w := 13.0
-	var per_shelf := maxi(1, int((w - 24.0) / (spine_w + 3.0)))
+	var spine_w := clampf(shelf_h * 0.16, 13.0, 30.0)
+	var gap := maxf(3.0, spine_w * 0.18)
+	var capacity := maxi(1, int((w - 24.0) / (spine_w + gap)))
+	# Spread over the shelves (as many as fit on each), filling from the top.
+	var per_shelf := mini(capacity, maxi(1, ceili(float(_spines.size()) / SHELVES)))
 	for i in _spines.size():
 		var shelf := i / per_shelf
 		if shelf >= SHELVES:
 			break
 		var slot := i % per_shelf
 		var top := 8.0 + shelf * shelf_h
-		var tall := shelf_h - 10.0 - float((i * 7) % 9)
-		draw_rect(Rect2(12.0 + slot * (spine_w + 3.0), top + shelf_h - 4.0 - tall, spine_w, tall), _spines[i])
+		var tall := (shelf_h - 10.0) * (0.86 - 0.08 * float((i * 7) % 5) / 4.0)
+		draw_rect(Rect2(12.0 + slot * (spine_w + gap), top + shelf_h - 4.0 - tall, spine_w, tall), _spines[i])
 	for s in SHELVES:
 		draw_rect(Rect2(4, 8.0 + (s + 1) * shelf_h - 4.0, w - 8, 6), WOOD.lightened(0.15))
 	if highlight:

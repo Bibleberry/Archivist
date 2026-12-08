@@ -891,10 +891,12 @@ func _test_submission_flow() -> void:
 	await _choose_place(office, HARBOUR)
 
 	# Asking her back reveals nothing, and checks nothing.
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	t._check(office.telephone_view.request_button(CASE_ID) != null and not office.telephone_view.displayed_text().contains("Harbour")
 		and not office.telephone_view.displayed_text().contains("Third Week"), "the telephone offers to ask her back, without judging the findings")
 	office.telephone_view.close()
+	office.return_to_chair()
 	await t.call_back(office, CASE_ID)
 	var view := office.visitor_view
 	t._check(view.mode == VisitorView.Mode.OPEN and view.dialogue_text() == _library.inquiry(CASE_ID).waiting_dialogue
@@ -939,7 +941,7 @@ func _test_submission_flow() -> void:
 	t._check(session.is_resolved(CASE_ID) and view.mode == VisitorView.Mode.RESOLVED
 		and view.dialogue_text() == _library.inquiry(CASE_ID).success_dialogue, "the right findings resolve the inquiry with the success reply")
 	t._check(not view.primary_button().visible and view.note_text().contains("left something for you")
-		and view.note_text().contains("tray beside the desk"), "there is nothing more to submit, and the office says what changed and where it is")
+		and view.note_text().contains("tray on the rear wall"), "there is nothing more to submit, and the office says what changed and where it is")
 	t._check(session.progress.demonstrated_connections == [CONNECTION_KELLS, CONNECTION_RAIN], "the matched solution's connections are recorded")
 	t._click(t._centre(view.close_button()))
 	t._check(office.door.state == OfficeDoor.State.QUIET and session.seated_case_id() == &"", "the visitor has gone")
@@ -955,10 +957,12 @@ func _test_submission_flow() -> void:
 		"the letter can be read, with nothing left to collect")
 	office.reader.close()
 	t._check(not letter.is_new() and office.correspondence_tray.badge_text().is_empty(), "once read, it is no longer marked unread")
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	t._check(office.telephone_view.request_button(CASE_ID) == null and office.telephone_view.displayed_text().contains("Edith Carrow"),
 		"the telephone keeps her number, but no longer offers a resolved inquiry")
 	office.telephone_view.close()
+	office.return_to_chair()
 	office.open_map()
 	t._check(not (office.map_view.get_node("%FindingsBox") as Control).visible, "the map no longer offers a findings control")
 	office.map_view.close()
@@ -995,10 +999,10 @@ func _test_modal_isolation() -> void:
 		await t._frames(1)
 		var which := "doorway" if office.doorway_view.is_open() else "notebook"
 		t._drag(t._centre(book), Vector2(120, 40))
-		t._click(t._centre(office.bookcase))
+		t._click(t._centre(office.turn_left_button))
 		t._click(t._centre(office.wall_map))
 		var open_count := int(office.doorway_view.is_open()) + int(office.notebook.is_open()) + int(office.visitor_view.is_open())
-		t._check(book.position == spot and not office.shelf_view.is_open() and not office.map_view.is_open() and not office.reader.is_open()
+		t._check(book.position == spot and office.facing() == OfficeRoom.DESK and not office.map_view.is_open() and not office.reader.is_open()
 			and open_count == 1, "pointer input over the %s reaches nothing in the office" % which)
 		t._check(not office.open_book(HANDLING) and not office.open_map() and not office.open_visitor() and not office.open_notebook()
 			and not office.retrieve_book(MAPS_BOOK), "nothing else opens while the %s is open" % which)
@@ -1012,7 +1016,10 @@ func _test_modal_isolation() -> void:
 	# The close-ups: the shelf, the tray and the telephone.
 	for pair: Array in [[office.open_shelf, office.bookcase, "shelf"], [office.open_inbox, office.correspondence_tray, "tray"],
 			[office.open_telephone, office.telephone, "telephone"]]:
-		t._check((pair[0] as Callable).call() and office.is_modal_open() and not office.is_at_desk(), "the %s close-up opens" % pair[2])
+		var wall := office.wall_of_fixture(pair[1])
+		t._check(office.turn_to(wall) and (pair[0] as Callable).call() and office.is_modal_open() and not office.is_at_desk(), "the %s close-up opens" % pair[2])
+		t._check(not office.turn_to(OfficeRoom.DESK) and not office.turn_to(OfficeRoom.turn_left(wall)) and office.facing() == wall,
+			"the player cannot turn away while the %s close-up is open" % pair[2])
 		t._check(not office.open_book(HANDLING) and not office.open_map() and not office.open_visitor() and not office.open_notebook()
 			and not office.open_shelf() and not office.open_inbox() and not office.open_telephone() and not office.put_away(HANDLING),
 			"nothing else opens, and nothing is put away, while the %s close-up is open" % pair[2])
@@ -1020,13 +1027,16 @@ func _test_modal_isolation() -> void:
 		book.grab_focus()
 		t._check(not book.has_focus(), "desk objects cannot take focus under the %s close-up" % pair[2])
 		t._key(KEY_ESCAPE)
-		t._check(office.is_at_desk() and (pair[1] as Control).has_focus(), "Escape returns from the %s to the desk, focus on its fixture" % pair[2])
+		t._check(office.facing() == wall and not office.is_modal_open() and (pair[1] as Control).has_focus(),
+			"Escape returns from the %s to its wall, focus on its fixture" % pair[2])
+		t._key(KEY_ESCAPE)
+		t._check(office.is_at_desk(), "Escape again returns from the wall to the chair")
 	office.open_book(HANDLING)
 	t._click(t._centre(office.door))
 	t._click(t._centre(office.notebook_button))
-	t._click(t._centre(office.telephone))
-	t._check(not office.doorway_view.is_open() and not office.notebook.is_open() and not office.telephone_view.is_open(),
-		"the door, notebook and telephone do not react under the reader")
+	t._click(t._centre(office.turn_around_button))
+	t._check(not office.doorway_view.is_open() and not office.notebook.is_open() and office.facing() == OfficeRoom.DESK,
+		"the door, notebook and ways to turn do not react under the reader")
 	office.reader.close()
 	await t._free(office)
 
@@ -1267,8 +1277,8 @@ func _test_loop_at_size(window_size: Vector2i) -> void:
 	t.root.add_child(office)
 	await t._frames(3)
 	var screen := office.get_global_rect()
-	for control: Control in [office.door, office.notebook_button, office.wall_map, office.bookcase, office.calendar,
-			office.correspondence_tray, office.telephone, office.office_window]:
+	for control: Control in [office.door, office.notebook_button, office.wall_map, office.calendar, office.office_window,
+			office.turn_left_button, office.turn_right_button, office.turn_around_button]:
 		t._check(t._inside(control.get_global_rect(), screen), "%s is on screen at %s" % [control.name, window_size])
 	await t.arrive_all(office)
 	t._touch(t._to_window(t._centre(office.door)), true)

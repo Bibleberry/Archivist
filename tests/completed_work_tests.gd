@@ -99,6 +99,7 @@ func _test_telephone_order_in_office(window_size: Vector2i) -> void:
 	var office := await _office_with(_mixed_session(), "completed_phone_%d" % window_size.x)
 	t.root.size = window_size
 	await t._frames(3)
+	await t.go_to(office, office.telephone)
 	t._click(t._to_window(t._centre(office.telephone)))
 	await t._frames(2)
 	var phone := office.telephone_view

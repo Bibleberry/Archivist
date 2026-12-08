@@ -200,9 +200,12 @@ func _test_opening_rules() -> void:
 	session.set_open_view(WorkspaceState.VIEW_NONE)
 	t._check(session.workspace.comparison_back_view == WorkspaceState.VIEW_NONE and session.workspace.comparison_back_id == &"",
 		"closing it forgets where it was opened from")
-	t._check(session.open_comparison_view(ARTIFACT, PHOTO, WorkspaceState.VIEW_CABINET) and session.workspace.comparison_back_id == PHOTO,
-		"from an inspection opened from the cabinet")
+	t._check(not session.open_comparison_view(ARTIFACT, PHOTO, WorkspaceState.VIEW_CABINET),
+		"not from an inspection opened from the cabinet while seated: the cabinet stands on the right wall")
+	t._check(session.turn_to(OfficeRoom.RIGHT) and session.open_comparison_view(ARTIFACT, PHOTO, WorkspaceState.VIEW_CABINET)
+		and session.workspace.comparison_back_id == PHOTO, "from an inspection opened from the cabinet, facing its wall")
 	session.set_open_view(WorkspaceState.VIEW_NONE)
+	session.turn_to(OfficeRoom.DESK)
 	t._check(not session.open_comparison_view(ARTIFACT, PHOTO, WorkspaceState.VIEW_SHELF) and not session.open_comparison_view(BOOK, &"book_demo_nothing")
 		and not session.open_comparison_view(&"telephone") and session.workspace.open_view == WorkspaceState.VIEW_NONE,
 		"never from a view it could not return to")
@@ -226,7 +229,7 @@ func _test_save_version7() -> void:
 	session.compare_move(1, PG_MILL)
 	session.open_comparison_view(MAP, VALLEY, WorkspaceState.VIEW_NONE)
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and SaveCodec.SAVE_VERSION == 8, "this build writes save version 8 (Build 010)")
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and SaveCodec.SAVE_VERSION >= 8, "this build writes save version 8 (Build 010) or later")
 	var comparison: Dictionary = encoded["workspace"]["comparison"]
 	t._check(comparison == {
 		"panes": [
@@ -314,6 +317,8 @@ func _test_migration_of_build008_saves() -> void:
 		var opened: Array = again["progress"]["opened_drawers"]
 		again["progress"].erase("unlocked_drawers")
 		again["progress"].erase("opened_drawers")
+		# Version 9 (Build 011) adds the way the player faces.
+		again["workspace"].erase("facing")
 		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(original)
 			and opened.is_empty(), "%s: everything is kept exactly, and nothing is newly encountered, collected or opened" % path.get_file())
 		t._check(session.compared(0) == null and session.compared(1) == null and session.workspace.comparison_back_view == WorkspaceState.VIEW_NONE,
@@ -338,7 +343,7 @@ func _test_migration_of_build008_saves() -> void:
 func _test_playtest_fixture() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYTEST))
 	var decoded := SaveCodec.decode(raw, _library) if raw is Dictionary else null
-	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 7, "the Build 009 playtest save is a valid version 7 save, migrated to version 8")
+	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 7, "the Build 009 playtest save is a valid version 7 save, migrated to the current version")
 	if decoded == null or not decoded.is_ok():
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)
@@ -424,6 +429,7 @@ func _test_front_beside_back(window_size: Vector2i) -> void:
 	var office: HistorianOffice = await _office_with(session, "compare_token_%d" % window_size.x)
 	t.root.size = window_size
 	await t._frames(3)
+	office.turn_to(OfficeRoom.RIGHT)
 	office.open_cabinet()
 	office.open_artifact(TOKEN, WorkspaceState.VIEW_CABINET)
 	await t._frames(1)
@@ -583,13 +589,13 @@ func _test_isolation_and_visitors() -> void:
 	await t._frames(1)
 	t._check(office.is_modal_open() and not office.is_at_desk(), "the comparison is modal")
 	t._check(office.arrivals.advance(1000.0) == &"" and office.session.visitors_at_door().is_empty(), "no one arrives while comparing")
-	# Beneath the panes lie the bookcase and the calendar.
-	t._click(t._centre(office.bookcase))
+	# Beneath the panes lie the ways to turn and the calendar.
+	t._click(t._centre(office.turn_left_button))
 	t._click(t._centre(office.calendar))
 	t._click(t._centre(office.door))
 	await t._frames(1)
-	t._check(not office.shelf_view.is_open() and not office.calendar_view.is_open() and not office.doorway_view.is_open() and office.comparison_view.is_open(),
-		"nothing beneath responds")
+	t._check(office.facing() == OfficeRoom.DESK and not office.calendar_view.is_open() and not office.doorway_view.is_open()
+		and office.comparison_view.is_open() and not office.turn_to(OfficeRoom.LEFT), "nothing beneath responds, and the player cannot turn away")
 	t._check(not office.open_shelf() and not office.open_calendar() and not office.open_book(MARKS) and not office.open_comparison(),
 		"nothing else opens over it")
 	t._check(office.session.progress.day == day, "the day does not move")

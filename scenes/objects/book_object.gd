@@ -72,6 +72,27 @@ func put_away_button() -> Button:
 	return _put_away_button
 
 
+func move_button() -> Button:
+	return _move_button
+
+
+## The cover (or sheet), without the Move and Put away buttons beneath it.
+func footprint() -> Rect2:
+	# The cover spans the top of the object (anchored top-wide), above the buttons.
+	return Rect2(0, 0, size.x, _cover.offset_bottom)
+
+
+## The title as printed on the cover ("HOLY BIBLE" for the Bible).
+func cover_title() -> String:
+	return _title_label.text.replace("\n", " ")
+
+
+## The cover's (or sheet's) cloth, edge and ink colours.
+func cover_colours() -> Dictionary:
+	var panel := _cover.get_theme_stylebox("panel") as StyleBoxFlat
+	return {"cloth": panel.bg_color, "edge": panel.border_color, "ink": _title_label.get_theme_color("font_color")}
+
+
 func set_book(book: BookData, style_index := 0) -> void:
 	content_id = book.id
 	_title = book.title

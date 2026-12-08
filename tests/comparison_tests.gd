@@ -476,6 +476,7 @@ func _test_scripture_beside_text(window_size: Vector2i) -> void:
 	var office: HistorianOffice = await _office_with(_day5_session(), "compare_scripture_%d" % window_size.x)
 	t.root.size = window_size
 	await t._frames(3)
+	office.open_board()
 	office.open_book(BIBLE)
 	office.scripture_reader.go_to("matthew", 2, 22)
 	await t._frames(2)

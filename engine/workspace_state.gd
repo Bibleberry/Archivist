@@ -8,7 +8,9 @@ extends RefCounted
 ## Each book keeps its own last viewed page ID and each map its own inspected pin,
 ## so switching between resources never resets or crosses positions. Nothing here
 ## refers to scene nodes or screen positions: desk placements are normalized 0..1
-## positions in the desk's free travel area, ordered back to front. It is saved as
+## positions in the desk's free travel area, ordered back to front. This one desk record
+## is the only arrangement of the desk: the working board and the seated view's
+## perspective (Build 012) both present it, and neither keeps a layout of its own. It is saved as
 ## the `workspace` record, separately from progress (architecture §6).
 ##
 ## The comparative workspace (Build 009) keeps its own two panes: which source each
@@ -136,9 +138,11 @@ var open_view_id: StringName = &""
 ## VIEW_VISITOR for the notebook opened during a consultation.
 var open_view_from: StringName = VIEW_NONE
 ## Which way the player faces in the room (Build 011, see OfficeRoom): OfficeRoom.DESK
-## (&"", the seated home view) or the left, rear or right wall. It is the perspective
-## beneath every close-up: a close-up of a fixture on a wall is open while facing that
-## wall and closes back to it. Logical only; nothing about where a wall is drawn.
+## (&"", the seated home view), the left, rear or right wall, or (Build 012)
+## OfficeRoom.BOARD, the working board looking down at the desktop. It is the
+## perspective beneath every close-up: a close-up of a fixture on a wall is open while
+## facing that wall and closes back to it; a book opened from the desk is open over the
+## board and closes back to it. Logical only; nothing about where anything is drawn.
 var facing: StringName = &""
 ## The inquiry that research actions (adding a page, choosing a place) apply to: a
 ## received, unresolved case, or &"" for none. Chosen explicitly by the player,

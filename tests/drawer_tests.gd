@@ -453,7 +453,7 @@ func _test_desk_view_layout(size: Vector2i) -> void:
 	await t._frames(3)
 	var front := office.desk_front
 	t._check(front.visible and t._inside(front.get_global_rect(), _window_rect())
-		and not front.get_global_rect().intersects(office.workspace.get_global_rect()),
+		and not front.get_global_rect().intersects(office.desk_surface.get_global_rect()),
 		"the desk front is in view and outside the desktop at %s" % size)
 	t._check(office.open_desk_drawers(), "it opens the drawers view")
 	await t._frames(2)
@@ -551,21 +551,31 @@ func _test_drawers_in_office(size: Vector2i) -> void:
 		and session.progress.encountered_evidence.has(W_UNDER),
 		"Escape returns from the inspection to the drawer; the underside counts as looked at")
 	t._check(office.desk_front.badge_text().is_empty(), "with both looked at, the desk front shows nothing new")
-	# Take the notice to the desk (touch), then put it back (mouse).
+	# Take the notice to the desk (touch): the drawer stays open; then put it back from the board (mouse).
 	_tap(drawer.take_button(NOTICE))
 	await t._frames(2)
 	var notice := office.book_object_for(NOTICE)
-	t._check(office.is_at_desk() and not view.is_open() and not drawer.is_open() and session.is_on_desk(NOTICE) and notice.visible
-		and t._inside(notice.get_global_rect(), office.workspace.get_global_rect()) and session.workspace.open_view == WorkspaceState.VIEW_NONE,
-		"\"Take to desk\" lays the notice on the desk and returns to the seated view at %s" % size)
+	t._check(drawer.is_open() and drawer.drawer_id() == CENTRE and view.is_open() and session.is_on_desk(NOTICE)
+		and session.workspace.open_view == DRAWER and drawer.take_button(NOTICE) == null and drawer.displayed_text().contains("On the desk"),
+		"\"Take to desk\" lays the notice on the desk and leaves the drawer open, saying so, at %s" % size)
+	t._check(drawer.take_button(WIPER).has_focus() and drawer.subtitle_text().contains("on your desk"),
+		"focus moves on to the pen-wiper, and the drawer says where the notice went")
 	t._check(notice.is_letter and notice.put_away_button().accessibility_name == "Put Notice to Room Users back in its desk drawer",
 		"on the desk it is a sheet of paper, to be put back in its desk drawer")
 	for resource_id: StringName in before:
 		t._check(session.workspace.desk_entry(resource_id).position == before[resource_id], "%s has not moved" % resource_id)
+	await t.click_visible(drawer.close_button())
+	await t.click_visible(view.back_button())
+	await t._frames(1)
+	await t.open_board(office, NOTICE)
+	t._check(notice.visible and notice.has_focus() and t._inside(notice.get_global_rect(), office.workspace.get_global_rect()),
+		"on the board the notice lies on the desk, in focus, at %s" % size)
 	await t.click_visible(notice.put_away_button())
 	await t._frames(1)
-	t._check(not session.is_on_desk(NOTICE) and session.drawer_contents(CENTRE) == [NOTICE, WIPER] and office.desk_front.has_focus(),
-		"put away, it is back in the central drawer, and focus is on the desk front at %s" % size)
+	t._check(not session.is_on_desk(NOTICE) and session.drawer_contents(CENTRE) == [NOTICE, WIPER] and office.is_at_board()
+		and office.board.status_text().contains("drawer"),
+		"put away, it is back in the central drawer, and the player is still at the board at %s" % size)
+	await t.back_to_chair(office)
 	# Back through the views: drawer, then the drawers, then the chair.
 	t._click(t._to_window(t._centre(office.desk_front)))
 	await t._frames(2)

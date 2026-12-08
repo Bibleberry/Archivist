@@ -164,9 +164,9 @@ func _test_save_version9() -> void:
 	session.turn_to(OfficeRoom.RIGHT)
 	session.set_open_view(WorkspaceState.VIEW_ARTIFACT, PHOTO, WorkspaceState.VIEW_CABINET)
 	var encoded := SaveCodec.encode(session)
-	t._check(SaveCodec.SAVE_VERSION == 9 and encoded["save_version"] == 9 and encoded["workspace"]["facing"] == "right"
+	t._check(SaveCodec.SAVE_VERSION >= 9 and encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["workspace"]["facing"] == "right"
 		and encoded["workspace"]["open_view"] == {"kind": "artifact", "id": String(PHOTO), "from": "cabinet"},
-		"version 9 records the way the player faces, beside the view open there")
+		"version 9 and later record the way the player faces, beside the view open there")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
 	t._check(decoded.is_ok() and decoded.migrated_from == 0 and decoded.workspace.facing == OfficeRoom.RIGHT,
 		"it loads back facing the right wall: %s" % "; ".join(decoded.errors))
@@ -214,11 +214,11 @@ func _test_migration_of_build010_saves() -> void:
 		"a version 8 save open at the shelf with a visitor seated migrates to the seated visitor, in the chair")
 	for path in OLDER_SAVES:
 		var decoded := SaveCodec.decode(JSON.parse_string(FileAccess.get_file_as_string(path)), _library)
-		var required := OfficeRoom.facing_for(decoded.workspace.open_view, decoded.workspace.open_view_from,
-			decoded.workspace.comparison_back_view, decoded.workspace.comparison_back_from) if decoded.is_ok() else &""
-		t._check(decoded.is_ok() and decoded.migrated_from < 9 and (decoded.workspace.facing == required
-			or required == OfficeRoom.ANY and decoded.workspace.facing == OfficeRoom.DESK),
-			"%s migrates through to version 9, facing where its open view is: %s" % [path.get_file(), "; ".join(decoded.errors)])
+		var allowed := OfficeRoom.allowed_facings(decoded.workspace.open_view, decoded.workspace.open_view_from,
+			decoded.workspace.comparison_back_view, decoded.workspace.comparison_back_from) if decoded.is_ok() else []
+		t._check(decoded.is_ok() and decoded.migrated_from < 9 and (allowed.has(decoded.workspace.facing)
+			or allowed == [OfficeRoom.ANY] and decoded.workspace.facing == OfficeRoom.DESK),
+			"%s migrates through to the current version, facing where its open view is: %s" % [path.get_file(), "; ".join(decoded.errors)])
 
 
 func _test_invalid_saves() -> void:
@@ -226,7 +226,7 @@ func _test_invalid_saves() -> void:
 	session.turn_to(OfficeRoom.LEFT)
 	session.set_open_view(WorkspaceState.VIEW_BOOK, DAYBOOK, WorkspaceState.VIEW_SHELF)
 	var encoded := SaveCodec.encode(session)
-	t._check(SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library).is_ok(), "the base version 9 save decodes")
+	t._check(SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library).is_ok(), "the base save decodes")
 	var seated_raw: Dictionary = SaveCodec.migrate_v8(JSON.parse_string(FileAccess.get_file_as_string(BUILD010_SAVES.keys()[3])))
 	var cases := {
 		"an unknown facing": [encoded, func(d: Dictionary) -> void: d["workspace"]["facing"] = "ceiling"],
@@ -262,7 +262,8 @@ func _test_invalid_saves() -> void:
 func _test_playtest_fixture() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYTEST))
 	var decoded := SaveCodec.decode(raw, _library) if raw is Dictionary else null
-	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the Build 011 playtest save is a valid version 9 save")
+	t._check(raw is Dictionary and raw["save_version"] == 9 and decoded != null and decoded.is_ok() and decoded.migrated_from == 9,
+		"the Build 011 playtest save is a valid version 9 save, still loaded")
 	if decoded == null or not decoded.is_ok():
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)
@@ -283,7 +284,7 @@ func _test_layout(window_size: Vector2i) -> void:
 	t.root.size = window_size
 	await t._frames(3)
 	var screen := office.get_global_rect()
-	var desk := office.workspace.get_global_rect()
+	var desk := office.desk_surface.get_global_rect()
 	var tabs: Array[TurnButton] = [office.turn_left_button, office.turn_right_button, office.turn_around_button]
 	for tab: TurnButton in tabs:
 		var rect := tab.get_global_rect()
@@ -536,38 +537,48 @@ func _test_comparison_returns() -> void:
 	await t._free(office)
 
 
-## "Take to desk" from a wall comes back to the chair with exactly one copy; "Put away"
-## sends it to its one home and keeps the player seated, focus on the way there.
+## "Take to desk" at a wall lays exactly one copy on the desk and leaves the player at
+## the wall; "Put away" on the board sends it to its one home and leaves the player at
+## the board. Moving an object never moves the player.
 func _test_take_and_put_away() -> void:
 	var office: HistorianOffice = await _playtest_office("room_take")
 	var handling := office.book_object_for(HANDLING)
-	var handling_at := handling.position
+	var handling_at := office.session.workspace.desk_entry(HANDLING).position
 	await t.take_out(office, DAYBOOK)
 	var daybook := office.book_object_for(DAYBOOK)
-	t._check(office.is_at_desk() and daybook.visible and daybook.has_focus() and office.session.desk_resources().count(DAYBOOK) == 1
-		and not office.session.stored_resources(SHELF).has(DAYBOOK), "taken from the shelf, the book is on the desk once, and the player back in the chair")
-	t._check(handling.position == handling_at, "what was already on the desk has not moved")
+	t._check(office.session.desk_resources().count(DAYBOOK) == 1 and not office.session.stored_resources(SHELF).has(DAYBOOK),
+		"taken from the shelf, the book is on the desk once")
+	t._check(office.session.workspace.desk_entry(HANDLING).position == handling_at, "what was already on the desk has not moved")
+	await t.open_board(office, DAYBOOK)
 	var at := daybook.position
 	t._click(t._centre(daybook.put_away_button()))
-	t._check(office.is_at_desk() and not office.session.is_on_desk(DAYBOOK) and office.session.stored_resources(SHELF).has(DAYBOOK)
-		and office.turn_left_button.has_focus(), "put away, it is on the shelf; the player stays seated, focus on the way to the left wall")
+	t._check(office.is_at_board() and not office.session.is_on_desk(DAYBOOK) and office.session.stored_resources(SHELF).has(DAYBOOK)
+		and not office.turn_left_button.has_focus() and office.board.status_text().contains("bookshelf"),
+		"put away, it is on the shelf; the player stays at the board, told where it went")
 	await t.take_out(office, DAYBOOK)
-	t._check(daybook.position == at and office.session.desk_resources().count(DAYBOOK) == 1, "taken again, it lies where it lay, once")
+	await t.open_board(office)
+	t._check(daybook.position.is_equal_approx(at) and office.session.desk_resources().count(DAYBOOK) == 1, "taken again, it lies where it lay, once")
 	await t.take_out(office, LETTER)
 	var letter := office.book_object_for(LETTER)
-	t._check(office.is_at_desk() and letter.visible and office.session.desk_resources().count(LETTER) == 1, "a letter comes from the rear wall to the desk")
+	t._check(office.session.desk_resources().count(LETTER) == 1, "a letter comes from the rear wall to the desk")
+	await t.open_board(office, LETTER)
 	t._click(t._centre(letter.put_away_button()))
-	t._check(office.session.stored_resources(TRAY) == [LETTER] and office.turn_around_button.has_focus(), "and goes back to the tray")
+	t._check(office.session.stored_resources(TRAY) == [LETTER] and office.is_at_board(), "and goes back to the tray, the player still at the board")
 	await t.go_to(office, office.specimen_cabinet)
 	t._click(t._centre(office.specimen_cabinet))
 	await t._frames(2)
 	await t.click_visible(office.cabinet_view.take_button(PHOTO))
 	await t._frames(1)
+	t._check(office.cabinet_view.is_open() and office.facing() == OfficeRoom.RIGHT and office.session.desk_resources().count(PHOTO) == 1,
+		"an artifact comes from the right wall to the desk; the player is still at the cabinet")
+	t._click(t._centre(office.cabinet_view.close_button()))
+	await t.open_board(office, PHOTO)
 	var photo := office.artifact_object_for(PHOTO)
-	t._check(office.is_at_desk() and photo.visible and office.session.desk_resources().count(PHOTO) == 1, "an artifact comes from the right wall to the desk")
 	t._click(t._centre(photo.put_away_button()))
-	t._check(office.session.stored_resources(CABINET).has(PHOTO) and office.turn_right_button.has_focus(), "and goes back to the cabinet")
-	t._check(not office.put_away(HANDLING) or office.is_at_desk(), "putting away never leaves the chair")
+	t._check(office.session.stored_resources(CABINET).has(PHOTO) and office.is_at_board(), "and goes back to the cabinet")
+	await t.back_to_chair(office)
+	t._check(not office.put_away(HANDLING) and office.session.is_on_desk(HANDLING) and office.is_at_desk(),
+		"nothing is put away from the seated view: only at the board")
 	await t._free(office)
 
 
@@ -760,8 +771,8 @@ func _test_build010_saves_in_office() -> void:
 	await t._frames(2)
 	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
-	t._check(written is Dictionary and written["save_version"] == 9 and written["workspace"]["facing"] == "left"
-		and backup is Dictionary and backup["save_version"] == 8, "the first save writes version 9, keeping the Build 010 file as the backup")
+	t._check(written is Dictionary and written["save_version"] == SaveCodec.SAVE_VERSION and written["workspace"]["facing"] == "left"
+		and backup is Dictionary and backup["save_version"] == 8, "the first save writes the current version, keeping the Build 010 file as the backup")
 	office.reader.close()
 	await t._frames(1)
 	t._check(office.shelf_view.is_open(), "closing the book shows the shelf")

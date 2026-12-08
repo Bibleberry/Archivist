@@ -92,6 +92,16 @@ extends RefCounted
 ##   anything read from it, including a comparison that returns there; everything else
 ##   is open only in the seated view. Nobody is seated, and nobody turns, while the
 ##   player is away from the chair: a seated visitor keeps the player at the desk.
+## - The working board (Build 012). The desk has two presentations of one arrangement:
+##   the seated view shows the things lying on it in perspective, and the board (facing
+##   OfficeRoom.BOARD, reached only from the chair and leading only back to it) is where
+##   they are arranged, read and inspected. There is one desk record (workspace.desk,
+##   ordered back to front); neither presentation keeps its own. A book, letter or
+##   artifact opened from the desk is open only over the board; the notebook and the
+##   comparison over the chair or the board. Nobody is seated while the player is at the
+##   board. Taking something to the desk and putting it away change only where it lies:
+##   the facing and the open view stay as they were (moving an object never moves the
+##   player).
 ## - Submitting evaluates that inquiry's own findings with InquiryValidator, and only
 ##   while its visitor is seated. Incorrect or rejected findings change nothing but
 ##   the visitor's presence. Resolution, the selected solution's connections and the
@@ -1413,13 +1423,18 @@ func set_open_view(kind: StringName, resource_id: StringName = &"", from: String
 	return true
 
 
-## Turns to face the desk (OfficeRoom.DESK, the seated view) or a wall. Only the facing
-## changes. Refused for an unknown facing, while a visitor is seated, and when the view
-## that is open could not stay open from there (only with nothing open can the player
-## turn anywhere). Turning to the current facing changes nothing.
+## Turns to face the desk (OfficeRoom.DESK, the seated view) or a wall, or looks down at
+## the working board (OfficeRoom.BOARD). Only the facing changes. Refused for an unknown
+## facing, while a visitor is seated, when the view that is open could not stay open
+## from there (only with nothing open can the player turn anywhere), and between the
+## board and a wall (the board is reached from the chair and leads back to it). Turning
+## to the current facing changes nothing.
 func turn_to(facing: StringName) -> bool:
 	if not facing_allows(facing, workspace.open_view, workspace.open_view_from, workspace.comparison_back_view,
 			workspace.comparison_back_from):
+		return false
+	var via_chair := workspace.facing == OfficeRoom.DESK or facing == OfficeRoom.DESK
+	if not via_chair and (workspace.facing == OfficeRoom.BOARD or facing == OfficeRoom.BOARD):
 		return false
 	if workspace.facing == facing:
 		return true

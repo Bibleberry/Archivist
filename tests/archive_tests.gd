@@ -591,13 +591,12 @@ func _test_calendar_in_office() -> void:
 	# Modal isolation under the calendar.
 	t._click(t._centre(calendar))
 	await t._frames(2)
-	var book := office.book_object_for(HANDLING)
-	var spot := book.position
-	t._drag(t._centre(book), Vector2(100, 30))
+	var spot := office.session.workspace.desk_entry(HANDLING).position
+	t._drag(t._centre(office.desk_surface), Vector2(100, 30))
 	t._click(t._centre(office.door))
 	t._click(t._centre(office.notebook_button))
-	t._check(book.position == spot and not office.visitor_view.is_open() and not office.notebook.is_open() and view.is_open(),
-		"pointer input over the calendar reaches nothing in the office")
+	t._check(office.session.workspace.desk_entry(HANDLING).position == spot and not office.board.visible and not office.visitor_view.is_open()
+		and not office.notebook.is_open() and view.is_open(), "pointer input over the calendar reaches nothing in the office")
 	t._check(not office.open_visitor() and not office.open_notebook() and not office.open_map() and not office.open_calendar(),
 		"nothing else opens while the calendar is open")
 
@@ -630,9 +629,10 @@ func _test_calendar_in_office() -> void:
 		and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE) == [LETTER],
 		"day 3 says the post came and where the letter is: in the tray, not on the desk")
 	view.close()
+	office.open_board()
 	office.open_book(HANDLING)
 	t._click(t._centre(calendar))
-	t._check(not view.is_open(), "the calendar does not react under the reader")
+	t._check(not view.is_open() and not office.open_calendar(), "the calendar does not react under a reader opened at the board")
 	office.reader.close()
 	await t._free(office)
 
@@ -767,6 +767,7 @@ func _test_switching_inquiries_in_office() -> void:
 	var office: HistorianOffice = await t._new_office()
 	await _two_received(office)
 	var session := office.session
+	await t.open_board(office)
 	office.open_book(DAYBOOK)
 	await t._frames(1)
 	var reader := office.reader
@@ -787,6 +788,7 @@ func _test_switching_inquiries_in_office() -> void:
 	reader.close()
 	t._check(session.findings(HENRY).evidence == [P_SPRING, P_FAIR], "pages go to the inquiry selected at the time")
 
+	await t.back_to_chair(office)
 	office.open_map()
 	await t._frames(2)
 	var map_view := office.map_view
@@ -855,6 +857,7 @@ func _test_letter_arrives_in_office() -> void:
 	t._check(not again.is_on_desk(LETTER) and again.session.is_unread(LETTER) and again.session.progress.applied_events == [POST]
 		and again.correspondence_tray.badge_text().contains("1 unread"), "after a restart the unopened letter is still unread in the tray, delivered once")
 	await t.take_out(again, LETTER)
+	await t.open_board(again, LETTER)
 	var letter := again.book_object_for(LETTER)
 	t._check(letter.visible and letter.is_letter and again.is_marked_new(LETTER) and again.session.is_unread(LETTER),
 		"taken to the desk it is still unread: unread is not where it lies")
@@ -1028,15 +1031,18 @@ func _test_two_inquiry_loop_at_size(window_size: Vector2i) -> void:
 		if not office.is_on_desk(step[0]):
 			await t.take_out(office, step[0])
 			await t._frames(1)
+		await t.open_board(office, step[0])
 		t._click(t._to_window(t._centre(office.book_object_for(step[0]))))
 		await t._frames(2)
-		while office.reader.current_page().id != step[1]:
+		t._check(office.reader.is_open(), "%s opens at %s" % [step[0], window_size])
+		while office.reader.is_open() and office.reader.current_page().id != step[1]:
 			t._click(t._to_window(t._centre(office.reader.get_node("%NextButton"))))
 		var switch := office.reader.switch_button()
 		t._check(t._inside(switch.get_global_rect(), screen) and t._inside((office.reader.get_node("%CollectButton") as Control).get_global_rect(), screen),
 			"the reader's switch and collect controls are on screen at %s" % window_size)
 		t._click(t._to_window(t._centre(office.reader.get_node("%CollectButton"))))
 		t._click(t._to_window(t._centre(office.reader.get_node("%CloseButton"))))
+	await t.back_to_chair(office)
 	t._click(t._to_window(t._centre(office.wall_map)))
 	await t._frames(3)
 	t._click(t._to_window(t._centre(office.map_view.canvas().marker(TOWER))))
@@ -1156,6 +1162,7 @@ func _fixture(cases: Array, events: Array) -> LibraryLoader.Result:
 
 ## Ends the day through the calendar, with clicks.
 func _advance(office: HistorianOffice) -> void:
+	await t.back_to_chair(office)
 	t._click(t._centre(office.calendar))
 	await t._frames(2)
 	t._click(t._centre(office.calendar_view.advance_button()))
@@ -1176,6 +1183,9 @@ func _two_received(office: HistorianOffice) -> void:
 
 
 func _turn_to(office: HistorianOffice, book_id: StringName, page_id: StringName) -> void:
+	if not office.reader.is_open():
+		t._check(false, "%s is open to turn to %s" % [book_id, page_id])
+		return
 	var index := office.session.content.book(book_id).index_of_page(page_id)
 	while office.reader.current_page_index() < index:
 		t._click(t._centre(office.reader.get_node("%NextButton")))
@@ -1187,6 +1197,7 @@ func _turn_to(office: HistorianOffice, book_id: StringName, page_id: StringName)
 func _collect_selected(office: HistorianOffice, case_id: StringName, book_id: StringName, page_id: StringName) -> void:
 	if not office.is_on_desk(book_id):
 		await t.take_out(office, book_id)
+	await t.open_board(office)
 	office.open_book(book_id)
 	await t._frames(1)
 	var guard := 0
@@ -1201,6 +1212,7 @@ func _collect_selected(office: HistorianOffice, case_id: StringName, book_id: St
 
 ## Proposes a place for the selected inquiry on the map.
 func _choose(office: HistorianOffice, pin_id: StringName) -> void:
+	await t.back_to_chair(office)
 	office.open_map()
 	await t._frames(2)
 	t._click(t._centre(office.map_view.canvas().marker(pin_id)))

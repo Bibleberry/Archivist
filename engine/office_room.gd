@@ -2,7 +2,8 @@ class_name OfficeRoom
 extends RefCounted
 ## The office as one room seen from four fixed perspectives (Build 011). Not a room
 ## graph or a camera: four facings in a fixed ring, and a small table of which wall each
-## storage fixture stands against.
+## storage fixture stands against. Build 012 adds a fifth perspective outside the ring:
+## the working board, the desktop seen from above.
 ##
 ## - DESK is the seated home view: the player in the professor's chair, facing the desk,
 ##   the window and the door. It is the only forward-facing view; there is no standing
@@ -11,6 +12,14 @@ extends RefCounted
 ##   chair faces the left wall, again the rear wall, again the right wall, and again the
 ##   desk; turning right goes round the other way. Turning around faces the opposite
 ##   wall. Every wall also has a direct way back to the chair.
+## - BOARD (Build 012) is the working board: still in the chair, looking down at the
+##   desktop, where the things lying on the desk are arranged, read and inspected. It is
+##   not in the ring: it is reached only from the chair and leads only back to it. What is
+##   opened from the desktop (a book, letter or artifact lying there) is open only over
+##   the board; the notebook and the comparison may be open over the chair or the board
+##   (each returns to the one it was opened from, which the saved facing records); the
+##   rest of the seated view's views (map, calendar, door, visitors, drawers) only over
+##   the chair. The board is never faced while a visitor is seated.
 ##
 ## Placement is logical, not geometric: FIXTURE_WALLS says on which wall the bookcase,
 ## the specimen cabinet, the telephone and the correspondence tray stand, so a close-up
@@ -27,6 +36,8 @@ const DESK := &""
 const LEFT := &"left"
 const REAR := &"rear"
 const RIGHT := &"right"
+## The working board: the desktop seen from above, from the chair (Build 012).
+const BOARD := &"board"
 ## Counter-clockwise from the desk: each step is a quarter turn to the left.
 const RING: Array[StringName] = [DESK, LEFT, REAR, RIGHT]
 ## What a view requires when any facing will do (nothing open, standing anywhere).
@@ -51,6 +62,7 @@ const NAMES: Dictionary[StringName, String] = {
 	LEFT: "the left wall",
 	REAR: "the rear wall",
 	RIGHT: "the right wall",
+	BOARD: "the desk",
 }
 
 
@@ -60,29 +72,33 @@ const LABELS: Dictionary[StringName, String] = {
 	LEFT: "Left wall",
 	REAR: "Rear wall",
 	RIGHT: "Right wall",
+	BOARD: "Your desk",
 }
 
 
+## One of the five perspectives: the chair, a wall or the working board.
 static func is_facing(value: StringName) -> bool:
-	return RING.has(value)
+	return RING.has(value) or value == BOARD
 
 
-## A quarter turn to the left (counter-clockwise, seen from above).
+## A quarter turn to the left (counter-clockwise, seen from above). From the board, the
+## chair: the player sits back before turning.
 static func turn_left(facing: StringName) -> StringName:
-	return RING[(RING.find(facing) + 1) % RING.size()] if is_facing(facing) else DESK
+	return RING[(RING.find(facing) + 1) % RING.size()] if RING.has(facing) else DESK
 
 
 static func turn_right(facing: StringName) -> StringName:
-	return RING[(RING.find(facing) + RING.size() - 1) % RING.size()] if is_facing(facing) else DESK
+	return RING[(RING.find(facing) + RING.size() - 1) % RING.size()] if RING.has(facing) else DESK
 
 
 static func turn_around(facing: StringName) -> StringName:
-	return RING[(RING.find(facing) + 2) % RING.size()] if is_facing(facing) else DESK
+	return RING[(RING.find(facing) + 2) % RING.size()] if RING.has(facing) else DESK
 
 
-## How `to` is reached from `from`: -1 a quarter turn left, 1 right, 2 around, 0 none.
+## How `to` is reached from `from`: -1 a quarter turn left, 1 right, 2 around, 0 none
+## (including to or from the board, which is not a turn).
 static func turn_between(from: StringName, to: StringName) -> int:
-	if not is_facing(from) or not is_facing(to) or from == to:
+	if not RING.has(from) or not RING.has(to) or from == to:
 		return 0
 	if turn_left(from) == to:
 		return -1
@@ -118,10 +134,13 @@ static func wall_of_storage(storage: String) -> StringName:
 	return wall_of(STORAGE_VIEWS.get(storage, WorkspaceState.VIEW_NONE))
 
 
-## The facing an open view requires: ANY with nothing open; a storage close-up's wall;
+## The room perspective an open view belongs to, as in Build 011 (save version 9): ANY
+## with nothing open; a storage close-up's wall;
 ## for a book or artifact read from a storage close-up, that close-up's wall; for the
 ## comparison, the facing of the view it returns to; the seated view for everything
-## else (the desk, its drawers, the map, notebook, calendar, door and visitors).
+## else (the desk, its drawers, the map, notebook, calendar, door and visitors). The
+## seated view now has two presentations, the chair and the board: allowed_facings says
+## which of them a view of the seated view may be open over.
 static func facing_for(kind: StringName, from: StringName, back_kind := WorkspaceState.VIEW_NONE,
 		back_from := WorkspaceState.VIEW_NONE) -> StringName:
 	match kind:
@@ -135,16 +154,64 @@ static func facing_for(kind: StringName, from: StringName, back_kind := Workspac
 	return wall_of(kind)
 
 
+## Whether a view belongs to the desktop itself (Build 012), and so is open only over
+## the working board: a book, letter or artifact opened from the desk, or a comparison
+## that returns to one.
+static func is_board_view(kind: StringName, from: StringName, back_kind := WorkspaceState.VIEW_NONE,
+		back_from := WorkspaceState.VIEW_NONE) -> bool:
+	match kind:
+		WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_ARTIFACT:
+			return from == WorkspaceState.VIEW_NONE
+		WorkspaceState.VIEW_COMPARE:
+			return back_kind in [WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_ARTIFACT] and back_from == WorkspaceState.VIEW_NONE
+	return false
+
+
+## Whether a seated view may be open over the chair or the board alike, returning to
+## whichever it was opened over: the notebook opened at the desk, what is opened from
+## it, and the comparison opened at the desk (the reading stand or the board) or
+## returning to something opened from the notebook.
+static func is_shared_view(kind: StringName, from: StringName, back_kind := WorkspaceState.VIEW_NONE,
+		back_from := WorkspaceState.VIEW_NONE) -> bool:
+	match kind:
+		WorkspaceState.VIEW_NOTEBOOK:
+			return from == WorkspaceState.VIEW_NONE
+		WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_ARTIFACT:
+			return from == WorkspaceState.VIEW_NOTEBOOK
+		WorkspaceState.VIEW_COMPARE:
+			return back_kind == WorkspaceState.VIEW_NONE or is_shared_view(back_kind, back_from)
+	return false
+
+
+## Every facing from which this view may be open (Build 012): [ANY] with nothing open; a
+## wall for its storage close-ups and what is read from them; [BOARD] for the desktop's
+## own views; [DESK, BOARD] for the shared ones; [DESK] for the rest of the seated view.
+static func allowed_facings(kind: StringName, from: StringName, back_kind := WorkspaceState.VIEW_NONE,
+		back_from := WorkspaceState.VIEW_NONE) -> Array[StringName]:
+	var room := facing_for(kind, from, back_kind, back_from)
+	if room != DESK:
+		return [room]
+	if is_board_view(kind, from, back_kind, back_from):
+		return [BOARD]
+	if is_shared_view(kind, from, back_kind, back_from):
+		return [DESK, BOARD]
+	return [DESK]
+
+
 ## Why standing at `facing` with this view open is impossible, or "": the facing must be
-## one of the four, a visitor seated across the desk keeps the player in the chair, and
-## the view must be reached from that facing (see facing_for).
+## one of the five, a visitor seated across the desk keeps the player in the chair (not
+## at a wall, nor at the board), and the view must be reached from that facing (see
+## allowed_facings).
 static func facing_problem(facing: StringName, kind: StringName, from: StringName, back_kind: StringName,
 		back_from: StringName, someone_seated: bool) -> String:
 	if not is_facing(facing):
-		return "\"%s\" is not one of the room's perspectives (\"\", left, rear, right)" % facing
+		return "\"%s\" is not one of the room's perspectives (\"\", left, rear, right, board)" % facing
 	if someone_seated and facing != DESK:
 		return "with a visitor seated across the desk the player stays in the chair"
-	var required := facing_for(kind, from, back_kind, back_from)
-	if required != ANY and required != facing:
-		return "that view is reached from %s, not %s" % [name_of(required), name_of(facing)]
+	var allowed := allowed_facings(kind, from, back_kind, back_from)
+	if not allowed.has(ANY) and not allowed.has(facing):
+		var places: PackedStringArray = []
+		for place in allowed:
+			places.append(name_of(place))
+		return "that view is reached from %s, not %s" % [" or ".join(places), name_of(facing)]
 	return ""

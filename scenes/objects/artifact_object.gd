@@ -119,6 +119,15 @@ func picture() -> Texture2D:
 	return _picture.texture
 
 
+## The felt tray with its picture, without the buttons beneath it.
+func footprint() -> Rect2:
+	return Rect2(0, 0, size.x, _tray.offset_bottom)
+
+
+func title() -> String:
+	return _title
+
+
 func _update_names() -> void:
 	accessibility_name = ("Look closely at %s (new, not looked at yet)" if is_new() else "Look closely at %s") % _title
 	_move_button.accessibility_name = "Move %s" % _title

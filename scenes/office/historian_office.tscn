@@ -26,6 +26,8 @@
 [ext_resource type="Script" path="res://scenes/objects/desk_front.gd" id="23_desk_front"]
 [ext_resource type="Script" path="res://scenes/office/wall_view.gd" id="24_wall"]
 [ext_resource type="Script" path="res://scenes/objects/turn_button.gd" id="25_turn"]
+[ext_resource type="Script" path="res://scenes/office/desk_surface.gd" id="26_surface"]
+[ext_resource type="Script" path="res://scenes/office/working_board.gd" id="27_board"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_diag"]
 content_margin_left = 24.0
@@ -328,17 +330,17 @@ grow_horizontal = 2
 grow_vertical = 0
 script = ExtResource("23_desk_front")
 
-[node name="Workspace" parent="." instance=ExtResource("3_desk")]
+[node name="DeskSurface" type="Control" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.135
 anchor_top = 0.4
 anchor_right = 0.865
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 0.0
+anchor_bottom = 1.0
 offset_bottom = -64.0
+focus_mode = 2
+script = ExtResource("26_surface")
 
 [node name="LeftWall" type="Control" parent="."]
 unique_name_in_owner = true
@@ -438,6 +440,28 @@ anchor_top = 0.19
 anchor_right = 0.62
 anchor_bottom = 0.74
 script = ExtResource("20_cabinet")
+
+[node name="WorkingBoard" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("27_board")
+
+[node name="Workspace" parent="WorkingBoard" instance=ExtResource("3_desk")]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 88.0
+offset_right = -12.0
+offset_bottom = -12.0
 
 [node name="SaveStatus" type="Label" parent="."]
 unique_name_in_owner = true

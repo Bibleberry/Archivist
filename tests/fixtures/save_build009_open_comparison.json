@@ -1,0 +1,145 @@
+{
+  "save_version": 7,
+  "library_id": "library_demo_office",
+  "content_version": "demo-6",
+  "progress": {
+    "day": 1,
+    "available_resources": [
+      "artifact_demo_mounted_photograph",
+      "book_asv_1901",
+      "book_demo_handling_old_books",
+      "book_demo_herodian_handbook",
+      "book_demo_market_daybook",
+      "book_demo_reading_old_maps",
+      "book_demo_valley_marks",
+      "book_demo_valley_survey_notebook",
+      "map_demo_herodian_palestine",
+      "map_demo_valley"
+    ],
+    "encountered_resources": [
+      "artifact_demo_mounted_photograph",
+      "book_asv_1901",
+      "book_demo_market_daybook",
+      "book_demo_reading_old_maps",
+      "book_demo_valley_survey_notebook",
+      "map_demo_valley"
+    ],
+    "encountered_evidence": [
+      "page_demo_daybook_spring_rains",
+      "page_demo_maps_scale",
+      "page_demo_survey_first_day",
+      "page_demo_survey_lake",
+      "page_demo_survey_market",
+      "view_demo_mounted_photograph_front"
+    ],
+    "encountered_scripture": [
+      "asv_matthew_2_1-23"
+    ],
+    "encountered_locations": {
+      "map_demo_valley": [
+        "loc_demo_north_ford"
+      ]
+    },
+    "explicitly_unlocked_cases": [],
+    "applied_events": [],
+    "received_cases": [
+      "case_demo_kells_crossing"
+    ],
+    "resolved_cases": [],
+    "demonstrated_connections": [],
+    "story_flags": {},
+    "hints_revealed": {},
+    "visits": [],
+    "known_contacts": [
+      "char_demo_edith_carrow"
+    ],
+    "deferred_cases": []
+  },
+  "workspace": {
+    "reading_positions": {
+      "book_asv_1901": "asv_matthew_2_1",
+      "book_demo_market_daybook": "page_demo_daybook_spring_rains",
+      "book_demo_reading_old_maps": "page_demo_maps_scale",
+      "book_demo_valley_survey_notebook": "page_demo_survey_market"
+    },
+    "map_selections": {
+      "map_demo_valley": "loc_demo_north_ford"
+    },
+    "findings": {
+      "case_demo_kells_crossing": {
+        "evidence": [
+          "page_demo_daybook_spring_rains"
+        ],
+        "location": {
+          "map_id": "map_demo_valley",
+          "pin_id": "loc_demo_north_ford"
+        }
+      }
+    },
+    "selected_case": "case_demo_kells_crossing",
+    "desk": [
+      {
+        "resource_id": "book_demo_reading_old_maps",
+        "on_desk": true,
+        "x": 0.3,
+        "y": 0.2
+      },
+      {
+        "resource_id": "book_demo_valley_survey_notebook",
+        "on_desk": true,
+        "x": 0.7,
+        "y": 0.6
+      },
+      {
+        "resource_id": "book_demo_handling_old_books",
+        "on_desk": true,
+        "x": 0.12,
+        "y": 0.85
+      }
+    ],
+    "open_view": {
+      "kind": "compare",
+      "id": "",
+      "from": ""
+    },
+    "inspections": {
+      "artifact_demo_mounted_photograph": {
+        "view": "view_demo_mounted_photograph_front",
+        "frames": {
+          "view_demo_mounted_photograph_front": {
+            "zoom": 2.5,
+            "x": 0.4,
+            "y": 0.6
+          }
+        }
+      }
+    },
+    "comparison": {
+      "panes": [
+        {
+          "kind": "book",
+          "id": "book_demo_valley_survey_notebook",
+          "at": "page_demo_survey_lake",
+          "frames": {}
+        },
+        {
+          "kind": "artifact",
+          "id": "artifact_demo_mounted_photograph",
+          "at": "view_demo_mounted_photograph_front",
+          "frames": {
+            "view_demo_mounted_photograph_front": {
+              "zoom": 3.0,
+              "x": 0.55,
+              "y": 0.45
+            }
+          }
+        }
+      ],
+      "back": {
+        "kind": "book",
+        "id": "book_demo_valley_survey_notebook",
+        "from": "shelf"
+      }
+    }
+  }
+}

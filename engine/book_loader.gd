@@ -21,13 +21,14 @@ const PAGED_TYPES: PackedStringArray = [
 const SCRIPTURE_TYPE := BookData.TYPE_SCRIPTURE_VOLUME
 const ASSET_PREFIX := ContentChecks.ASSET_PREFIX
 ## Which home storage each document type may use; the first is the default when a
-## file does not name one. A letter is correspondence, never a shelf book.
+## file does not name one. A letter is correspondence, never a shelf book. Any paged
+## document may instead be kept in one of the desk's drawers (`drawer` names which).
 const STORAGE_BY_TYPE: Dictionary[String, PackedStringArray] = {
-	"reference_book": [BookData.STORAGE_BOOKSHELF],
-	"field_journal": [BookData.STORAGE_BOOKSHELF],
-	"museum_catalog": [BookData.STORAGE_BOOKSHELF],
-	"newspaper_clipping": [BookData.STORAGE_BOOKSHELF, BookData.STORAGE_CORRESPONDENCE],
-	"letter": [BookData.STORAGE_CORRESPONDENCE],
+	"reference_book": [BookData.STORAGE_BOOKSHELF, DeskData.STORAGE],
+	"field_journal": [BookData.STORAGE_BOOKSHELF, DeskData.STORAGE],
+	"museum_catalog": [BookData.STORAGE_BOOKSHELF, DeskData.STORAGE],
+	"newspaper_clipping": [BookData.STORAGE_BOOKSHELF, BookData.STORAGE_CORRESPONDENCE, DeskData.STORAGE],
+	"letter": [BookData.STORAGE_CORRESPONDENCE, DeskData.STORAGE],
 	"scripture_volume": [BookData.STORAGE_BOOKSHELF],
 }
 
@@ -137,6 +138,9 @@ static func _parse_edition(data: Dictionary, book: BookData, errors: PackedStrin
 ## Home storage and starting place. Checked combinations:
 ## - `storage` must be one the document type allows (default: the type's first);
 ## - correspondence has no shelf section, so its `shelf_location` may only be "desk";
+## - a resource kept in a desk drawer names its `drawer` (and only such a resource
+##   does); it is found by opening that drawer, so it is never available by default
+##   and has no `shelf_location` (LibraryLoader checks that the drawer exists);
 ## - "desk" places a resource on the desk when a game starts, so it applies only to
 ##   resources available from the start. A resource that arrives later is always
 ##   delivered to its home storage.
@@ -154,9 +158,28 @@ static func _parse_storage(data: Dictionary, book: BookData, errors: PackedStrin
 		book.storage = storage
 	if book.is_correspondence() and not book.shelf_location.is_empty() and book.shelf_location != BookData.START_ON_DESK:
 		errors.append("shelf_location \"%s\": correspondence is kept in the correspondence tray, not on a shelf; omit shelf_location (or use \"desk\" to start on the desk)." % book.shelf_location)
-	if book.shelf_location == BookData.START_ON_DESK and not book.unlocked_by_default:
+	book.drawer = parse_drawer(data, book.storage, book.unlocked_by_default, errors)
+	if book.storage == DeskData.STORAGE and not book.shelf_location.is_empty():
+		errors.append("shelf_location \"%s\": a resource kept in a desk drawer has no shelf place and is found in its drawer." % book.shelf_location)
+	elif book.shelf_location == BookData.START_ON_DESK and not book.unlocked_by_default:
 		errors.append("shelf_location \"desk\" applies only to a resource available from the start; one that arrives later is delivered to its %s." % (
 			"correspondence tray" if book.is_correspondence() else "bookshelf"))
+
+
+## The `drawer` of a resource kept in the desk (shared with ArtifactLoader): required,
+## a `drawer_…` ID, for `storage: "desk_drawer"`, and refused otherwise. A drawer's
+## contents are discovered by opening it, so they are never available by default.
+static func parse_drawer(data: Dictionary, storage: String, by_default: bool, errors: PackedStringArray) -> StringName:
+	var drawer: Variant = data.get("drawer")
+	if storage != DeskData.STORAGE:
+		if drawer != null:
+			errors.append("drawer is only for a resource kept in a desk drawer (storage \"%s\")." % DeskData.STORAGE)
+		return &""
+	if by_default:
+		errors.append("a resource kept in a desk drawer is found by opening the drawer, so it cannot be unlocked_by_default.")
+	if not ContentChecks.check_id(drawer, "drawer", "drawer", errors):
+		return &""
+	return StringName(drawer)
 
 
 static func _parse_pages(pages: Array, book: BookData, errors: PackedStringArray) -> void:

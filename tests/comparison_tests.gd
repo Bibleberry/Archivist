@@ -226,7 +226,7 @@ func _test_save_version7() -> void:
 	session.compare_move(1, PG_MILL)
 	session.open_comparison_view(MAP, VALLEY, WorkspaceState.VIEW_NONE)
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == 7 and SaveCodec.SAVE_VERSION == 7, "this build writes save version 7")
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and SaveCodec.SAVE_VERSION == 8, "this build writes save version 8 (Build 010)")
 	var comparison: Dictionary = encoded["workspace"]["comparison"]
 	t._check(comparison == {
 		"panes": [
@@ -283,7 +283,7 @@ func _test_save_version7() -> void:
 	unread["workspace"]["comparison"]["panes"][0]["at"] = "asv_luke_2_39"
 	t._check(SaveCodec.decode(unread, _library).status == SaveCodec.Status.INVALID, "a Bible pane at a chapter never read is refused")
 	var newer: Dictionary = JSON.parse_string(text)
-	newer["save_version"] = 8
+	newer["save_version"] = SaveCodec.SAVE_VERSION + 1
 	t._check(SaveCodec.decode(newer, _library).status == SaveCodec.Status.NEWER_VERSION, "a save from a newer build is refused, not migrated")
 
 
@@ -309,8 +309,13 @@ func _test_migration_of_build008_saves() -> void:
 		var again := SaveCodec.encode(session)
 		again["workspace"].erase("comparison")
 		again["save_version"] = 6
-		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(original),
-			"%s: everything is kept exactly, and nothing is newly encountered or collected" % path.get_file())
+		# Version 8 (Build 010) adds the desk drawers; none has been opened.
+		again["content_version"] = "demo-6"
+		var opened: Array = again["progress"]["opened_drawers"]
+		again["progress"].erase("unlocked_drawers")
+		again["progress"].erase("opened_drawers")
+		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(original)
+			and opened.is_empty(), "%s: everything is kept exactly, and nothing is newly encountered, collected or opened" % path.get_file())
 		t._check(session.compared(0) == null and session.compared(1) == null and session.workspace.comparison_back_view == WorkspaceState.VIEW_NONE,
 			"%s: nothing is in either pane" % path.get_file())
 	for path in OLDER_SAVES:
@@ -333,7 +338,7 @@ func _test_migration_of_build008_saves() -> void:
 func _test_playtest_fixture() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYTEST))
 	var decoded := SaveCodec.decode(raw, _library) if raw is Dictionary else null
-	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the playtest save is a valid version 7 save")
+	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 7, "the Build 009 playtest save is a valid version 7 save, migrated to version 8")
 	if decoded == null or not decoded.is_ok():
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)
@@ -815,8 +820,8 @@ func _test_build008_save_in_office() -> void:
 	await t._frames(2)
 	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
-	t._check(written is Dictionary and written["save_version"] == 7 and written["workspace"]["comparison"]["panes"] == [null, null]
-		and backup is Dictionary and backup["save_version"] == 6, "the first save writes version 7, keeping the Build 008 file as the backup")
+	t._check(written is Dictionary and written["save_version"] == SaveCodec.SAVE_VERSION and written["workspace"]["comparison"]["panes"] == [null, null]
+		and backup is Dictionary and backup["save_version"] == 6, "the first save writes the current version, keeping the Build 008 file as the backup")
 	await t.click_visible(office.inspection_view.compare_button())
 	await t.click_visible(office.comparison_view.chooser_button(1, BIBLE))
 	t._check(office.comparison_view.inspection_view(0).artifact_id() == TOKEN and office.comparison_view.is_scripture(1)

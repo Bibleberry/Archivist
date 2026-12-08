@@ -3,7 +3,8 @@ extends DeskObject
 ## An artifact lying on the desk: a photograph, an illustration or an object, shown
 ## by a small picture of its first face on a felt-lined tray. Tap/click opens it for
 ## close inspection (via `activated`); drag it to move it, or press Move and then tap
-## a spot on the desk. "Put away" returns it to the specimen cabinet.
+## a spot on the desk. "Put away" returns it to the specimen cabinet (or the desk drawer
+## it was found in).
 ##
 ## Only the small thumbnail is loaded here; the full artwork is loaded only while the
 ## artifact is inspected. The object presents what it is given; the office applies
@@ -15,6 +16,7 @@ const TRAY := Color(0.2, 0.26, 0.22)
 const TRAY_EDGE := Color(0.1, 0.13, 0.11)
 
 var _title := ""
+var _home := "in the specimen cabinet"
 var _new_tag: Label
 var _tray: Panel
 var _picture: TextureRect
@@ -83,6 +85,7 @@ func _ready() -> void:
 func set_artifact(artifact: ArtifactData) -> void:
 	content_id = artifact.id
 	_title = artifact.title
+	_home = "in its desk drawer" if artifact.storage == DeskData.STORAGE else "in the specimen cabinet"
 	_caption.text = artifact.title
 	var cover := artifact.cover_image()
 	_picture.texture = load(cover) as Texture2D if not cover.is_empty() else null
@@ -119,7 +122,7 @@ func picture() -> Texture2D:
 func _update_names() -> void:
 	accessibility_name = ("Look closely at %s (new, not looked at yet)" if is_new() else "Look closely at %s") % _title
 	_move_button.accessibility_name = "Move %s" % _title
-	_put_away_button.accessibility_name = "Put %s back in the specimen cabinet" % _title
+	_put_away_button.accessibility_name = "Put %s back %s" % [_title, _home]
 
 
 func _action(parent: Control, text: String) -> Button:

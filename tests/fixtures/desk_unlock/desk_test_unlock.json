@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "desk_test_unlock",
+  "title": "A test desk",
+  "drawers": [
+    {"id": "drawer_test_open", "label": "Open drawer", "bank": "centre", "size": "thin", "unlock": {}},
+    {"id": "drawer_test_flag", "label": "Flagged drawer", "bank": "left", "size": "thin", "unlock": {"required_flags": {"test_drawer_key": true}}},
+    {"id": "drawer_test_later", "label": "Later drawer", "bank": "left", "size": "large", "unlock": {"min_day": 3}},
+    {"id": "drawer_test_shut", "label": "Shut drawer", "bank": "right", "size": "medium"}
+  ],
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo", "notes": "Synthetic test fixture: an authored unlock condition (Build 010)."},
+  "tags": ["test"]
+}

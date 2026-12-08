@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "library_test_desk_unlock",
+  "content_version": "test-1",
+  "books": [
+    {"id": "book_demo_handling_old_books", "path": "res://content/books/book_demo_handling_old_books.json"},
+    {"id": "book_test_drawer_ledger", "path": "res://tests/fixtures/desk_unlock/book_test_drawer_ledger.json"},
+    {"id": "book_test_later_note", "path": "res://tests/fixtures/desk_unlock/book_test_later_note.json"}
+  ],
+  "maps": [],
+  "desk": {"id": "desk_test_unlock", "path": "res://tests/fixtures/desk_unlock/desk_test_unlock.json"},
+  "events": [
+    {"id": "event_test_drawer_key", "path": "res://tests/fixtures/desk_unlock/event_test_drawer_key.json"}
+  ]
+}

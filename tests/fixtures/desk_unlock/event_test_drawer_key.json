@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "event_test_drawer_key",
+  "availability": {"min_day": 2},
+  "effects": {"unlock_items": [], "unlock_cases": [], "set_flags": {"test_drawer_key": true}},
+  "arrival_notice": null,
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"},
+  "tags": ["test"]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "book_test_later_note",
+  "type": "letter",
+  "title": "Test Note",
+  "author": "Test fixture",
+  "year_published": null,
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"},
+  "storage": "desk_drawer",
+  "drawer": "drawer_test_later",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": ["test"],
+  "pages": [
+    {"id": "page_test_later_note_1", "page_number": 1, "heading": "One", "body": "A first test page.", "illustration": null, "linked_scripture": []},
+    {"id": "page_test_later_note_2", "page_number": 2, "heading": "Two", "body": "A second test page.", "illustration": null, "linked_scripture": []}
+  ]
+}

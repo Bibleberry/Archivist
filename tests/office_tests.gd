@@ -75,7 +75,8 @@ func run() -> void:
 
 func _test_storage_metadata() -> void:
 	for book in _library.books:
-		var expected := TRAY if book.type == "letter" else SHELF
+		# The office notice (Build 010) is a letter kept in a desk drawer.
+		var expected := DeskData.STORAGE if book.drawer != &"" else TRAY if book.type == "letter" else SHELF
 		t._check(book.storage == expected and book.is_correspondence() == (expected == TRAY),
 			"%s (%s) is kept in %s" % [book.id, book.type, expected])
 	t._check(_library.book(HANDLING).starts_on_desk() and not _library.book(DAYBOOK).starts_on_desk()

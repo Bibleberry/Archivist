@@ -25,7 +25,10 @@ var title: String
 var description: String
 ## Player-facing account of where it came from ("Sent to the office by post"). May be empty.
 var origin: String
+## STORAGE_CABINET, or DeskData.STORAGE for one kept in a desk drawer (`drawer`).
 var storage: String = STORAGE_CABINET
+## The desk drawer it is kept in (DeskData), or &"" when it is kept in the cabinet.
+var drawer: StringName = &""
 var unlocked_by_default := false
 var views: Array[ArtifactView] = []
 var source_path: String

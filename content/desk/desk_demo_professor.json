@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "desk_demo_professor",
+  "title": "The professor's desk",
+  "drawers": [
+    {"id": "drawer_demo_left_1", "label": "Left pedestal, first thin drawer", "bank": "left", "size": "thin"},
+    {"id": "drawer_demo_left_2", "label": "Left pedestal, second thin drawer", "bank": "left", "size": "thin"},
+    {"id": "drawer_demo_left_3", "label": "Left pedestal, middle drawer", "bank": "left", "size": "medium"},
+    {"id": "drawer_demo_left_4", "label": "Left pedestal, upper deep drawer", "bank": "left", "size": "large"},
+    {"id": "drawer_demo_left_5", "label": "Left pedestal, bottom drawer", "bank": "left", "size": "large"},
+    {"id": "drawer_demo_centre", "label": "Centre drawer", "bank": "centre", "size": "thin", "unlock": {}},
+    {"id": "drawer_demo_right_1", "label": "Right pedestal, first thin drawer", "bank": "right", "size": "thin", "unlock": {}},
+    {"id": "drawer_demo_right_2", "label": "Right pedestal, second thin drawer", "bank": "right", "size": "thin"},
+    {"id": "drawer_demo_right_3", "label": "Right pedestal, middle drawer", "bank": "right", "size": "medium"},
+    {"id": "drawer_demo_right_4", "label": "Right pedestal, upper deep drawer", "bank": "right", "size": "large"},
+    {"id": "drawer_demo_right_5", "label": "Right pedestal, bottom drawer", "bank": "right", "size": "large"}
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Placeholder arrangement for the public demonstration (Build 010). Which drawers open is a provisional test choice, not a narrative decision; the desk's final construction, locks and contents are undecided."
+  },
+  "tags": ["demo", "desk", "placeholder"]
+}

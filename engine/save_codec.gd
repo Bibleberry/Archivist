@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 7 and reads versions 1 to 7.
+## Save-format policy: this build writes version 8 and reads versions 1 to 8.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 7 save. Nothing is
-## written while loading; the next autosave writes version 7, and the older file
+## functions; the result is then validated like any version 8 save. Nothing is
+## written while loading; the next autosave writes version 8, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -46,6 +46,11 @@ extends RefCounted
 ##   specimen cabinet and not yet looked at; later ones arrive through their events.
 ## - `migrate_v6()` (Build 008, before the comparative workspace): nothing has been
 ##   compared, so both panes are empty and the comparison returns to the desk.
+## - `migrate_v7()` (Build 009, before the desk's drawers): no drawer has become
+##   accessible or been opened (`unlocked_drawers` and `opened_drawers` are empty), so
+##   nothing kept in a drawer is available. The session then makes accessible the
+##   drawers whose unlock condition holds (as at any session start); opening them is
+##   left to the player, so no discovery is invented.
 ## Every other field, stable ID, finding and desk position is kept as it was.
 ##
 ## Invariants checked: resolved cases were received; received cases could have been
@@ -67,14 +72,20 @@ extends RefCounted
 ## an artifact's face in findings, its remembered face and its framing name a face of
 ## an available artifact that was looked at; each comparison pane shows an available
 ## source at a place that was shown (GameSession.compared_problem), and the view the
-## comparison returns to is possible, and the desk whenever the comparison is closed.
+## comparison returns to is possible, and the desk whenever the comparison is closed;
+## each accessible drawer is a drawer of the desk whose unlock condition could have
+## held by the saved day with the saved resolutions, each opened drawer is accessible,
+## and a resource kept in a drawer is available only if its drawer was opened; an
+## open drawer view names an opened drawer, and a resource read "from" a drawer is
+## kept in an opened one.
 
-const SAVE_VERSION := 7
+const SAVE_VERSION := 8
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
 	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
+	"unlocked_drawers", "opened_drawers",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections", "comparison",
@@ -175,6 +186,8 @@ static func encode(session: GameSession) -> Dictionary:
 			"visits": visits,
 			"known_contacts": _strings(progress.known_contacts),
 			"deferred_cases": _strings(progress.deferred_cases),
+			"unlocked_drawers": _strings(progress.unlocked_drawers),
+			"opened_drawers": _strings(progress.opened_drawers),
 		},
 		"workspace": {
 			"reading_positions": pages,
@@ -235,6 +248,8 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v5(root)
 	if int(root["save_version"]) == 6:
 		root = migrate_v6(root)
+	if int(root["save_version"]) == 7:
+		root = migrate_v7(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
@@ -375,6 +390,19 @@ static func migrate_v6(root: Dictionary) -> Dictionary:
 	return data
 
 
+## Converts a version 7 save (Build 009) to version 8. Pure and deterministic: the input
+## is not modified. Build 009 had no desk drawers, so none had become accessible or
+## been opened, and nothing kept in one could be available.
+static func migrate_v7(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 8
+	var progress: Variant = data.get("progress")
+	if progress is Dictionary:
+		progress["unlocked_drawers"] = []
+		progress["opened_drawers"] = []
+	return data
+
+
 ## Whether Build 004 showed this unreceived visitor case at the door: explicitly
 ## unlocked, or its predicate held for the saved day, resolutions and flags.
 static func _was_at_door_v2(inquiry: CaseData, progress: Dictionary) -> bool:
@@ -483,9 +511,14 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 		if not explained_connections.has(connection):
 			errors.append("connection \"%s\" was not established by any resolved case." % connection)
 		progress.demonstrated_connections.append(connection)
+	_decode_drawers(data, content, progress, errors)
 	var defaults := content.default_resources()
 	for resource_id in progress.available_resources:
-		if not defaults.has(resource_id) and not explained_items.has(resource_id):
+		var drawer_id := content.drawer_of(resource_id)
+		if drawer_id != &"":
+			if not progress.opened_drawers.has(drawer_id):
+				errors.append("\"%s\" is available, but it is kept in desk drawer \"%s\", which was never opened." % [resource_id, drawer_id])
+		elif not defaults.has(resource_id) and not explained_items.has(resource_id):
 			errors.append("\"%s\" is available, but neither available by default nor unlocked by a resolved case or applied event." % resource_id)
 
 	var flags: Variant = data.get("story_flags", {})
@@ -516,6 +549,23 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 	_decode_contacts(data.get("known_contacts"), content, progress, errors)
 	_decode_visits(data.get("visits"), content, progress, errors)
 	return progress
+
+
+## Desk drawers: accessible ones are drawers of the desk whose unlock condition could
+## have held by the saved day with the saved resolutions (flags can change later, and
+## access is kept once gained), each listed once; opened ones are accessible.
+static func _decode_drawers(data: Dictionary, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> void:
+	for drawer_id in _ids(data, "unlocked_drawers", ["drawer"], errors):
+		var drawer := content.desk.drawer(drawer_id) if content.desk else null
+		if drawer == null:
+			errors.append("accessible drawer \"%s\" is not a drawer of this desk." % drawer_id)
+		elif drawer.unlock == null or not drawer.unlock.could_have_held(progress.day, progress.resolved_cases):
+			errors.append("drawer \"%s\" could not have become accessible by day %d with these cases resolved." % [drawer_id, progress.day])
+		progress.unlocked_drawers.append(drawer_id)
+	for drawer_id in _ids(data, "opened_drawers", ["drawer"], errors):
+		if not progress.unlocked_drawers.has(drawer_id):
+			errors.append("drawer \"%s\" is recorded as opened, but it is not accessible." % drawer_id)
+		progress.opened_drawers.append(drawer_id)
 
 
 ## Chapters read: canonical whole-chapter references of the library's Bible, which
@@ -697,7 +747,7 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 		if not problem.is_empty():
 			errors.append("open view %s is not possible: %s." % [ContentChecks.describe(view), problem])
 		elif kind in [WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_MAP, WorkspaceState.VIEW_VISITOR, WorkspaceState.VIEW_DOORWAY,
-				WorkspaceState.VIEW_ARTIFACT] or resource_id == &"":
+				WorkspaceState.VIEW_ARTIFACT, WorkspaceState.VIEW_DRAWER] or resource_id == &"":
 			workspace.open_view = kind
 			workspace.open_view_id = resource_id
 			workspace.open_view_from = from

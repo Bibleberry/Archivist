@@ -53,6 +53,15 @@ var known_contacts: Array[StringName] = []
 ## again on its own. Deferred and away = listed here with no visit record.
 var deferred_cases: Array[StringName] = []
 
+## Desk drawers that have become accessible (their authored unlock predicate held at a
+## progression checkpoint), in that order. Access is kept once gained, even if a flag
+## the predicate named later changes. Accessible is not opened.
+var unlocked_drawers: Array[StringName] = []
+## Accessible desk drawers the player has opened, in the order first opened. Opening a
+## drawer is discovering what is in it: its resources become available then, never
+## before, and nothing in a drawer is available unless the drawer is listed here.
+var opened_drawers: Array[StringName] = []
+
 ## Expected at the office: the visitor will come (an initial consultation when the
 ## case is not yet received, a requested return when it is open). Their arrival is
 ## presented only at the desk.

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "library_demo_office",
-  "content_version": "demo-6",
+  "content_version": "demo-7",
   "books": [
     {"id": "book_demo_handling_old_books", "path": "res://content/books/book_demo_handling_old_books.json"},
     {"id": "book_demo_reading_old_maps", "path": "res://content/books/book_demo_reading_old_maps.json"},
@@ -11,7 +11,8 @@
     {"id": "book_demo_professor_letter", "path": "res://content/books/book_demo_professor_letter.json"},
     {"id": "book_demo_herodian_handbook", "path": "res://content/books/book_demo_herodian_handbook.json"},
     {"id": "book_demo_valley_marks", "path": "res://content/books/book_demo_valley_marks.json"},
-    {"id": "book_asv_1901", "path": "res://content/books/book_asv_1901.json"}
+    {"id": "book_asv_1901", "path": "res://content/books/book_asv_1901.json"},
+    {"id": "book_demo_office_notice", "path": "res://content/books/book_demo_office_notice.json"}
   ],
   "maps": [
     {"id": "map_demo_valley", "path": "res://content/maps/map_demo_valley.json"},
@@ -19,7 +20,8 @@
   ],
   "artifacts": [
     {"id": "artifact_demo_mounted_photograph", "path": "res://content/artifacts/artifact_demo_mounted_photograph.json"},
-    {"id": "artifact_demo_wooden_token", "path": "res://content/artifacts/artifact_demo_wooden_token.json"}
+    {"id": "artifact_demo_wooden_token", "path": "res://content/artifacts/artifact_demo_wooden_token.json"},
+    {"id": "artifact_demo_pen_wiper", "path": "res://content/artifacts/artifact_demo_pen_wiper.json"}
   ],
   "characters": [
     {"id": "char_demo_edith_carrow", "path": "res://content/characters/char_demo_edith_carrow.json"},
@@ -33,6 +35,7 @@
     {"id": "case_demo_road_from_egypt", "path": "res://content/cases/case_demo_road_from_egypt.json"},
     {"id": "case_demo_grandmothers_token", "path": "res://content/cases/case_demo_grandmothers_token.json"}
   ],
+  "desk": {"id": "desk_demo_professor", "path": "res://content/desk/desk_demo_professor.json"},
   "events": [
     {"id": "event_demo_day_3_post", "path": "res://content/events/event_demo_day_3_post.json"},
     {"id": "event_demo_day_5_parcel", "path": "res://content/events/event_demo_day_5_parcel.json"}

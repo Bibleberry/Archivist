@@ -86,6 +86,8 @@ func _run() -> void:
 	await completed.run()
 	var comparison := ComparisonTests.new(self)
 	await comparison.run()
+	var drawers := DeskDrawerTests.new(self)
+	await drawers.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)
@@ -184,7 +186,7 @@ func _test_touch_emulation_setting() -> void:
 func _test_library_loads() -> void:
 	var library := LibraryLoader.load_file(LIBRARY)
 	_check(library.is_ok(), "demo library loads without errors: %s" % "; ".join(library.errors))
-	_check(library.books.size() == 9, "library lists nine books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks and the Bible")
+	_check(library.books.size() == 10, "library lists ten books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks, the Bible and the notice kept in a desk drawer")
 	var ids := {}
 	var titles := {}
 	for book in library.books:
@@ -196,7 +198,7 @@ func _test_library_loads() -> void:
 			_check(book.page_count() >= 2, "%s has readable pages" % book.id)
 	for original in [BOOK_A, BOOK_B, BOOK_C]:
 		_check(library.book(original).page_count() >= 3, "%s keeps at least three pages" % original)
-	_check(ids.size() == 9 and titles.size() == 9, "the library's books have distinct IDs and titles")
+	_check(ids.size() == 10 and titles.size() == 10, "the library's books have distinct IDs and titles")
 	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null
 		and library.book(BOOK_D) != null and library.book(LETTER) != null,
 		"books are indexed by their stable IDs, including the original demonstration book")
@@ -396,7 +398,7 @@ func _test_office_interactions() -> void:
 	_click(_centre(book.get_node("%MoveButton")))
 	await _frames(1)
 	_check(workspace.is_placing(), "Move selects the book for placement")
-	var target := workspace.get_global_rect().position + Vector2(300, 200)
+	var target := workspace.get_global_rect().position + Vector2(300, 160)
 	_click(target)
 	_check(not workspace.is_placing(), "tapping the desk finishes placement")
 	_check(_centre(book).distance_to(target) < 0.5, "the book is placed centred on the tapped spot")
@@ -509,7 +511,7 @@ func _test_shelf_and_multiple_books() -> void:
 	var a := office.book_object_for(BOOK_A)
 	var b := office.book_object_for(BOOK_B)
 	var c := office.book_object_for(BOOK_C)
-	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE], "office loads the library's books in manifest order")
+	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE, &"book_demo_office_notice"], "office loads the library's books in manifest order")
 	_check(office.available_book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, HANDBOOK, MARKS, BIBLE],
 		"the seven books available from the start (the Bible among them) are presented in order; the letter is not")
 	_check(a.visible and not b.visible and not c.visible and not office.book_object_for(BOOK_D).visible,
@@ -573,8 +575,8 @@ func _test_shelf_and_multiple_books() -> void:
 
 	# Moving one book never moves another.
 	var before := [a.position, b.position, c.position]
-	_drag(_centre(b) + Vector2(0, -40), Vector2(-30, 40))
-	_check(b.position.distance_to(before[1] + Vector2(-30, 40)) < 0.5, "a second book can be dragged")
+	_drag(_centre(b) + Vector2(0, -40), Vector2(-30, 20))
+	_check(b.position.distance_to(before[1] + Vector2(-30, 20)) < 0.5, "a second book can be dragged")
 	_check(a.position == before[0] and c.position == before[2], "dragging one book leaves the others in place")
 	before = [a.position, b.position, c.position]
 	_click(_centre(c.get_node("%MoveButton")))

@@ -1,6 +1,6 @@
 class_name InboxView
 extends OfficeSheet
-## The correspondence close-up: the letters kept in the tray beside the desk, and a
+## The correspondence close-up: the letters kept in the tray on the rear wall, and a
 ## note of any that are lying on the desk. A letter that has never been opened is
 ## marked "Unread" wherever it is; opening it is what reads it.
 ##

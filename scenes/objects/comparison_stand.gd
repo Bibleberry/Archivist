@@ -1,7 +1,7 @@
 class_name ComparisonStand
 extends Button
-## A reading stand on the side cabinet beside the desk, below the correspondence tray:
-## the way into the comparative workspace from the desk. Pressing it asks the office to
+## A reading stand on the low cabinet beside the desk, in the seated view: the way into
+## the comparative workspace from the desk. Pressing it asks the office to
 ## open the comparison as it was last left (or empty, to choose two sources). It holds
 ## nothing itself and never says what was compared. Drawn, not an asset (provisional);
 ## from a book, the Bible, an artifact or a map, "Compare" in that view does the same

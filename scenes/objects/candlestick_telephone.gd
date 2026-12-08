@@ -1,6 +1,7 @@
 class_name CandlestickTelephone
 extends Button
-## A placeholder late-1920s candlestick telephone on the side table beside the desk.
+## A placeholder late-1920s candlestick telephone on a small table against the rear
+## wall (Build 011; a provisional placement).
 ## Pressing it asks the office to open the telephone directory. Drawn, not an asset.
 
 const BLACK := Color(0.08, 0.08, 0.09)

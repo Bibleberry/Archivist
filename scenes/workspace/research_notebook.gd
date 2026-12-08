@@ -324,7 +324,8 @@ func _add_unheard(session: GameSession, case_id: StringName) -> void:
 		ProgressState.VISIT_SEATED:
 			where = "%s is seated across the desk." % visitor.name
 		_:
-			where = "When you have time to hear it, ask %s to come with the telephone beside the desk." % visitor.name
+			where = "When you have time to hear it, ask %s to come with the telephone %s." % [visitor.name,
+				OfficeRoom.place_of(WorkspaceState.VIEW_TELEPHONE)]
 	_presence_labels[case_id] = _label(column, where, 20, Color(0.12, 0.25, 0.5))
 	_entries.add_child(HSeparator.new())
 
@@ -338,7 +339,8 @@ static func _presence(session: GameSession, case_id: StringName, visitor_name: S
 		ProgressState.VISIT_SEATED:
 			return "%s is seated across the desk." % visitor_name
 	if session.is_visitor_away(case_id):
-		return "%s has gone home. When you are ready to show your findings, ask them back with the telephone beside the desk." % visitor_name
+		return "%s has gone home. When you are ready to show your findings, ask them back with the telephone %s." % [visitor_name,
+			OfficeRoom.place_of(WorkspaceState.VIEW_TELEPHONE)]
 	return ""
 
 

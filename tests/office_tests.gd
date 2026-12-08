@@ -464,7 +464,16 @@ func _test_version3_validation() -> void:
 	}
 	for label: String in valid_views:
 		var mutated: Dictionary = JSON.parse_string(JSON.stringify(encoded))
-		mutated["workspace"]["open_view"] = valid_views[label]
+		var view: Dictionary = valid_views[label]
+		mutated["workspace"]["open_view"] = view
+		# Facing the wall where that view is reached (Build 011).
+		var required := OfficeRoom.facing_for(StringName(view["kind"]), StringName(view["from"]))
+		mutated["workspace"]["facing"] = String(OfficeRoom.DESK if required == OfficeRoom.ANY else required)
+		if required != OfficeRoom.DESK and required != OfficeRoom.ANY:
+			# Standing at a wall, nobody can be seated across the desk: Henry waits at the door.
+			for visit: Dictionary in mutated["progress"]["visits"]:
+				if visit["stage"] == String(ProgressState.VISIT_SEATED):
+					visit["stage"] = String(ProgressState.VISIT_AT_DOOR)
 		var result := SaveCodec.decode(mutated, _library)
 		t._check(result.is_ok(), "a save open at %s decodes: %s" % [label, "; ".join(result.errors)])
 
@@ -509,8 +518,8 @@ func _test_reachability_limitation() -> void:
 func _test_desk_is_unobstructed() -> void:
 	var office: HistorianOffice = await t._new_office()
 	var desk := office.workspace.get_global_rect()
-	for fixture: Control in [office.correspondence_tray, office.telephone, office.bookcase, office.door, office.calendar,
-			office.notebook_button, office.wall_map, office.office_window]:
+	for fixture: Control in [office.door, office.calendar, office.notebook_button, office.wall_map, office.office_window,
+			office.compare_stand, office.desk_front, office.turn_left_button, office.turn_right_button, office.turn_around_button]:
 		t._check(not office.workspace.is_ancestor_of(fixture) and not fixture.get_global_rect().grow(-0.5).intersects(desk),
 			"%s is outside the desktop" % fixture.name)
 	var book := office.book_object_for(HANDLING)
@@ -552,8 +561,8 @@ func _test_put_away_keeps_research() -> void:
 	daybook.put_away_requested.connect(func() -> void: put_presses[0] += 1)
 	t._touch(t._centre(daybook.put_away_button()), true)
 	t._touch(t._centre(daybook.put_away_button()), false)
-	t._check(put_presses[0] == 1 and not daybook.visible and not session.is_on_desk(DAYBOOK) and office.bookcase.has_focus(),
-		"a touch tap on Put away returns the book to the shelf exactly once")
+	t._check(put_presses[0] == 1 and not daybook.visible and not session.is_on_desk(DAYBOOK) and office.turn_left_button.has_focus()
+		and office.is_at_desk(), "a touch tap on Put away returns the book to the shelf exactly once; focus goes to the way there")
 	t._check(session.is_collected(EDITH, P_SPRING) and session.workspace.page_for(DAYBOOK) == P_SPRING,
 		"the evidence taken from it and its reading position are kept")
 	office.open_notebook()
@@ -562,6 +571,7 @@ func _test_put_away_keeps_research() -> void:
 	await t._free(office)
 	var again: HistorianOffice = await t._new_office(path)
 	t._check(not again.is_on_desk(DAYBOOK) and again.session.stored_resources(SHELF).has(DAYBOOK), "after a restart the book is still on the shelf")
+	await t.go_to(again, again.bookcase)
 	t._click(t._centre(again.bookcase))
 	await t._frames(2)
 	await t.click_visible(again.shelf_view.spine_for(DAYBOOK))
@@ -574,7 +584,7 @@ func _test_put_away_keeps_research() -> void:
 	await t._free(again)
 
 
-## Letters live in the tray beside the desk, at desktop and phone-landscape sizes.
+## Letters live in the tray on the rear wall, at desktop and phone-landscape sizes.
 func _test_tray_in_office(window_size: Vector2i) -> void:
 	t.root.size = window_size
 	var office: HistorianOffice = load(t.OFFICE_SCENE).instantiate()
@@ -588,6 +598,8 @@ func _test_tray_in_office(window_size: Vector2i) -> void:
 		office.calendar_view.advance_button().pressed.emit()
 		office.calendar_view.close()
 	var tray := office.correspondence_tray
+	t._check(office.turn_around_button.badge_text() == "New", "on day 3 the way to the rear wall says something new is there at %s" % window_size)
+	await t.go_to(office, tray)
 	t._check(t._inside(tray.get_global_rect(), screen) and tray.badge_text().contains("1 unread"),
 		"on day 3 the tray shows one unread letter at %s" % window_size)
 	var opens: Array[int] = [0]
@@ -609,13 +621,15 @@ func _test_tray_in_office(window_size: Vector2i) -> void:
 	await t._frames(1)
 	t._check(inbox.is_open() and not office.session.is_unread(LETTER) and inbox.letter_button(LETTER).text.begins_with("Unread") == false
 		and tray.badge_text().is_empty(), "back at the tray, the letter is read at %s" % window_size)
+	t._check(office.turn_around_button.badge_text().is_empty(), "with the letter read, the way to the rear wall is no longer marked at %s" % window_size)
 	await t.click_visible(inbox.take_button(LETTER))
 	var letter := office.book_object_for(LETTER)
+	t._check(office.is_at_desk(), "taking the letter brings the player back to the chair at %s" % window_size)
 	t._check(not inbox.is_open() and letter.visible and letter.is_letter and t._inside(letter.get_global_rect(), office.workspace.get_global_rect())
 		and office.shelf_view.spine_for(LETTER) == null, "taken out, it lies on the desk as a letter, never as a spine, at %s" % window_size)
 	t._click(t._to_window(t._centre(letter.put_away_button())))
-	t._check(not letter.visible and office.session.stored_resources(TRAY) == [LETTER] and tray.has_focus(),
-		"Put away returns it to the tray, not the shelf, at %s" % window_size)
+	t._check(not letter.visible and office.session.stored_resources(TRAY) == [LETTER] and office.turn_around_button.has_focus()
+		and office.is_at_desk(), "Put away returns it to the tray, not the shelf, at %s" % window_size)
 	t._check(office.bookcase.book_count() == 6, "the shelf never holds a letter at %s" % window_size)
 	await t._free(office)
 
@@ -628,6 +642,8 @@ func _test_view_return_context() -> void:
 		"a book opened on the desk returns to the desk")
 	office.reader.close()
 	t._check(office.is_at_desk() and office.book_object_for(HANDLING).has_focus(), "and focus comes back to it")
+	t._check(not office.open_shelf() and not office.open_telephone(), "from the chair the shelf and telephone are out of reach")
+	office.turn_to(OfficeRoom.LEFT)
 	office.open_shelf()
 	await t._frames(1)
 	t._check(not office.open_book(LETTER, WorkspaceState.VIEW_SHELF) and not office.open_book(HANDLING, WorkspaceState.VIEW_INBOX),
@@ -637,13 +653,18 @@ func _test_view_return_context() -> void:
 	t._key(KEY_ESCAPE)
 	t._check(office.shelf_view.is_open() and office.session.workspace.open_view == WorkspaceState.VIEW_SHELF, "Escape in the reader returns to the shelf")
 	t._key(KEY_ESCAPE)
-	t._check(office.is_at_desk() and office.session.workspace.open_view == &"", "a second Escape returns to the desk")
+	t._check(office.facing() == OfficeRoom.LEFT and office.session.workspace.open_view == &"" and office.bookcase.has_focus(),
+		"a second Escape returns to the wall the shelf stands against")
+	t._key(KEY_ESCAPE)
+	t._check(office.is_at_desk(), "a third returns to the chair")
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	await t._frames(1)
 	t._check(office.telephone_view.displayed_text().contains(TelephoneView.EMPTY_TEXT) and office.telephone_view.request_button(EDITH) == null,
 		"before anyone has left their details the directory is empty: no cast list in advance")
 	t._click(t._centre(office.telephone_view.close_button()))
-	t._check(office.is_at_desk() and office.telephone.has_focus(), "the telephone close-up returns to the desk")
+	t._check(office.facing() == OfficeRoom.REAR and not office.is_modal_open() and office.telephone.has_focus(),
+		"the telephone close-up returns to the rear wall")
 	await t._free(office)
 
 
@@ -656,15 +677,20 @@ func _test_arrivals_wait_for_the_desk() -> void:
 	var openers := {
 		"a book": func() -> bool: return office.open_book(HANDLING),
 		"the map": office.open_map,
-		"the shelf": office.open_shelf,
-		"the tray": office.open_inbox,
-		"the telephone": office.open_telephone,
+		"the left wall": func() -> bool: return office.turn_to(OfficeRoom.LEFT),
+		"the shelf": func() -> bool: return office.turn_to(OfficeRoom.LEFT) and office.open_shelf(),
+		"the tray": func() -> bool: return office.turn_to(OfficeRoom.REAR) and office.open_inbox(),
+		"the telephone": func() -> bool: return office.turn_to(OfficeRoom.REAR) and office.open_telephone(),
+		"the right wall": func() -> bool: return office.turn_to(OfficeRoom.RIGHT),
 		"the notebook": office.open_notebook,
 		"the calendar": office.open_calendar,
 	}
 	var closers := {
-		"a book": office.reader.close, "the map": office.map_view.close, "the shelf": office.shelf_view.close,
-		"the tray": office.inbox_view.close, "the telephone": office.telephone_view.close,
+		"a book": office.reader.close, "the map": office.map_view.close,
+		"the left wall": office.return_to_chair, "the right wall": office.return_to_chair,
+		"the shelf": func() -> void: office.shelf_view.close(); office.return_to_chair(),
+		"the tray": func() -> void: office.inbox_view.close(); office.return_to_chair(),
+		"the telephone": func() -> void: office.telephone_view.close(); office.return_to_chair(),
 		"the notebook": office.notebook.close, "the calendar": office.calendar_view.close,
 	}
 	var started: Array[StringName] = []
@@ -679,7 +705,9 @@ func _test_arrivals_wait_for_the_desk() -> void:
 			t._check(not arrivals.is_presenting(), "nothing begins while %s is open" % label)
 		(closers[label] as Callable).call()
 		await t._frames(1)
-		arrivals.advance(0.5)
+		# Each interruption after the pass keeps the full wait still to come; a short
+		# step at the desk each time stays well inside it.
+		arrivals.advance(0.25)
 		t._check(office.office_window.is_passer_visible() == first and arrivals.current_arrival() == EDITH,
 			("back at the desk, the profile passes the window (after %s)" if first
 				else "back at the desk (after %s), the profile already seen does not pass again") % label)
@@ -741,6 +769,7 @@ func _test_duplicate_input_in_consultations() -> void:
 	t._check(session.progress.received_cases == [EDITH] and session.known_contacts() == [EDITH_VISITOR] and office.visitor_view.mode == VisitorView.Mode.DEPARTING,
 		"a touch and a click on Take on receive the inquiry once")
 	office.visitor_view.close()
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	await t._frames(1)
 	var call := office.telephone_view.request_button(EDITH)
@@ -750,6 +779,7 @@ func _test_duplicate_input_in_consultations() -> void:
 	t._check(session.expected_arrivals() == [EDITH] and office.telephone_view.confirmation_text().contains("Edith Carrow"),
 		"a double press on the call queues one return")
 	office.telephone_view.close()
+	office.return_to_chair()
 	await t.arrive_all(office)
 	await t.answer_and_invite(office, EDITH)
 	var present_spot: Vector2 = t._centre(office.visitor_view.primary_button())
@@ -799,6 +829,7 @@ func _test_restarts_in_office() -> void:
 	office = await t._new_office(path)
 	t._check(office.session.is_visitor_away(EDITH) and office.session.progress.received_cases == [EDITH] and not office.visitor_view.is_open()
 		and office.session.known_contacts() == [EDITH_VISITOR], "restarted after receipt: she is at home, received once, contact kept")
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	await t._frames(1)
 	office.telephone_view.request_button(EDITH).pressed.emit()
@@ -806,8 +837,13 @@ func _test_restarts_in_office() -> void:
 
 	office = await t._new_office(path)
 	t._check(office.session.expected_arrivals() == [EDITH] and office.telephone_view.is_open()
-		and office.telephone_view.request_button(EDITH) == null, "restarted after the call: she is expected, once, at the telephone")
+		and office.telephone_view.request_button(EDITH) == null and office.facing() == OfficeRoom.REAR,
+		"restarted after the call: she is expected, once, at the telephone on the rear wall")
 	office.telephone_view.close()
+	t._check(office.facing() == OfficeRoom.REAR and office.rear_wall.is_visible_in_tree(), "closing the telephone leaves the player at the rear wall")
+	t._check(office.arrivals.advance(1000.0) == &"" and office.session.visit_stage(EDITH) == ProgressState.VISIT_ARRIVING,
+		"away from the chair she does not arrive")
+	office.return_to_chair()
 	await t.arrive_all(office)
 	await t.answer_and_invite(office, EDITH)
 	t._click(t._centre(office.visitor_view.secondary_button()))
@@ -868,11 +904,13 @@ func _test_build004_saves_in_office() -> void:
 	t._check(office.autosaver.write_count == 1 and FileAccess.get_md5(office.save_store.backup_path) == v2_hash
 		and office.save_store.load_slot().decoded.migrated_from == 0, "the first save writes version 3 and keeps the Build 004 file as the backup")
 	t._check(office.is_on_desk(LETTER) and office.is_marked_new(LETTER), "the letter that was on the desk is still there, unread")
+	office.turn_to(OfficeRoom.REAR)
 	office.open_telephone()
 	await t._frames(1)
 	t._check(office.telephone_view.request_button(EDITH) != null and office.telephone_view.request_button(HENRY) != null,
 		"both visitors can be telephoned")
 	office.telephone_view.close()
+	office.return_to_chair()
 	await t._free(office)
 
 	_write_text(path, FileAccess.get_file_as_string(BUILD004_RESOLVED))

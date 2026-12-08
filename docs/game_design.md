@@ -70,6 +70,18 @@ The normal home view is composed as though the player were seated at the profess
 
 The office consists of interconnected, interactive fixed-perspective views. Selecting a bookshelf opens its own close-up frame; selecting a book opens the reading view. The same principle applies to other inspectable parts of the office. Navigation changes the view rather than depicting the intern walking, moving a free camera or simulating travel through physical space. Provide a clear way to return to the originating view and ultimately the desk; preserve useful research context across transitions. The precise compositions, transitions and controls remain subject to prototyping and mobile readability testing.
 
+**As implemented (Build 011, provisional).** The office is one room seen from four fixed perspectives. The seated view, facing the desk, the window and the door, is home, and is the only view facing forward: there is no separate standing view of the same wall. From the chair the intern can turn to the left wall, the right wall, or turn around to the rear wall; from a wall, turn a quarter further either way or go straight back to the chair. Modest tabs at the side edges of the screen, each named for where it leads, do the turning; they stay off the desk, and the left edge always turns left, so the way back is always the opposite tab. Turning is quick (a short slide in the direction of the turn), moves nothing and takes no time. The storage fixtures stand against the walls: the bookshelf on the left, the correspondence tray and the telephone at the rear, the specimen cabinet on the right. The window, door, visitor's chair, calendar, notebook, wall map, reading stand and desk drawers are in the seated view. Each fixture still opens its ordinary close-up, which returns to the wall it was opened from; taking something to the desk brings the intern back to the chair with it, and putting something away from the desk sends it home without getting up. Visitors belong to the seated view: an arrival waits while the intern stands at a wall (without its figure passing the window again), and with someone seated across the desk the intern stays in the chair. The walls' compositions are drawn placeholders, and which fixture stands on which wall is a test arrangement for playtesting, not an approved floor plan.
+
+**Agreed direction, not implemented.** These were agreed in the Build 011 issue and are recorded here so later builds keep to them; none of it exists yet.
+
+- The seated view will show the actual items lying on the desk in perspective, as part of the room.
+- A separate overhead **working board** will be where items are arranged and used; it is reached from the seated view, not a second desk.
+- There is one authoritative arrangement of the desk: the perspective view and the working board show the same items in the same order and relative places, never two separate layouts.
+- Items stack deterministically: a dropped item snaps onto or beside what is under it by simple rules (no physics simulation, no settling, nothing sliding off).
+- Every movable item is either in its one home (a shelf, a tray, a cabinet, a drawer) or on the desktop. There is no inventory and no carried hand.
+- Incoming letters and parcels will arrive in a **drop box** by the door, from which the intern takes them to their homes or to the desk.
+- Navigation controls are never placed on the usable workspace; the working area is the player's.
+
 ### Atmosphere & Tactility
 
 The office should feel alive through the accumulation of small, grounded details (illustrative, not a required first-release asset list):
@@ -110,11 +122,11 @@ Rather than building dozens of locations, we invest deeply in **one evolving env
 | **Card Catalog** | Searchable index of the library's accumulated knowledge. | 
 | **Filing Cabinet** | Archived records and notes from previous investigations. | 
 | **Display Cabinet** | Physical archaeological artifacts (coins, pottery shards, inscriptions). | 
-| **Specimen Cabinet** | Beside the desk: a small glass-fronted cabinet where photographs and objects are kept, and where new ones are put when they arrive (Build 008; a first, minimal form of the display cabinet). |
+| **Specimen Cabinet** | On the right wall (Build 011; provisional): a glass-fronted cabinet where photographs and objects are kept, and where new ones are put when they arrive (Build 008; a first, minimal form of the display cabinet). |
 | **Calendar** | Tracks narrative progression, appointments, and incoming shipments. | 
 | **Office Door & Mail Slot** | Brings the outside world in via visitors, letters, and telegrams. | 
-| **Correspondence Tray** | Beside the desk, not on it: where letters wait, read or unread, until taken to the desk. | 
-| **Candlestick Telephone** | Beside the desk: a directory of the contacts visitors have left, used to ask them back. People with an inquiry still under way are listed first. | 
+| **Correspondence Tray** | On the rear wall (Build 011; provisional), not on the desk: where letters wait, read or unread, until taken to the desk. | 
+| **Candlestick Telephone** | On the rear wall (Build 011; provisional): a directory of the contacts visitors have left, used to ask them back. People with an inquiry still under way are listed first. | 
 | **Window** | Shows the world outside; a visitor's profile passes it before they knock. | 
 
 ### The Bible on the Shelf
@@ -141,7 +153,7 @@ The workspace offers only what the intern already has, listed plainly by title. 
 
 ### A Working Desk, Not a Display
 
-The desktop belongs to the player's research. Nothing fixed occupies it: no navigation hotspot, tray, telephone, lamp or decorative stationery may cover or intercept the usable surface. Fixed things (shelf, tray, telephone, calendar, window, door) stand around it, and their placement is provisional, to be rearranged with final artwork. Books, letters, photographs and objects can be laid anywhere on the desk, stacked, moved, and put back in their home storage (the bookshelf, the correspondence tray or the specimen cabinet) with an explicit action that works with touch; dragging is an extra. Putting something away never loses what was learned from it. Whether a letter has been read is a fact about the letter, not about where it lies.
+The desktop belongs to the player's research. Nothing fixed occupies it: no navigation hotspot, tray, telephone, lamp or decorative stationery may cover or intercept the usable surface. Fixed things (shelf, tray, telephone, calendar, window, door) stand around it or against the other walls of the room, and their placement is provisional, to be rearranged with final artwork. The ways to turn to the other walls are at the screen's edges, never on the desk. Books, letters, photographs and objects can be laid anywhere on the desk, stacked, moved, and put back in their home storage (the bookshelf, the correspondence tray or the specimen cabinet) with an explicit action that works with touch; dragging is an extra. Putting something away never loses what was learned from it. Whether a letter has been read is a fact about the letter, not about where it lies.
 
 ### Visitors, Consultations and the Telephone
 

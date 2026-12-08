@@ -626,7 +626,7 @@ func _test_calendar_in_office() -> void:
 	t._touch(t._centre(view.advance_button()), false)
 	await t._frames(1)
 	t._check(advances[0] == 1 and office.session.progress.day == 3, "a touch tap confirms exactly once")
-	t._check(view.text().contains("letter from the professor") and view.text().contains("tray beside the desk") and not office.is_on_desk(LETTER)
+	t._check(view.text().contains("letter from the professor") and view.text().contains("tray on the rear wall") and not office.is_on_desk(LETTER)
 		and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE) == [LETTER],
 		"day 3 says the post came and where the letter is: in the tray, not on the desk")
 	view.close()
@@ -692,6 +692,7 @@ func _test_two_visitors_in_office() -> void:
 	t._click(t._centre(view.close_button()))
 
 	# Henry was never received, but left a way to reach him: a first consultation.
+	await t.go_to(office, office.telephone)
 	t._click(t._centre(office.telephone))
 	await t._frames(1)
 	var phone := office.telephone_view
@@ -702,6 +703,8 @@ func _test_two_visitors_in_office() -> void:
 	t._check(session.visit_stage(HENRY) == ProgressState.VISIT_ARRIVING and not session.is_received(HENRY)
 		and session.request_visit(HENRY) == GameSession.ReturnRequest.ALREADY_EXPECTED, "the call makes an appointment, once; nothing is received")
 	t._click(t._centre(phone.close_button()))
+	await t._frames(1)
+	await t.back_to_chair(office)
 	await t.arrive_all(office)
 	await t.answer_and_invite(office, HENRY)
 	t._click(t._centre(view.primary_button()))
@@ -728,6 +731,7 @@ func _test_two_visitors_in_office() -> void:
 	notebook.close()
 
 	# The telephone: asking Henry back (twice: once is enough), then Edith.
+	await t.go_to(office, office.telephone)
 	t._click(t._centre(office.telephone))
 	await t._frames(1)
 	t._check(phone.is_open() and phone.request_button(EDITH) != null and phone.request_button(HENRY) != null,
@@ -741,6 +745,8 @@ func _test_two_visitors_in_office() -> void:
 	await t.click_visible(phone.request_button(EDITH))
 	t._click(t._centre(phone.close_button()))
 	t._check(session.expected_arrivals() == [HENRY, EDITH], "both are expected, in the order asked")
+	await t._frames(1)
+	await t.back_to_chair(office)
 	await t.arrive_all(office)
 	t._click(t._centre(office.door))
 	await t._frames(2)
@@ -818,7 +824,7 @@ func _test_switching_inquiries_in_office() -> void:
 	await t._frames(1)
 	t._check(session.is_resolved(EDITH) and session.is_open(HENRY) and session.findings(HENRY).evidence == [P_FAIR] and session.findings(HENRY).pin_id == MARKET,
 		"submitting to Edith resolves her inquiry and leaves Henry's findings untouched")
-	t._check(office.visitor_view.note_text().contains("left something for you") and office.visitor_view.note_text().contains("tray beside the desk"),
+	t._check(office.visitor_view.note_text().contains("left something for you") and office.visitor_view.note_text().contains("tray on the rear wall"),
 		"her letter is mentioned, with where to find it")
 	office.visitor_view.close()
 	await t._free(office)
@@ -835,6 +841,9 @@ func _test_letter_arrives_in_office() -> void:
 		and office.correspondence_tray.badge_text().contains("1 unread"), "on day 3 the letter is in the tray, unread, with no inquiry received")
 	t._check(office.is_marked_new(LETTER) and office.session.is_unread(LETTER) and not office.is_marked_new(DAYBOOK),
 		"the letter is unread; the starting books are not new")
+	t._check(office.turn_around_button.badge_text() == "New" and office.turn_left_button.badge_text().is_empty()
+		and office.turn_right_button.badge_text().is_empty(), "only the way to the rear wall says something new is there, not what")
+	await t.go_to(office, office.correspondence_tray)
 	t._click(t._centre(office.correspondence_tray))
 	await t._frames(1)
 	t._check(office.inbox_view.is_open() and office.inbox_view.letter_button(LETTER) != null

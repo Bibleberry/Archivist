@@ -522,6 +522,7 @@ func _test_free_reading(window_size: Vector2i) -> void:
 	await t._frames(1)
 	# From the shelf: back to the shelf.
 	await t.click_visible(cover.put_away_button())
+	await t.go_to(office, office.bookcase)
 	t._click(t._to_window(t._centre(office.bookcase)))
 	await t._frames(2)
 	await t.click_visible(office.spine_for(BIBLE))
@@ -549,6 +550,7 @@ func _test_selection_and_switching(window_size: Vector2i) -> void:
 	var live := office.session
 	t._check(office.save_notice_text().is_empty() and live.is_open(ARTHUR) and live.is_open(EDITH) and live.active_case_id() == ARTHUR,
 		"two open inquiries, research going to the Bible inquiry at %s" % window_size)
+	await t.go_to(office, office.bookcase)
 	t._click(t._to_window(t._centre(office.bookcase)))
 	await t._frames(2)
 	await t.click_visible(office.spine_for(BIBLE))
@@ -684,6 +686,7 @@ func _test_position_and_findings_survive_restart() -> void:
 	var path: String = t.save_slot("scripture_restart")
 	_write(path, session)
 	var office: HistorianOffice = await t._new_office(path)
+	await t.go_to(office, office.bookcase)
 	t._click(t._centre(office.bookcase))
 	await t._frames(2)
 	await t.click_visible(office.spine_for(BIBLE))
@@ -704,7 +707,7 @@ func _test_position_and_findings_survive_restart() -> void:
 		"the collected passage is kept and marked; a selection is not part of the save")
 	await t.click_visible(reader.close_button())
 	await t._frames(2)
-	t._check(again.shelf_view.is_open(), "closing it after the restart goes back to the shelf")
+	t._check(again.shelf_view.is_open() and again.facing() == OfficeRoom.LEFT, "closing it after the restart goes back to the shelf, on the left wall")
 	await t._free(again)
 
 

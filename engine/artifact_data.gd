@@ -14,7 +14,7 @@ const TYPE_PHOTOGRAPH := "photograph"
 const TYPE_ILLUSTRATION := "illustration"
 const TYPE_OBJECT := "object"
 const TYPES: PackedStringArray = [TYPE_PHOTOGRAPH, TYPE_ILLUSTRATION, TYPE_OBJECT]
-## The specimen cabinet beside the desk: where artifacts are kept and delivered.
+## The specimen cabinet (on the right wall since Build 011): where artifacts are kept and delivered.
 const STORAGE_CABINET := "specimen_cabinet"
 
 var id: StringName

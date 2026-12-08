@@ -134,6 +134,8 @@ func _test_second_inquiry_reasoning() -> void:
 		== InquiryValidator.Outcome.INCORRECT, "the market town, where the weight used to be kept, is not the answer")
 	var everything: Array = []
 	for book in _library.books:
+		if book.drawer != &"":
+			continue  # kept in a desk drawer (Build 010): not found, so not accessible here
 		for page in book.pages:
 			everything.append(page.id)
 	var all_available := available.duplicate()
@@ -1121,6 +1123,7 @@ func _fill_resources(library: LibraryLoader.Result) -> void:
 		library._index_book(book)
 	library.maps.append_array(_library.maps)
 	library.characters.append_array(_library.characters)
+	library.desk = _library.desk
 
 
 ## A library with the demo books, map and characters, and these cases and events.

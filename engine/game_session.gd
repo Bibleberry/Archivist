@@ -74,6 +74,16 @@ extends RefCounted
 ##   frames, a map's inspected pin); a source put in a pane starts where ordinary
 ##   reading left it. Collecting from a pane is the same explicit action, into the
 ##   selected inquiry. The pair is kept when the comparison closes.
+## - The desk (Build 010). Its drawers have stable IDs (content.desk). A drawer becomes
+##   accessible at the first checkpoint (session start, day advance, resolution) where
+##   its authored unlock predicate holds, and stays accessible; a drawer without one
+##   stays locked. Opening an accessible drawer is discovering its contents: the
+##   resources kept in it become available then, and never before, by any other route
+##   (no effect can unlock them, and nothing lists, offers or accepts them earlier).
+##   Opening records the drawer as opened; it changes no encounter, finding or
+##   inquiry. Once found, a drawer's resources are ordinary available resources: read,
+##   inspected, compared, collected, taken to the desk and put back in their own
+##   drawer, their one home.
 ## - Submitting evaluates that inquiry's own findings with InquiryValidator, and only
 ##   while its visitor is seated. Incorrect or rejected findings change nothing but
 ##   the visitor's presence. Resolution, the selected solution's connections and the
@@ -102,6 +112,8 @@ class DayChange:
 	var events: Array[EventData] = []
 	## Visitor cases that became expected at the office because of this advance.
 	var new_arrivals: Array[CaseData] = []
+	## Desk drawers that became accessible because of this advance.
+	var unlocked_drawers: Array[StringName] = []
 
 
 class Submission:
@@ -133,6 +145,8 @@ var workspace: WorkspaceState
 var initial_events: Array[EventData] = []
 ## Visitor cases that became expected while the session started.
 var initial_arrivals: Array[CaseData] = []
+## Desk drawers that became accessible while the session started.
+var initial_drawers: Array[StringName] = []
 
 
 func _init(library: LibraryLoader.Result, saved_progress: ProgressState = null, saved_workspace: WorkspaceState = null) -> void:
@@ -145,11 +159,20 @@ func _init(library: LibraryLoader.Result, saved_progress: ProgressState = null, 
 		progress.available_resources[resource_id] = true
 	initial_events = _process_events()
 	initial_arrivals = _expect_eligible_visitors()
+	initial_drawers = _unlock_drawers()
+	# A drawer already opened shows what is in it now: anything a content update put
+	# there is found with it (and is new, as it was never opened).
+	for drawer_id in progress.opened_drawers:
+		_discover(drawer_id)
 	_ensure_selection()
 	_lay_out_starting_desk()
 
 
 ## True when starting the session changed restored state, so it should be saved.
+## Drawers made accessible, and contents found in drawers already opened, are not such
+## changes: like a new default resource, they follow from the saved facts and the
+## content alone, so the next start derives them again; they are saved with the next
+## change. (Loading a save therefore never rewrites it by itself.)
 func started_with_changes() -> bool:
 	return not initial_events.is_empty() or not initial_arrivals.is_empty()
 
@@ -174,8 +197,9 @@ func is_unread(resource_id: StringName) -> bool:
 
 # --- Where resources are -----------------------------------------------------------
 
-## A book's, letter's or artifact's authored home storage (BookData.STORAGE_* or
-## ArtifactData.STORAGE_CABINET), or "" if unknown.
+## A book's, letter's or artifact's authored home storage (BookData.STORAGE_*,
+## ArtifactData.STORAGE_CABINET or DeskData.STORAGE), or "" if unknown. For a desk
+## drawer, home_drawer() names which.
 func home_storage(resource_id: StringName) -> String:
 	var book := content.book(resource_id)
 	if book:
@@ -314,6 +338,89 @@ func _first_desk_spot(resource_id: StringName) -> Vector2:
 			x = minf(0.98, x + 0.48 / maxf(1.0, columns - 1))
 		return Vector2(x, DESK_ROW if row == 0 else 0.95)
 	return Vector2(maxf(0.08, 0.78 - 0.28 * maxi(own_later, 0)), DESK_ROW)
+
+
+# --- The desk's drawers --------------------------------------------------------------
+
+## Whether this office has a desk with drawers to look at.
+func has_desk() -> bool:
+	return content.desk != null and not content.desk.drawers.is_empty()
+
+
+## The drawer a resource is kept in, or &"" when its home is elsewhere.
+func home_drawer(resource_id: StringName) -> StringName:
+	return content.drawer_of(resource_id)
+
+
+## Accessible: the drawer's unlock predicate has held at a checkpoint.
+func is_drawer_unlocked(drawer_id: StringName) -> bool:
+	return progress.unlocked_drawers.has(drawer_id)
+
+
+func is_drawer_opened(drawer_id: StringName) -> bool:
+	return progress.opened_drawers.has(drawer_id)
+
+
+## The player opens a desk drawer. A locked (or unknown) drawer refuses and nothing
+## changes: no contents are revealed. Opening an accessible drawer records it as
+## opened and makes the resources kept in it available (found), once; reopening
+## changes nothing. No encounter, finding or inquiry changes.
+func open_drawer(drawer_id: StringName) -> bool:
+	if content.desk == null or content.desk.drawer(drawer_id) == null or not is_drawer_unlocked(drawer_id):
+		return false
+	var dirty := false
+	if not progress.opened_drawers.has(drawer_id):
+		progress.opened_drawers.append(drawer_id)
+		dirty = true
+	if _discover(drawer_id):
+		dirty = true
+		availability_changed.emit()
+	if dirty:
+		changed.emit()
+	return true
+
+
+## What lies in an opened drawer now (found, and not on the desk), in manifest order.
+## Empty for a drawer that is locked or has not been opened: its contents are not
+## known yet.
+func drawer_contents(drawer_id: StringName) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	if not is_drawer_opened(drawer_id):
+		return ids
+	for resource_id in content.resources_in_drawer(drawer_id):
+		if is_available(resource_id) and not is_on_desk(resource_id):
+			ids.append(resource_id)
+	return ids
+
+
+## Resources from this drawer that are lying on the desk, in manifest order.
+func drawer_resources_on_desk(drawer_id: StringName) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for resource_id in content.resources_in_drawer(drawer_id):
+		if is_on_desk(resource_id):
+			ids.append(resource_id)
+	return ids
+
+
+## Makes a drawer's resources available. Returns true if any was not before.
+func _discover(drawer_id: StringName) -> bool:
+	var found := false
+	for resource_id in content.resources_in_drawer(drawer_id):
+		found = _mark(progress.available_resources, resource_id) or found
+	return found
+
+
+## Drawers whose unlock predicate holds now become accessible, in authored order.
+## Returns those that did. Accessible drawers stay so.
+func _unlock_drawers() -> Array[StringName]:
+	var unlocked: Array[StringName] = []
+	if content.desk == null:
+		return unlocked
+	for drawer in content.desk.drawers:
+		if drawer.unlock != null and not progress.unlocked_drawers.has(drawer.id) and drawer.unlock.holds(progress):
+			progress.unlocked_drawers.append(drawer.id)
+			unlocked.append(drawer.id)
+	return unlocked
 
 
 # --- Encounters and reading context ------------------------------------------------
@@ -1040,6 +1147,7 @@ func advance_day(from_day: int) -> DayChange:
 	change.day = progress.day
 	change.events = _process_events()
 	change.new_arrivals = _expect_eligible_visitors()
+	change.unlocked_drawers = _unlock_drawers()
 	changed.emit()
 	return change
 
@@ -1222,6 +1330,7 @@ func _apply_resolution(inquiry: CaseData, solution: CaseData.Solution) -> Array[
 		availability_changed.emit()
 	var events := _process_events()
 	_expect_eligible_visitors()
+	_unlock_drawers()
 	_ensure_selection()
 	changed.emit()
 	return events
@@ -1262,6 +1371,9 @@ func reveal_next_hint(case_id: StringName) -> String:
 ##   and so does an artifact opened at a collected face;
 ## - the notebook may return to the seated visitor's consultation;
 ## - the doorway shows a visitor at the door while nobody is seated;
+## - the desk drawers (and one opened drawer, which returns to them) are looked at
+##   while nobody is seated; a book or artifact read from a drawer returns to its
+##   own home drawer, which must have been opened;
 ## - the comparison is not open while a visitor is seated, and keeps the view it
 ##   returns to with it (see open_comparison_view);
 ## - every other view returns to the desk.
@@ -1269,7 +1381,8 @@ func set_open_view(kind: StringName, resource_id: StringName = &"", from: String
 	if not is_valid_view(kind, resource_id, from):
 		return false
 	if kind in [WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_NOTEBOOK, WorkspaceState.VIEW_SHELF,
-			WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE, WorkspaceState.VIEW_CABINET, WorkspaceState.VIEW_COMPARE]:
+			WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE, WorkspaceState.VIEW_CABINET, WorkspaceState.VIEW_COMPARE,
+			WorkspaceState.VIEW_DRAWERS]:
 		resource_id = &""
 	if kind == WorkspaceState.VIEW_COMPARE and workspace.open_view != kind:
 		return open_comparison_view()
@@ -1313,13 +1426,18 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 					or (from == WorkspaceState.VIEW_INBOX and book.storage == BookData.STORAGE_CORRESPONDENCE) \
 					or (from == WorkspaceState.VIEW_NOTEBOOK and book.is_scripture()):
 				return ""
+			if from == WorkspaceState.VIEW_DRAWER:
+				return _drawer_origin_problem(book.drawer, library, facts, seated)
 			return "a book returns to the desk or to its own storage (the Bible also to the notebook)"
 		WorkspaceState.VIEW_ARTIFACT:
 			if library.artifact(resource_id) == null or not facts.available_resources.has(resource_id):
 				return "not an available artifact"
-			if from in [WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_CABINET] \
+			if from == WorkspaceState.VIEW_NONE or (from == WorkspaceState.VIEW_CABINET \
+					and library.artifact(resource_id).storage == ArtifactData.STORAGE_CABINET) \
 					or (from == WorkspaceState.VIEW_NOTEBOOK and seated == &""):
 				return ""
+			if from == WorkspaceState.VIEW_DRAWER:
+				return _drawer_origin_problem(library.artifact(resource_id).drawer, library, facts, seated)
 			return "an artifact returns to the desk, the cabinet or the notebook (opened at the desk)"
 		WorkspaceState.VIEW_MAP:
 			if library.map(resource_id) == null or not facts.available_resources.has(resource_id):
@@ -1335,6 +1453,21 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 			if resource_id != &"":
 				return "the comparison has no ID"
 			return "" if from == WorkspaceState.VIEW_NONE else "the comparison keeps the view it returns to with it"
+		WorkspaceState.VIEW_DRAWERS:
+			if library.desk == null or library.desk.drawers.is_empty():
+				return "this office has no desk drawers"
+			if seated != &"":
+				return "the desk's drawers are not looked at while a visitor is seated"
+			return "" if from == WorkspaceState.VIEW_NONE else "the drawers return to the seated view"
+		WorkspaceState.VIEW_DRAWER:
+			var drawer := library.desk.drawer(resource_id) if library.desk else null
+			if drawer == null:
+				return "not a drawer of this desk"
+			if seated != &"":
+				return "the desk's drawers are not looked at while a visitor is seated"
+			if not facts.unlocked_drawers.has(resource_id) or not facts.opened_drawers.has(resource_id):
+				return "that drawer is not an accessible drawer that was opened"
+			return "" if from == WorkspaceState.VIEW_NONE else "an open drawer returns to the drawers"
 		WorkspaceState.VIEW_DOORWAY:
 			if resource_id == &"" or facts.visits.get(resource_id, &"") != VISIT_AT_DOOR:
 				return "no visitor with that inquiry is at the door"
@@ -1342,6 +1475,19 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 				return "the door is not answered while a visitor is seated"
 			return "" if from == WorkspaceState.VIEW_NONE else "the doorway returns to the desk"
 	return "unknown view"
+
+
+## Why a resource read "from" a drawer cannot return there, or "": it must be kept in
+## a drawer, that drawer opened (so it was found there), and nobody seated.
+static func _drawer_origin_problem(drawer_id: StringName, library: LibraryLoader.Result, facts: ProgressState,
+		seated: StringName) -> String:
+	if drawer_id == &"" or library.desk == null or library.desk.drawer(drawer_id) == null:
+		return "only a resource kept in a desk drawer returns to one"
+	if not facts.opened_drawers.has(drawer_id):
+		return "its drawer has not been opened"
+	if seated != &"":
+		return "the desk's drawers are not looked at while a visitor is seated"
+	return ""
 
 
 static func _mark(items: Dictionary, key: StringName) -> bool:

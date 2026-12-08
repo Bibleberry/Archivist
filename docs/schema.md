@@ -1,6 +1,6 @@
 # Archivist — Content Schema Specification
 
-> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5), characters (§6), cases (§7, a supported subset), one-shot events (§8) and the library manifest (§10) have loaders with validation in `engine/`. Availability predicates, explicit case unlocks, days and the shared effect vocabulary (§8) are implemented, as is the reachability check (§9.2). Scripture (§2, the complete 1901 ASV, Build 007) is implemented, and so are artifacts (§4: photographs, illustrations and objects with several authored views, Build 008), page illustrations with captions (§3) and the `identification` validation type (§7). Build 009 (the comparative workspace) adds no content fields: any book, letter, the Bible, artifact or map can be compared as authored.
+> **Status:** Foundational schema (v0.2); illustrative contract for the first playable slice. Books (§3), maps (§5), characters (§6), cases (§7, a supported subset), one-shot events (§8) and the library manifest (§10) have loaders with validation in `engine/`. Availability predicates, explicit case unlocks, days and the shared effect vocabulary (§8) are implemented, as is the reachability check (§9.2). Scripture (§2, the complete 1901 ASV, Build 007) is implemented, and so are artifacts (§4: photographs, illustrations and objects with several authored views, Build 008), page illustrations with captions (§3) and the `identification` validation type (§7). Build 009 (the comparative workspace) adds no content fields: any book, letter, the Bible, artifact or map can be compared as authored. Build 010 adds the desk (§11): drawers with authored access conditions, and the `desk_drawer` storage for books, letters and artifacts.
 >
 > **Format:** JSON (UTF-8)
 >
@@ -127,6 +127,8 @@ Implemented Scripture volume (Build 007): `type: "scripture_volume"` with `editi
 
 Implemented home storage (Build 005, `engine/book_loader.gd`): optional `storage` names where a resource is kept when it is not on the desk. `reference_book`, `field_journal` and `museum_catalog` are kept on the `"bookshelf"`; a `letter` in `"correspondence"` (the tray beside the desk); a `newspaper_clipping` on the bookshelf unless authored as correspondence. The first allowed storage is the default; any other combination is an error. `shelf_location: "desk"` means a resource available from the start begins on the desk; it is refused on a resource that arrives later (it is delivered to its storage) and correspondence takes no other `shelf_location`. A letter is never shown as a shelf spine. Letters keep the same reading, page and evidence contract as books.
 
+Desk drawers (Build 010): any paged type may instead be kept in a drawer of the professor's desk, with `"storage": "desk_drawer"` and `"drawer": "drawer_…"` naming exactly one drawer of the library's desk (§11). `drawer` is required with that storage and refused with any other. Such a resource is found by opening its drawer, so it cannot be `unlocked_by_default`, cannot have a `shelf_location`, and no effect may name it in `unlock_items`; it is put back in its own drawer. A drawer that is not on the desk is an error and the resource is not loaded.
+
 Implemented page illustrations (Build 008): a page's `illustration` is `null` or an imported Texture2D under `res://assets/` (rendered at high resolution and imported with mipmaps, so it can be enlarged), and an optional `caption` is its printed caption; a caption on a page without an illustration is an error. The reader shows the picture between the heading and the text, with the caption and a **Look closely** button that opens it in the same inspection view as artifacts (zoom, pan, fit). The illustration is part of its page: collecting the page collects what it shows, and looking at it closely records nothing of its own.
 
 ```json
@@ -176,7 +178,7 @@ An artifact is a flat visual document (`photograph`, `illustration`) or a physic
 
 - Required: `schema_version`, `id` (`artifact_`), `type` (`photograph`, `illustration` or `object`), a non-empty neutral `title`, and a non-empty `views` array. An `object` has at least two views: a thing held in the hand is seen from more than one side.
 - Optional player-facing text, all neutral: `description` (what is plainly visible), `origin` (how it came to the office). They must never name the identification.
-- `storage` is `"specimen_cabinet"` (the default and, in this build, the only storage for artifacts). `unlocked_by_default` as for books (§8); a later artifact arrives through `unlock_items` and goes to the cabinet.
+- `storage` is `"specimen_cabinet"` (the default) or, from Build 010, `"desk_drawer"` with a `drawer`, under the same rules as books (§3). `unlocked_by_default` as for books (§8); a later artifact arrives through `unlock_items` and goes to the cabinet.
 - Each view: `id` (`view_`), a neutral `label` naming the face ("Front", "Back"), `artwork` and `thumbnail` (each `null` for a placeholder or an imported Texture2D under `res://assets/`), and optional `transcription`: in-world writing on that face given as text (for example a pencilled note), not a description or an answer.
 - `authoring` is an optional object for the author's own records; it is validated as an object and never displayed. `provenance` and `tags` follow the book convention; the provenance should record the art's source and rights.
 - Any other field is an error and the artifact is not loaded, so unsupported ideas (hotspots, measurements, 3D) are never silently ignored.
@@ -418,4 +420,35 @@ An explicit list of the books, maps, artifacts, characters, cases and events pre
 - `artifacts` (Build 008), `characters`, `cases` and `events` are optional lists in the same form. Artifact order is cabinet order. Event order is processing order (§8). `content_version` is an optional string recorded in saves; the library `id` must match a save's `library_id` for the save to load.
 - `unlocked_by_default` is honoured (§8). Several maps may be listed (Build 007): the wall shows the one last looked at (at first, the first available), and the map view offers "Next map".
 - At most one `scripture_volume` (§2, §3); a second is reported and not loaded.
+- `desk` (Build 010) is an optional single entry `{"id": "desk_…", "path": "res://…json"}` (§11), loaded before the books so their drawers can be checked.
 - Cross-file checks: page IDs are unique across all books (a later book reusing one is not loaded), and view IDs across all artifacts (likewise); a case's visitor, evidence pages, views and Scripture passages, competing evidence (which need the library's Bible), map and pin, and the items, cases and resolved cases named by its predicate and effects must exist (otherwise the case is not loaded); the same applies to an event's predicate and effects; the reachability check (§9) then reports anything that can never become available, eligible, solvable or happen.
+
+## 11. The Desk (`content/desk/`, Build 010)
+
+> **Provisional.** The construction of the desk, which drawers open, what they hold and when, and their look are placeholder test choices for the public demonstration, not narrative decisions.
+
+The professor's desk seen from the player's side: drawers with stable logical IDs, their arrangement, and when each becomes accessible. What each drawer holds is authored on the resources (`storage: "desk_drawer"`, `drawer`, §3 and §4), never on the drawer, so an item has exactly one home.
+
+```json
+{
+  "schema_version": 1,
+  "id": "desk_demo_professor",
+  "title": "The professor's desk",
+  "drawers": [
+    {"id": "drawer_demo_left_1", "label": "Left pedestal, first thin drawer", "bank": "left", "size": "thin"},
+    {"id": "drawer_demo_centre", "label": "Centre drawer", "bank": "centre", "size": "thin", "unlock": {}},
+    {"id": "drawer_demo_right_1", "label": "Right pedestal, first thin drawer", "bank": "right", "size": "thin", "unlock": {}}
+  ],
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"},
+  "tags": ["demo", "desk"]
+}
+```
+
+As implemented (`engine/desk_loader.gd`; any other field is an error):
+
+- `id` (`desk_…`) and `title` are required; `provenance` and `tags` follow the book convention.
+- `drawers` is a non-empty array. Each drawer has a unique `id` (`drawer_…`, stable and independent of art or coordinates), a non-empty `label` (what the player is told, for example when it is locked), a `bank` (`left`, `right` or `centre`) and a `size` (`thin`, `medium` or `large`; presentation draws them in the ratio 1 : 1.55 : 2.2). A pedestal holds at most six drawers and the centre one. A bank's drawers are listed from the top.
+- `unlock` is optional: an availability predicate (§8: `min_day`, `required_resolved_cases`, `required_flags`). It is evaluated at the same checkpoints as events (session start, after a day advance, inside a resolution); once it holds the drawer is accessible for the rest of the game, even if a flag later changes. `{}` means accessible from the start. Without `unlock` the drawer stays locked in this content. An unknown case in `required_resolved_cases` is reported and the drawer stays locked.
+- Opening an accessible drawer for the first time finds (makes available) every resource kept in it. Before that nothing in it is listed, offered for comparison or accepted as evidence. Finding is not collecting: nothing is added to an inquiry's findings. An empty drawer is valid.
+- The reachability check (§9.2) follows drawers: a drawer whose condition never holds, and any resource kept in it (or in a drawer with no `unlock`), is reported.
+- Keys, lock picking, hidden compartments and clue chains are not part of this format.

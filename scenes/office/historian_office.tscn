@@ -23,6 +23,7 @@
 [ext_resource type="Script" path="res://scenes/objects/visitor_chair.gd" id="19_chair"]
 [ext_resource type="Script" path="res://scenes/visitors/doorway_view.gd" id="20_doorway"]
 [ext_resource type="Script" path="res://scenes/objects/comparison_stand.gd" id="22_stand"]
+[ext_resource type="Script" path="res://scenes/objects/desk_front.gd" id="23_desk_front"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_diag"]
 content_margin_left = 24.0
@@ -210,6 +211,18 @@ anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(0.29, 0.18, 0.1, 1)
 
+[node name="DeskEdge" type="ColorRect" parent="Environment"]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.135
+anchor_top = 1.0
+anchor_right = 0.865
+anchor_bottom = 1.0
+offset_top = -64.0
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.25, 0.15, 0.08, 1)
+
 [node name="OfficeObjects" type="Control" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
@@ -313,6 +326,22 @@ anchor_right = 0.122
 anchor_bottom = 0.995
 script = ExtResource("22_stand")
 
+[node name="DeskFront" type="Button" parent="OfficeObjects"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -140.0
+offset_top = -62.0
+offset_right = 140.0
+offset_bottom = -2.0
+grow_horizontal = 2
+grow_vertical = 0
+script = ExtResource("23_desk_front")
+
 [node name="Workspace" parent="." instance=ExtResource("3_desk")]
 unique_name_in_owner = true
 layout_mode = 1
@@ -323,7 +352,7 @@ anchor_right = 0.865
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 0.0
-offset_bottom = 0.0
+offset_bottom = -64.0
 
 [node name="SaveStatus" type="Label" parent="."]
 unique_name_in_owner = true
@@ -334,8 +363,8 @@ anchor_left = 0.2
 anchor_top = 1.0
 anchor_right = 0.8
 anchor_bottom = 1.0
-offset_top = -60.0
-offset_bottom = -10.0
+offset_top = -128.0
+offset_bottom = -74.0
 grow_vertical = 0
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.7, 1)

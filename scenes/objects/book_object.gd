@@ -2,8 +2,9 @@ class_name BookObject
 extends DeskObject
 ## A closed book, or a folded letter, lying on the desk. Tap/click opens it (via
 ## `activated`); drag it to move it, or press its Move control and then tap a spot on
-## the desk. "Put away" returns it to its home storage (the bookshelf, or the
-## correspondence tray for a letter), the accessible alternative to any gesture.
+## the desk. "Put away" returns it to its home storage (the bookshelf, the
+## correspondence tray for a letter, or the desk drawer it was found in), the
+## accessible alternative to any gesture.
 ##
 ## Books are drawn as cloth covers; correspondence as a sheet of paper, never as a
 ## book. The object presents only what it is given; the office applies requests.
@@ -28,6 +29,8 @@ const SCRIPTURE_STYLE_INDEX := -1
 
 var is_letter := false
 var _title := ""
+## Where "Put away" returns it, for its accessible name.
+var _home := "on the bookshelf"
 var _new_tag: Label
 
 @onready var _cover: Panel = %Cover
@@ -72,7 +75,10 @@ func put_away_button() -> Button:
 func set_book(book: BookData, style_index := 0) -> void:
 	content_id = book.id
 	_title = book.title
-	is_letter = book.is_correspondence()
+	# A letter kept in a desk drawer is still a sheet of paper, not a book.
+	is_letter = book.is_correspondence() or book.type == "letter"
+	_home = "in the correspondence tray" if book.is_correspondence() else (
+		"in its desk drawer" if book.storage == DeskData.STORAGE else "on the bookshelf")
 	# The Bible's cover is lettered as such; its full title is in its accessible name.
 	_title_label.text = "HOLY\nBIBLE" if book.is_scripture() else book.title
 	var style: Dictionary = LETTER_STYLE if is_letter else cover_style(style_index)
@@ -107,5 +113,4 @@ func _update_names() -> void:
 	var new := is_new()
 	accessibility_name = ("Open %s (%s)" % [_title, "unread" if is_letter else "new, not opened yet"]) if new else "Open %s" % _title
 	_move_button.accessibility_name = "Move %s" % _title
-	_put_away_button.accessibility_name = "Put %s back %s" % [_title,
-		"in the correspondence tray" if is_letter else "on the bookshelf"]
+	_put_away_button.accessibility_name = "Put %s back %s" % [_title, _home]

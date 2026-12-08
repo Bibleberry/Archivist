@@ -23,6 +23,10 @@ extends RefCounted
 ##   Bible in the library, and every passage it requires must exist in the edition
 ##   and have text (the edition omits a few verses). Pages' linked_scripture must
 ##   resolve too when there is a Bible;
+## - the desk (schema §11, optional, one): a book or artifact kept in a desk drawer
+##   must name a drawer of the library's desk (otherwise it is not loaded); nothing
+##   may unlock a drawer's contents by an effect (they are found by opening the
+##   drawer), and a drawer's unlock predicate may only require cases in the library;
 ## - reachability (schema §9): ProgressionCheck simulates days, events and case
 ##   resolutions to report resources, cases and events that can never be reached,
 ##   and cases none of whose solutions can be accessible before they are resolved.
@@ -44,6 +48,8 @@ class Result:
 	var errors: PackedStringArray = []
 	## The library's Bible (a scripture volume), or &"" when it has none.
 	var scripture_volume_id: StringName = &""
+	## The professor's desk and its drawers, or null when the library has none.
+	var desk: DeskData
 	var _page_books: Dictionary[StringName, StringName] = {}
 	var _view_artifacts: Dictionary[StringName, StringName] = {}
 
@@ -75,6 +81,26 @@ class Result:
 	func view(view_id: StringName) -> ArtifactView:
 		var holder := artifact(artifact_of_view(view_id))
 		return holder.view(view_id) if holder else null
+
+	## The desk drawer a book, letter or artifact is kept in, or &"" if it is kept elsewhere.
+	func drawer_of(resource_id: StringName) -> StringName:
+		var holder_book := book(resource_id)
+		if holder_book:
+			return holder_book.drawer
+		var holder_artifact := artifact(resource_id)
+		return holder_artifact.drawer if holder_artifact else &""
+
+	## Books and letters, then artifacts, kept in this desk drawer (available or not),
+	## each in manifest order.
+	func resources_in_drawer(drawer_id: StringName) -> Array[StringName]:
+		var ids: Array[StringName] = []
+		for candidate in books:
+			if candidate.drawer == drawer_id and drawer_id != &"":
+				ids.append(candidate.id)
+		for candidate in artifacts:
+			if candidate.drawer == drawer_id and drawer_id != &"":
+				ids.append(candidate.id)
+		return ids
 
 	## A resource that lies on the desk or in a storage: a book, letter or artifact.
 	func is_desk_resource(resource_id: StringName) -> bool:
@@ -203,7 +229,17 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	var character_entries := _entries(data, "characters", "char", errors, true)
 	var case_entries := _entries(data, "cases", "case", errors, true)
 	var event_entries := _entries(data, "events", "event", errors, true)
+	var desk_entry := _desk_entry(data, errors)
 	result.errors.append_array(ContentChecks.prefixed(source, errors))
+
+	if desk_entry:
+		var loaded_desk := DeskLoader.load_file(desk_entry.path)
+		if not loaded_desk.is_ok():
+			result.errors.append_array(loaded_desk.errors)
+		elif loaded_desk.desk.id != desk_entry.id:
+			result.errors.append(_mismatch(source, "desk", desk_entry, loaded_desk.desk.id))
+		else:
+			result.desk = loaded_desk.desk
 
 	for entry in book_entries:
 		var loaded := BookLoader.load_file(entry.path)
@@ -211,6 +247,8 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			result.errors.append_array(loaded.errors)
 		elif loaded.book.id != entry.id:
 			result.errors.append(_mismatch(source, "book", entry, loaded.book.id))
+		elif not _check_drawer_home(result, loaded.book.source_path, loaded.book.drawer):
+			pass
 		elif loaded.book.is_scripture() and result.scripture_volume_id != &"":
 			result.errors.append("%s: the library already has a Bible (%s); this build keeps one, so %s was not loaded." % [
 				source, result.scripture_volume_id, loaded.book.id])
@@ -234,6 +272,8 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			result.errors.append_array(loaded.errors)
 		elif loaded.artifact.id != entry.id:
 			result.errors.append(_mismatch(source, "artifact", entry, loaded.artifact.id))
+		elif not _check_drawer_home(result, loaded.artifact.source_path, loaded.artifact.drawer):
+			pass
 		elif _check_unique_views(result, loaded.artifact):
 			result.artifacts.append(loaded.artifact)
 			result._index_artifact(loaded.artifact)
@@ -263,6 +303,7 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			result.errors.append(_mismatch(source, "event", entry, loaded.event.id))
 		else:
 			_check_event(result, loaded.event, case_entries)
+	_check_drawer_unlocks(result, case_entries)
 	result.errors.append_array(ProgressionCheck.run(result))
 	return result
 
@@ -339,6 +380,52 @@ static func _entries(data: Dictionary, key: String, prefix: String, errors: Pack
 			entry.path = path
 			entries.append(entry)
 	return entries
+
+
+## The optional `desk` entry: one {"id", "path"} object (a library has at most one desk).
+static func _desk_entry(data: Dictionary, errors: PackedStringArray) -> _Entry:
+	var raw: Variant = data.get("desk")
+	if raw == null:
+		return null
+	var valid: bool = raw is Dictionary and ContentChecks.check_id(raw.get("id"), "desk", "desk.id", errors)
+	var path: Variant = raw.get("path") if raw is Dictionary else null
+	if not (path is String and (path as String).begins_with("res://") and (path as String).ends_with(".json")):
+		errors.append("desk must be an {\"id\", \"path\"} object with a res:// path to a .json file (found %s)." % ContentChecks.describe(raw))
+		valid = false
+	if not valid:
+		return null
+	var entry := _Entry.new()
+	entry.id = StringName(raw["id"])
+	entry.path = path
+	return entry
+
+
+## A resource kept in a desk drawer must name a drawer of the library's desk.
+static func _check_drawer_home(result: Result, source_path: String, drawer_id: StringName) -> bool:
+	if drawer_id == &"" or (result.desk and result.desk.drawer(drawer_id) != null):
+		return true
+	result.errors.append("%s: drawer \"%s\" is not a drawer of %s, so it was not loaded." % [source_path, drawer_id,
+		"this library's desk" if result.desk else "any desk (this library has none)"])
+	return false
+
+
+## A drawer's unlock predicate may only require cases that are in the library. A drawer
+## whose predicate does not resolve stays locked, and the problem is reported.
+static func _check_drawer_unlocks(result: Result, case_entries: Array[_Entry]) -> void:
+	if result.desk == null:
+		return
+	var listed: Dictionary[StringName, bool] = {}
+	for entry in case_entries:
+		listed[entry.id] = true
+	for drawer in result.desk.drawers:
+		if drawer.unlock == null:
+			continue
+		for required in drawer.unlock.required_resolved_cases:
+			if not listed.has(required):
+				result.errors.append("%s: drawer \"%s\": unlock.required_resolved_cases: \"%s\" is not a case in this library; the drawer stays locked." % [
+					result.desk.source_path, drawer.id, required])
+				drawer.unlock = null
+				break
 
 
 static func _mismatch(source: String, kind: String, entry: _Entry, found: StringName) -> String:
@@ -472,6 +559,8 @@ static func _check_effect_references(result: Result, effects: Effects, label: St
 	for item in effects.unlock_items:
 		if not result.has_resource(item):
 			problems.append("%s.unlock_items: \"%s\" is not a book, map or artifact in this library." % [label, item])
+		elif result.drawer_of(item) != &"":
+			problems.append("%s.unlock_items: \"%s\" is kept in a desk drawer and is found by opening it; an effect cannot unlock it." % [label, item])
 	for case_id in effects.unlock_cases:
 		if not listed_cases.has(case_id):
 			problems.append("%s.unlock_cases: \"%s\" is not a case in this library." % [label, case_id])

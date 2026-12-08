@@ -9,6 +9,9 @@ extends RefCounted
 ## - at each checkpoint (start, day advance, resolution), every eligible case that
 ##   has not been received becomes expected, as GameSession does; an expected case
 ##   stays receivable even if its predicate later stops holding (a flag changed);
+## - at the same checkpoints every desk drawer whose unlock predicate holds becomes
+##   accessible and stays so; the player can open it at any time, so what is kept in
+##   it counts as available from then on;
 ## - from any state, either advance a day or resolve any unresolved case that is
 ##   expected and has at least one solution whose books, artifacts and map (if it
 ##   needs a place) are all available at that moment. A visitor case, once expected, can always be received and its
@@ -23,7 +26,9 @@ extends RefCounted
 ## through anything that depends on it) is reported.
 ##
 ## Reports, each naming what is missing:
-## - books, maps and artifacts that never become available;
+## - books, maps and artifacts that never become available (for one kept in a desk
+##   drawer: because the drawer never becomes accessible);
+## - desk drawers with an unlock predicate that never holds;
 ## - cases that can never become eligible;
 ## - cases that can become eligible but none of whose solutions can ever be accessible;
 ## - events that can never happen.
@@ -43,6 +48,8 @@ class _State:
 	var applied: Array[StringName] = []
 	## Cases that became expected (eligible at a checkpoint) on this path.
 	var expected: Dictionary[StringName, bool] = {}
+	## Desk drawers that became accessible on this path.
+	var drawers: Dictionary[StringName, bool] = {}
 
 	func copy() -> _State:
 		var other := _State.new()
@@ -53,12 +60,15 @@ class _State:
 		other.unlocked_cases = unlocked_cases.duplicate()
 		other.applied = applied.duplicate()
 		other.expected = expected.duplicate()
+		other.drawers = drawers.duplicate()
 		return other
 
 	func key() -> String:
 		var expected_ids := expected.keys()
 		expected_ids.sort()
-		var parts: Array = [day, resolved, applied, expected_ids]
+		var drawer_ids := drawers.keys()
+		drawer_ids.sort()
+		var parts: Array = [day, resolved, applied, expected_ids, drawer_ids]
 		var flag_names := flags.keys()
 		flag_names.sort()
 		for flag: Variant in flag_names:
@@ -83,6 +93,10 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 			horizon = maxi(horizon, inquiry.availability.min_day)
 	for event in library.events:
 		horizon = maxi(horizon, event.availability.min_day)
+	if library.desk:
+		for drawer in library.desk.drawers:
+			if drawer.unlock:
+				horizon = maxi(horizon, drawer.unlock.min_day)
 
 	var start := _State.new()
 	for resource_id in library.default_resources():
@@ -93,6 +107,7 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 	var ever_eligible: Dictionary[StringName, bool] = {}
 	var ever_solvable: Dictionary[StringName, bool] = {}
 	var ever_applied: Dictionary[StringName, bool] = {}
+	var ever_unlocked: Dictionary[StringName, bool] = {}
 	var seen: Dictionary[String, bool] = {start.key(): true}
 	var queue: Array[_State] = [start]
 	var explored := 0
@@ -106,6 +121,8 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 			ever_available[resource_id] = true
 		for event_id in state.applied:
 			ever_applied[event_id] = true
+		for drawer_id: StringName in state.drawers:
+			ever_unlocked[drawer_id] = true
 		var next: Array[_State] = []
 		if state.day < horizon:
 			var later := state.copy()
@@ -140,6 +157,13 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 	for resource_id in resource_ids:
 		if ever_available.has(resource_id):
 			continue
+		var drawer_id := library.drawer_of(resource_id)
+		if drawer_id != &"":
+			var drawer := library.desk.drawer(drawer_id) if library.desk else null
+			errors.append("%s is kept in desk drawer %s, which %s, so it can never be found." % [resource_id, drawer_id,
+				"is not part of the desk" if drawer == null else
+				"has no unlock condition (it stays locked)" if drawer.unlock == null else "can never become accessible"])
+			continue
 		var sources: Array = unlockers.get(resource_id, [])
 		if sources.is_empty():
 			errors.append("%s is not unlocked_by_default and nothing in this library unlocks it, so it can never become available." % resource_id)
@@ -159,6 +183,11 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 		if not ever_applied.has(event.id):
 			errors.append("%s: %s can never happen: %s" % [event.source_path, event.id,
 				_why_never(event.availability, [], flag_setters, "")])
+	if library.desk:
+		for drawer in library.desk.drawers:
+			if drawer.unlock != null and not ever_unlocked.has(drawer.id):
+				errors.append("%s: drawer %s can never become accessible: %s" % [library.desk.source_path, drawer.id,
+					_why_never(drawer.unlock, [], flag_setters, "")])
 	return errors
 
 
@@ -177,6 +206,13 @@ static func _settle(library: LibraryLoader.Result, state: _State) -> void:
 	for inquiry in library.cases:
 		if not state.resolved.has(inquiry.id) and _eligible(inquiry, state):
 			state.expected[inquiry.id] = true
+	if library.desk:
+		for drawer in library.desk.drawers:
+			if drawer.unlock != null and not state.drawers.has(drawer.id) \
+					and drawer.unlock.holds_for(state.day, state.resolved, state.flags):
+				state.drawers[drawer.id] = true
+				for resource_id in library.resources_in_drawer(drawer.id):
+					state.available[resource_id] = true
 
 
 static func _eligible(inquiry: CaseData, state: _State) -> bool:

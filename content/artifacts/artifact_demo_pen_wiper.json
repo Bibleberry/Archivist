@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "artifact_demo_pen_wiper",
+  "type": "object",
+  "title": "Felt pen-wiper",
+  "description": "A few circles of coloured felt stitched together through the middle, for wiping ink from a steel nib.",
+  "origin": "Found in the centre drawer of the professor's desk.",
+  "storage": "desk_drawer",
+  "drawer": "drawer_demo_centre",
+  "unlocked_by_default": false,
+  "views": [
+    {
+      "id": "view_demo_pen_wiper_front",
+      "label": "Top",
+      "artwork": "res://assets/artifacts/pen_wiper_front.png",
+      "thumbnail": "res://assets/artifacts/pen_wiper_front_thumb.png",
+      "transcription": ""
+    },
+    {
+      "id": "view_demo_pen_wiper_back",
+      "label": "Underside",
+      "artwork": "res://assets/artifacts/pen_wiper_back.png",
+      "thumbnail": "res://assets/artifacts/pen_wiper_back_thumb.png",
+      "transcription": ""
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Original placeholder artwork made for Archivist (Build 010); an ordinary desk object with no part in any inquiry. SVG sources in assets/artifacts/source/. See assets/artifacts/README.md for rights."
+  },
+  "tags": ["demo", "desk", "object"]
+}

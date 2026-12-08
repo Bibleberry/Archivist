@@ -20,10 +20,13 @@ var id: StringName
 var type: String
 var title: String
 var author: String
-## The resource's home storage in the office (schema §3): STORAGE_BOOKSHELF or
-## STORAGE_CORRESPONDENCE. It is where the resource is kept whenever it is not on the
-## desk, and where it is delivered when it arrives later.
+## The resource's home storage in the office (schema §3): STORAGE_BOOKSHELF,
+## STORAGE_CORRESPONDENCE or DeskData.STORAGE (a desk drawer, named by `drawer`). It is
+## where the resource is kept whenever it is not on the desk, and where it is
+## delivered when it arrives later (a drawer's contents are found there instead).
 var storage: String = STORAGE_BOOKSHELF
+## The desk drawer it is kept in (DeskData), or &"" when it is kept elsewhere.
+var drawer: StringName = &""
 ## Where on its storage the resource is kept (a shelf section ID), or "desk" for a
 ## resource that starts the game lying on the desk. May be empty.
 var shelf_location: String

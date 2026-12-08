@@ -9,7 +9,8 @@ extends RefCounted
 ## - `id` (`artifact_…`), `type` (photograph, illustration or object) and a non-empty
 ##   neutral `title` are required; `description` and `origin` are optional neutral,
 ##   player-facing strings;
-## - `storage` is "specimen_cabinet" (the default and, in this build, the only one);
+## - `storage` is "specimen_cabinet" (the default) or "desk_drawer", with `drawer`
+##   naming the desk drawer it is found in (never available by default);
 ## - `views` is a non-empty array of {id (`view_…`), label, artwork, thumbnail,
 ##   transcription}; view IDs are unique within the file (LibraryLoader checks them
 ##   across the library). An object has at least two views: a thing held in the hand
@@ -22,7 +23,7 @@ extends RefCounted
 ##   convention.
 
 const KEYS: PackedStringArray = [
-	"schema_version", "id", "type", "title", "description", "origin", "storage",
+	"schema_version", "id", "type", "title", "description", "origin", "storage", "drawer",
 	"unlocked_by_default", "views", "authoring", "provenance", "tags",
 ]
 const VIEW_KEYS: PackedStringArray = ["id", "label", "artwork", "thumbnail", "transcription"]
@@ -67,11 +68,14 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 		if data.get(key) is String:
 			artifact.set(key, data[key])
 	var storage: Variant = data.get("storage")
-	if storage != null and storage != ArtifactData.STORAGE_CABINET:
-		errors.append("storage %s is not supported (artifacts are kept in the \"%s\")." % [
-			ContentChecks.describe(storage), ArtifactData.STORAGE_CABINET])
+	if storage != null and storage != ArtifactData.STORAGE_CABINET and storage != DeskData.STORAGE:
+		errors.append("storage %s is not supported (artifacts are kept in the \"%s\" or a \"%s\")." % [
+			ContentChecks.describe(storage), ArtifactData.STORAGE_CABINET, DeskData.STORAGE])
+	elif storage != null:
+		artifact.storage = storage
 	ContentChecks.check_optional(data, "unlocked_by_default", TYPE_BOOL, errors)
 	artifact.unlocked_by_default = data.get("unlocked_by_default") == true
+	artifact.drawer = BookLoader.parse_drawer(data, artifact.storage, artifact.unlocked_by_default, errors)
 	for key: String in ["authoring", "provenance"]:
 		ContentChecks.check_optional(data, key, TYPE_DICTIONARY, errors)
 	ContentChecks.check_string_array(data.get("tags"), "tags", errors)

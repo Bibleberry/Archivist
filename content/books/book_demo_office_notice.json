@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_office_notice",
+  "type": "letter",
+  "title": "Notice to Room Users",
+  "author": "The departmental office (placeholder correspondence)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "storage": "desk_drawer",
+  "drawer": "drawer_demo_centre",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": ["demo", "desk", "placeholder"],
+  "pages": [
+    {
+      "id": "page_demo_office_notice_hours",
+      "page_number": 1,
+      "heading": "Hours and Keys",
+      "body": "The porter opens the building at half past seven and locks it at six, Saturdays at one. Anyone working later must give their name at the lodge before five.\n\nRoom keys are not to be copied. A key that is lost should be reported to the porter, who keeps the spares.",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_office_notice_lamps",
+      "page_number": 2,
+      "heading": "Lamps, Fires and Library Books",
+      "body": "Lamps are to be turned down and fires allowed to go out before a room is left for the night. Coal is delivered on Mondays.\n\nBooks borrowed from the university library are to be returned by the date stamped inside, whoever is using the room.\n\n(This notice is invented for the archive's demonstration. It stands in for the ordinary paper a desk accumulates and commits to nothing about the professor or the office.)",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

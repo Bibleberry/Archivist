@@ -86,7 +86,8 @@ func run() -> void:
 func _test_content() -> void:
 	var token := _library.artifact(TOKEN)
 	var photo := _library.artifact(PHOTO)
-	t._check(token != null and photo != null and _library.artifacts.size() == 2, "the library lists a photograph and an object")
+	t._check(token != null and photo != null and _library.artifacts.size() == 3 and _library.artifact(&"artifact_demo_pen_wiper").drawer != &"",
+		"the library lists a photograph and an object, besides the pen-wiper kept in a desk drawer (Build 010)")
 	if token == null or photo == null:
 		return
 	t._check(photo.type == ArtifactData.TYPE_PHOTOGRAPH and photo.is_flat() and photo.unlocked_by_default and photo.storage == CABINET

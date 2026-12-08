@@ -37,6 +37,13 @@ const VIEW_CABINET := &"cabinet"
 const VIEW_ARTIFACT := &"artifact"
 ## The comparative workspace: two sources side by side (no ID; see `compared`).
 const VIEW_COMPARE := &"compare"
+## The desk seen from the player's side (Build 010): every drawer, from the chair pushed
+## back. A fixed perspective of its own, not a close-up of the seated view (no ID).
+const VIEW_DRAWERS := &"drawers"
+## One desk drawer pulled open, its contents in view; the view's ID is the drawer. It
+## always returns to VIEW_DRAWERS. A book or artifact read "from" a drawer
+## (`open_view_from` VIEW_DRAWER) returns to its own home drawer.
+const VIEW_DRAWER := &"drawer"
 ## Panes in the comparative workspace: 0 on the left, 1 on the right.
 const COMPARE_PANES := 2
 
@@ -123,8 +130,9 @@ var desk: Array[DeskEntry] = []
 var open_view: StringName = VIEW_NONE
 var open_view_id: StringName = &""
 ## The view that the open view returns to when closed: VIEW_NONE (the desk),
-## VIEW_SHELF or VIEW_INBOX for a resource read from its storage, or VIEW_VISITOR
-## for the notebook opened during a consultation.
+## VIEW_SHELF, VIEW_INBOX, VIEW_CABINET or VIEW_DRAWER for a resource read from its
+## storage, VIEW_NOTEBOOK for the Bible or an artifact opened from the notebook, or
+## VIEW_VISITOR for the notebook opened during a consultation.
 var open_view_from: StringName = VIEW_NONE
 ## The inquiry that research actions (adding a page, choosing a place) apply to: a
 ## received, unresolved case, or &"" for none. Chosen explicitly by the player,

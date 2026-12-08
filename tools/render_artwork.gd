@@ -26,6 +26,8 @@ const JOBS: Array[Dictionary] = [
 	{"source": "res://assets/artifacts/source/wooden_token_back.svg", "out": "res://assets/artifacts/wooden_token_back.png", "scale": 2.0, "thumb": 320},
 	{"source": "res://assets/artifacts/source/mounted_photograph_front.svg", "out": "res://assets/artifacts/mounted_photograph_front.jpg", "scale": 2.0, "thumb": 360, "grain": 0.03, "seed": 1902},
 	{"source": "res://assets/artifacts/source/mounted_photograph_back.svg", "out": "res://assets/artifacts/mounted_photograph_back.png", "scale": 1.6, "thumb": 360},
+	{"source": "res://assets/artifacts/source/pen_wiper_front.svg", "out": "res://assets/artifacts/pen_wiper_front.png", "scale": 2.0, "thumb": 320},
+	{"source": "res://assets/artifacts/source/pen_wiper_back.svg", "out": "res://assets/artifacts/pen_wiper_back.png", "scale": 2.0, "thumb": 320},
 	{"source": "res://assets/illustrations/source/marks_carriers.svg", "out": "res://assets/illustrations/marks_carriers.png", "scale": 1.5},
 	{"source": "res://assets/illustrations/source/marks_ferry.svg", "out": "res://assets/illustrations/marks_ferry.png", "scale": 1.5},
 	{"source": "res://assets/illustrations/source/marks_mill.svg", "out": "res://assets/illustrations/marks_mill.png", "scale": 1.5},

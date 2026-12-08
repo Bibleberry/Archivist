@@ -38,6 +38,13 @@ extends Control
 ##   pair as it was left, and closing returns to the desk. Panes keep their own places
 ##   (GameSession.compare_*): comparing never moves an ordinary bookmark, face, frame or
 ##   map selection.
+## - The desk's front edge (Build 010) -> DeskDrawersView: the desk from the player's
+##   side, every drawer in view. A locked drawer answers plainly; an accessible one
+##   opens in DrawerView (opening it the first time finds what is in it), where a
+##   book or letter is read and an artifact looked at closely (closing comes back to
+##   that drawer), or taken to the desk (back in the seated view). Closing the drawer
+##   returns to the drawers, and "Back to your chair" to the seated view. Nothing on
+##   the desk moves, no time passes and no visitor arrives while the player is there.
 ## One view is open at a time; everything beneath it is inert (pointer and focus).
 ## Which view is open, and what it returns to, is saved and restored.
 ##
@@ -90,6 +97,10 @@ const BOOK_OBJECT_SCENE := preload("res://scenes/objects/book_object.tscn")
 const SCRIPTURE_READER_SCRIPT := preload("res://scenes/workspace/scripture_reader.gd")
 const INSPECTION_VIEW_SCRIPT := preload("res://scenes/workspace/inspection_view.gd")
 const COMPARISON_VIEW_SCRIPT := preload("res://scenes/workspace/comparison_view.gd")
+const DESK_DRAWERS_VIEW_SCRIPT := preload("res://scenes/office/desk_drawers_view.gd")
+const DRAWER_VIEW_SCRIPT := preload("res://scenes/office/drawer_view.gd")
+const VIEW_DRAWERS := WorkspaceState.VIEW_DRAWERS
+const VIEW_DRAWER := WorkspaceState.VIEW_DRAWER
 const VIEW_COMPARE := WorkspaceState.VIEW_COMPARE
 const VIEW_CABINET := WorkspaceState.VIEW_CABINET
 const VIEW_ARTIFACT := WorkspaceState.VIEW_ARTIFACT
@@ -161,6 +172,9 @@ var _departing: CharacterData
 var _illustration_open := false
 ## Two sources side by side (made in code, above the inspection view).
 var comparison_view: ComparisonView
+## The desk from the player's side, and one drawer pulled open (Build 010).
+var drawers_view: DeskDrawersView
+var drawer_view: DrawerView
 
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var reader: BookReader = %Reader
@@ -179,6 +193,7 @@ var comparison_view: ComparisonView
 @onready var telephone: CandlestickTelephone = %Telephone
 @onready var specimen_cabinet: SpecimenCabinet = %SpecimenCabinet
 @onready var compare_stand: ComparisonStand = %CompareStand
+@onready var desk_front: DeskFront = %DeskFront
 @onready var office_window: OfficeWindow = %Window
 @onready var shelf_view: ShelfView = %ShelfView
 @onready var inbox_view: InboxView = %InboxView
@@ -295,6 +310,24 @@ func _ready() -> void:
 		_compare_from(VIEW_ARTIFACT, artifact_id, _inspection_from))
 	map_view.compare_requested.connect(func(map_id: StringName) -> void: _compare_from(WorkspaceState.VIEW_MAP, map_id, VIEW_NONE))
 	compare_stand.pressed.connect(open_comparison)
+	# The desk's drawers sit beneath every reader and close-up that opens from them.
+	drawers_view = DESK_DRAWERS_VIEW_SCRIPT.new()
+	drawers_view.name = "DeskDrawersView"
+	add_child(drawers_view)
+	move_child(drawers_view, reader.get_index())
+	drawers_view.drawer_pressed.connect(open_drawer)
+	drawers_view.closed.connect(_on_drawers_closed)
+	drawer_view = DRAWER_VIEW_SCRIPT.new()
+	drawer_view.name = "DrawerView"
+	add_child(drawer_view)
+	move_child(drawer_view, reader.get_index())
+	drawer_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	drawer_view.read_requested.connect(open_book.bind(VIEW_DRAWER))
+	drawer_view.inspect_requested.connect(open_artifact.bind(VIEW_DRAWER))
+	drawer_view.take_requested.connect(retrieve_book)
+	drawer_view.find_requested.connect(retrieve_book)
+	drawer_view.closed.connect(_on_drawer_closed)
+	desk_front.pressed.connect(open_desk_drawers)
 	_dismiss_button.pressed.connect(_dismiss_diagnostics)
 	for i in _save_notice_buttons.size():
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
@@ -382,6 +415,7 @@ func is_modal_open() -> bool:
 	return reader.is_open() or scripture_reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
 		or cabinet_view.is_open() or inspection_view.is_open() or comparison_view.is_open() \
+		or drawers_view.is_open() or drawer_view.is_open() \
 		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible
 
 
@@ -425,16 +459,22 @@ func is_marked_new(resource_id: StringName) -> bool:
 
 ## Lays a book, letter or artifact on the desk, or brings it to the front if it is
 ## already there, and returns to the desk with it focused. Works from the desk and
-## from the shelf, tray or cabinet close-up (whose "Take to desk" and "find it" use it).
+## from the shelf, tray, cabinet or an open desk drawer (whose "Take to desk" and
+## "find it" use it); from a drawer the player goes back to the seated view with it.
 func retrieve_book(book_id: StringName) -> bool:
 	var object := desk_object_for(book_id)
 	if object == null or not session.is_available(book_id):
 		return false
-	if is_modal_open() and not (shelf_view.is_open() or inbox_view.is_open() or cabinet_view.is_open()):
+	var from_drawer := drawer_view.is_open() and session.home_drawer(book_id) == drawer_view.drawer_id()
+	if is_modal_open() and not (shelf_view.is_open() or inbox_view.is_open() or cabinet_view.is_open() or from_drawer):
 		return false
 	shelf_view.close()
 	inbox_view.close()
 	cabinet_view.close()
+	if from_drawer:
+		_leave_drawers()
+		session.set_open_view(VIEW_NONE)
+		_set_office_interactive(true)
 	workspace.cancel_placement()
 	session.retrieve_to_desk(book_id)
 	_render_room()
@@ -461,6 +501,8 @@ func _storage_fixture(resource_id: StringName) -> Control:
 			return correspondence_tray
 		ArtifactData.STORAGE_CABINET:
 			return specimen_cabinet
+		DeskData.STORAGE:
+			return desk_front
 	return bookcase
 
 
@@ -487,12 +529,16 @@ func open_book(book_id: StringName, from: StringName = VIEW_NONE) -> bool:
 			if not inbox_view.is_open() or book.storage != BookData.STORAGE_CORRESPONDENCE:
 				return false
 			inbox_view.hide()
+		VIEW_DRAWER:
+			if not drawer_view.is_open() or book.drawer == &"" or drawer_view.drawer_id() != book.drawer:
+				return false
+			drawer_view.hide()
 		_:
 			return false
 	_set_office_interactive(false)
 	_reader_from = from
 	var back: Array = {VIEW_NONE: ["Back to desk", "the desk"], VIEW_SHELF: ["Back to shelf", "the bookshelf"],
-		VIEW_INBOX: ["Back to tray", "the correspondence tray"]}[from]
+		VIEW_INBOX: ["Back to tray", "the correspondence tray"], VIEW_DRAWER: ["Back to drawer", "the desk drawer"]}[from]
 	reader.open_book(book, session.workspace.page_for(book_id), back[0], back[1])
 	session.record_page_viewed(book_id, reader.current_page().id)
 	session.set_open_view(WorkspaceState.VIEW_BOOK, book_id, from)
@@ -593,6 +639,10 @@ func open_artifact(artifact_id: StringName, from: StringName = VIEW_NONE, view_i
 			if not notebook.is_open() or _notebook_from != VIEW_NONE:
 				return false
 			notebook.hide()
+		VIEW_DRAWER:
+			if not drawer_view.is_open() or artifact.drawer == &"" or drawer_view.drawer_id() != artifact.drawer:
+				return false
+			drawer_view.hide()
 		_:
 			return false
 	_set_office_interactive(false)
@@ -604,7 +654,8 @@ func open_artifact(artifact_id: StringName, from: StringName = VIEW_NONE, view_i
 		if frame:
 			frames[candidate.id] = frame
 	var back: Array = {VIEW_NONE: ["Back to desk", "the desk"], VIEW_CABINET: ["Back to cabinet", "the specimen cabinet"],
-		WorkspaceState.VIEW_NOTEBOOK: ["Back to notebook", "the research notebook"]}[from]
+		WorkspaceState.VIEW_NOTEBOOK: ["Back to notebook", "the research notebook"],
+		VIEW_DRAWER: ["Back to drawer", "the desk drawer"]}[from]
 	inspection_view.open_artifact(artifact, face, frames, back[0], back[1])
 	session.record_face_viewed(artifact_id, inspection_view.current_view_id())
 	session.set_open_view(VIEW_ARTIFACT, artifact_id, from)
@@ -682,6 +733,68 @@ func open_notebook(keep_list := false) -> bool:
 	return true
 
 
+# --- Actions: the desk's drawers -----------------------------------------------------
+
+## Looks at the desk from the player's side: every drawer in view. Only from the seated
+## view with nothing else open, and never while a visitor is seated. Nothing on the
+## desk moves; arrivals wait (the office is not at the desk).
+func open_desk_drawers() -> bool:
+	if is_modal_open() or not session.has_desk() or not session.set_open_view(VIEW_DRAWERS):
+		return false
+	_set_office_interactive(false)
+	drawers_view.show_desk(session.content.desk)
+	return true
+
+
+## Tries a drawer from the drawers view. A locked one answers plainly and stays shut
+## (nothing about its contents is shown or recorded); an accessible one is opened (the
+## first time, finding what is in it) and shown.
+func open_drawer(drawer_id: StringName) -> bool:
+	if not drawers_view.is_open() or drawers_view.is_covered() or is_transitioning() \
+			or session.content.desk == null or session.content.desk.drawer(drawer_id) == null:
+		return false
+	if not session.open_drawer(drawer_id):
+		drawers_view.show_locked(drawer_id)
+		return false
+	_show_drawer(drawer_id)
+	return true
+
+
+func _show_drawer(drawer_id: StringName) -> void:
+	drawers_view.set_covered(true)
+	drawer_view.show_drawer(session, session.content.desk.drawer(drawer_id), _style_index)
+	session.set_open_view(VIEW_DRAWER, drawer_id)
+	_render_markers()
+
+
+## The drawer was closed: back to the desk's drawers, with that drawer focused.
+func _on_drawer_closed() -> void:
+	var drawer_id := session.workspace.open_view_id if session.workspace.open_view == VIEW_DRAWER else &""
+	if not drawers_view.is_open():
+		return
+	drawers_view.set_covered(false)
+	session.set_open_view(VIEW_DRAWERS)
+	_render_markers()
+	drawers_view.focus_drawer(drawer_id)
+
+
+## "Back to your chair": the seated view, as it was left.
+func _on_drawers_closed() -> void:
+	drawer_view.hide()
+	session.set_open_view(VIEW_NONE)
+	_set_office_interactive(true)
+	_render_markers()
+	desk_front.grab_focus(true)
+
+
+## Leaves the drawers without their own way back (going to the desk with something,
+## or into a comparison): both views hide, nothing is recorded.
+func _leave_drawers() -> void:
+	drawer_view.hide()
+	drawers_view.hide()
+	drawers_view.set_covered(false)
+
+
 # --- Actions: comparison -------------------------------------------------------------
 
 ## Opens the comparative workspace from the desk (the reading stand): the last pair as
@@ -700,6 +813,8 @@ func open_comparison() -> bool:
 func _compare_from(kind: StringName, resource_id: StringName, from: StringName) -> bool:
 	if comparison_view.is_open() or not session.open_comparison_view(kind, resource_id, from):
 		return false
+	# Closing the comparison reopens the drawers, the drawer and this view in turn.
+	_leave_drawers()
 	match kind:
 		WorkspaceState.VIEW_BOOK:
 			if scripture_reader.is_open():
@@ -1118,6 +1233,11 @@ func _restore_open_view() -> void:
 			open_telephone()
 		VIEW_CABINET:
 			open_cabinet()
+		VIEW_DRAWERS:
+			open_desk_drawers()
+		VIEW_DRAWER:
+			if open_desk_drawers() and not open_drawer(resource_id):
+				drawers_view.focus_drawer(resource_id)
 	if seated != &"" and not visitor_view.is_open() and not notebook.is_open():
 		comparison_view.hide()
 		reader.close()
@@ -1129,6 +1249,7 @@ func _restore_open_view() -> void:
 		cabinet_view.close()
 		inspection_view.close()
 		doorway_view.hide()
+		_leave_drawers()
 		show_seated_visitor()
 
 
@@ -1146,10 +1267,13 @@ func _reopen_view(kind: StringName, resource_id: StringName, from: StringName, k
 				open_inbox()
 			elif from == WorkspaceState.VIEW_NOTEBOOK and seated == &"":
 				open_notebook(keep_list)
+			elif from == VIEW_DRAWER:
+				_reopen_drawer_of(resource_id)
 			if not open_book(resource_id, from):
 				shelf_view.close()
 				inbox_view.close()
 				notebook.close()
+				_leave_drawers()
 				return open_book(resource_id)
 			return true
 		VIEW_ARTIFACT:
@@ -1157,14 +1281,24 @@ func _reopen_view(kind: StringName, resource_id: StringName, from: StringName, k
 				open_cabinet()
 			elif from == WorkspaceState.VIEW_NOTEBOOK and seated == &"":
 				open_notebook(keep_list)
+			elif from == VIEW_DRAWER:
+				_reopen_drawer_of(resource_id)
 			if not open_artifact(resource_id, from):
 				cabinet_view.close()
 				notebook.close()
+				_leave_drawers()
 				return open_artifact(resource_id)
 			return true
 		WorkspaceState.VIEW_MAP:
 			return open_map(resource_id) or open_map()
 	return false
+
+
+## Opens the drawers and the home drawer of a resource, as they were before reading it.
+func _reopen_drawer_of(resource_id: StringName) -> void:
+	var drawer_id := session.home_drawer(resource_id)
+	if drawer_id != &"" and session.is_drawer_opened(drawer_id) and open_desk_drawers():
+		open_drawer(drawer_id)
 
 
 func _populate(library: LibraryLoader.Result) -> void:
@@ -1269,8 +1403,16 @@ func _render_markers() -> void:
 	for artifact_id: StringName in _artifact_objects:
 		var new := session.is_unread(artifact_id)
 		_artifact_objects[artifact_id].set_new(new)
-		new_artifacts += 1 if new else 0
+		# The cabinet speaks only for its own things; the desk front for the drawers'.
+		new_artifacts += 1 if new and session.home_storage(artifact_id) == ArtifactData.STORAGE_CABINET else 0
 	specimen_cabinet.set_counts(session.stored_resources(ArtifactData.STORAGE_CABINET).size(), new_artifacts)
+	# Something found in a drawer, lying there unlooked-at; nothing before it is found.
+	var new_in_drawers := false
+	if session.content.desk:
+		for drawer_id in session.progress.opened_drawers:
+			new_in_drawers = new_in_drawers or session.drawer_contents(drawer_id).any(session.is_unread)
+	desk_front.visible = session.has_desk()
+	desk_front.set_new(new_in_drawers)
 
 
 func _refresh_inquiry_ui() -> void:
@@ -1367,6 +1509,9 @@ func _on_inspection_closed() -> void:
 		WorkspaceState.VIEW_NOTEBOOK:
 			notebook.open_notebook(session, "Close", true)
 			session.set_open_view(WorkspaceState.VIEW_NOTEBOOK)
+		VIEW_DRAWER:
+			_show_drawer(session.home_drawer(artifact_id))
+			drawer_view.focus_item(artifact_id)
 		_:
 			session.set_open_view(VIEW_NONE)
 			_set_office_interactive(true)
@@ -1374,7 +1519,7 @@ func _on_inspection_closed() -> void:
 			if object and object.visible:
 				object.grab_focus(true)
 			else:
-				specimen_cabinet.grab_focus(true)
+				_storage_fixture(artifact_id).grab_focus(true)
 
 
 ## "Look closely" under a page's illustration: the same inspection, over the reader.
@@ -1410,6 +1555,9 @@ func _on_reader_closed(book_id: StringName, page_id: StringName) -> void:
 		VIEW_INBOX:
 			inbox_view.show_inbox(session)
 			session.set_open_view(VIEW_INBOX)
+		VIEW_DRAWER:
+			_show_drawer(session.home_drawer(book_id))
+			drawer_view.focus_item(book_id)
 		_:
 			session.set_open_view(VIEW_NONE)
 			_set_office_interactive(true)
@@ -1417,7 +1565,7 @@ func _on_reader_closed(book_id: StringName, page_id: StringName) -> void:
 			if object.visible:
 				object.grab_focus(true)
 			else:
-				(correspondence_tray if _books[book_id].is_correspondence() else bookcase).grab_focus(true)
+				_storage_fixture(book_id).grab_focus(true)
 
 
 ## A close-up (shelf, tray, telephone, calendar) was closed: back to the desk, with

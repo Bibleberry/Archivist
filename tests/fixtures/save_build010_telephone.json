@@ -1,0 +1,79 @@
+{
+	"content_version": "demo-7",
+	"library_id": "library_demo_office",
+	"progress": {
+		"applied_events": [],
+		"available_resources": [
+			"artifact_demo_mounted_photograph",
+			"book_asv_1901",
+			"book_demo_handling_old_books",
+			"book_demo_herodian_handbook",
+			"book_demo_market_daybook",
+			"book_demo_reading_old_maps",
+			"book_demo_valley_marks",
+			"book_demo_valley_survey_notebook",
+			"map_demo_herodian_palestine",
+			"map_demo_valley"
+		],
+		"day": 2,
+		"deferred_cases": [],
+		"demonstrated_connections": [],
+		"encountered_evidence": [],
+		"encountered_locations": {},
+		"encountered_resources": [],
+		"encountered_scripture": [],
+		"explicitly_unlocked_cases": [],
+		"hints_revealed": {},
+		"known_contacts": [
+			"char_demo_edith_carrow"
+		],
+		"opened_drawers": [],
+		"received_cases": [
+			"case_demo_kells_crossing"
+		],
+		"resolved_cases": [],
+		"story_flags": {},
+		"unlocked_drawers": [
+			"drawer_demo_centre",
+			"drawer_demo_right_1"
+		],
+		"visits": [
+			{
+				"case_id": "case_demo_honest_measure",
+				"stage": "arriving"
+			}
+		]
+	},
+	"save_version": 8,
+	"workspace": {
+		"comparison": {
+			"back": {
+				"from": "",
+				"id": "",
+				"kind": ""
+			},
+			"panes": [
+				null,
+				null
+			]
+		},
+		"desk": [
+			{
+				"on_desk": true,
+				"resource_id": "book_demo_handling_old_books",
+				"x": 0.02,
+				"y": 0.45
+			}
+		],
+		"findings": {},
+		"inspections": {},
+		"map_selections": {},
+		"open_view": {
+			"from": "",
+			"id": "",
+			"kind": "telephone"
+		},
+		"reading_positions": {},
+		"selected_case": "case_demo_kells_crossing"
+	}
+}

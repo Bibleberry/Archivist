@@ -1,0 +1,98 @@
+{
+	"content_version": "demo-7",
+	"library_id": "library_demo_office",
+	"progress": {
+		"applied_events": [],
+		"available_resources": [
+			"artifact_demo_mounted_photograph",
+			"book_asv_1901",
+			"book_demo_handling_old_books",
+			"book_demo_herodian_handbook",
+			"book_demo_market_daybook",
+			"book_demo_reading_old_maps",
+			"book_demo_valley_marks",
+			"book_demo_valley_survey_notebook",
+			"map_demo_herodian_palestine",
+			"map_demo_valley"
+		],
+		"day": 1,
+		"deferred_cases": [],
+		"demonstrated_connections": [],
+		"encountered_evidence": [
+			"page_demo_handling_turning",
+			"page_demo_handling_welcome",
+			"view_demo_mounted_photograph_back",
+			"view_demo_mounted_photograph_front"
+		],
+		"encountered_locations": {},
+		"encountered_resources": [
+			"artifact_demo_mounted_photograph",
+			"book_demo_handling_old_books"
+		],
+		"encountered_scripture": [],
+		"explicitly_unlocked_cases": [],
+		"hints_revealed": {},
+		"known_contacts": [],
+		"opened_drawers": [],
+		"received_cases": [],
+		"resolved_cases": [],
+		"story_flags": {},
+		"unlocked_drawers": [
+			"drawer_demo_centre",
+			"drawer_demo_right_1"
+		],
+		"visits": [
+			{
+				"case_id": "case_demo_kells_crossing",
+				"stage": "arriving"
+			}
+		]
+	},
+	"save_version": 8,
+	"workspace": {
+		"comparison": {
+			"back": {
+				"from": "cabinet",
+				"id": "artifact_demo_mounted_photograph",
+				"kind": "artifact"
+			},
+			"panes": [
+				{
+					"at": "view_demo_mounted_photograph_back",
+					"frames": {},
+					"id": "artifact_demo_mounted_photograph",
+					"kind": "artifact"
+				},
+				{
+					"at": "page_demo_handling_turning",
+					"frames": {},
+					"id": "book_demo_handling_old_books",
+					"kind": "book"
+				}
+			]
+		},
+		"desk": [
+			{
+				"on_desk": true,
+				"resource_id": "book_demo_handling_old_books",
+				"x": 0.02,
+				"y": 0.45
+			}
+		],
+		"findings": {},
+		"inspections": {
+			"artifact_demo_mounted_photograph": {
+				"frames": {},
+				"view": "view_demo_mounted_photograph_back"
+			}
+		},
+		"map_selections": {},
+		"open_view": {
+			"from": "",
+			"id": "",
+			"kind": "compare"
+		},
+		"reading_positions": {},
+		"selected_case": ""
+	}
+}

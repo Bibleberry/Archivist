@@ -13,7 +13,8 @@ extends Control
 ## size), centred, so a thing covers the same part of the desk at every window size and
 ## the seated view's projection of it is exact. This view adds a header above the desk,
 ## outside it: the title and a status line, **Notebook** and
-## **Compare** (the research notebook and the comparison, which return here), and **Back
+## **Compare** (the research notebook, and the comparison of what lies on the desk, both
+## returning here), and **Back
 ## to your chair** (also Escape, unless a placement is under way, which Escape cancels
 ## first). Like the walls it only presents and requests; the office decides what happens.
 ## While something opened from here is in front, nothing here takes input.

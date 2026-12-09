@@ -17,7 +17,9 @@ extends RefCounted
 ## shows and where in it, independent of the ordinary positions above, so comparing
 ## never moves a bookmark, a face, a frame or a map selection, and two panes can show
 ## the same source at different places. The pair stays when the comparison is closed,
-## to be reopened; `comparison_back_*` names the view that closing it returns to.
+## to be reopened; `comparison_back_*` names the view that closing it returns to. A pane
+## only ever names something lying on the desk (Build 012 acceptance correction): the
+## session empties a pane when its source is put away (GameSession._settle_panes).
 
 const VIEW_NONE := &""
 const VIEW_BOOK := &"book"

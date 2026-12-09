@@ -55,13 +55,16 @@ extends Control
 ##   closing it then returns to the notebook.
 ## - With several maps, the wall map opens the one last looked at, and the map view
 ##   offers the next.
-## - Comparison (Build 009): "Compare" in a book, the Bible, an inspection or the map
-##   sets that source, as shown, in the left pane of ComparisonView, beside whatever
-##   the right pane last held (or its chooser); closing the comparison returns to that
-##   view, as it was before comparing. The reading stand beside the desk opens the last
-##   pair as it was left, and closing returns to the desk. Panes keep their own places
-##   (GameSession.compare_*): comparing never moves an ordinary bookmark, face, frame or
-##   map selection.
+## - Comparison (Build 009; at the desk only since the Build 012 acceptance
+##   correction): the board's Compare opens ComparisonView with the last pair as it was
+##   left, and closing returns to the board. "Compare" in a book, letter, the Bible or
+##   an inspection opened from the board sets that source, as shown, in the left pane,
+##   beside whatever the right pane last held (or its chooser); closing returns to that
+##   view. Each pane's chooser lists only what lies on the desk (GameSession.can_compare),
+##   with a quiet note when that is nothing or one thing. Read from its storage, the
+##   notebook or the wall, a source offers no Compare: nothing is fetched and the player
+##   is not moved. Panes keep their own places (GameSession.compare_*): comparing never
+##   moves an ordinary bookmark, face, frame or map selection.
 ## - The desk's front edge (Build 010) -> DeskDrawersView: the desk from the player's
 ##   side, every drawer in view. A locked drawer answers plainly; an accessible one
 ##   opens in DrawerView (opening it the first time finds what is in it), where a
@@ -229,7 +232,6 @@ var _turn: Tween
 @onready var correspondence_tray: CorrespondenceTray = %CorrespondenceTray
 @onready var telephone: CandlestickTelephone = %Telephone
 @onready var specimen_cabinet: SpecimenCabinet = %SpecimenCabinet
-@onready var compare_stand: ComparisonStand = %CompareStand
 @onready var desk_front: DeskFront = %DeskFront
 @onready var turn_left_button: TurnButton = %TurnLeft
 @onready var turn_right_button: TurnButton = %TurnRight
@@ -348,8 +350,6 @@ func _ready() -> void:
 		_compare_from(WorkspaceState.VIEW_BOOK, scripture_reader.volume_id(), _reader_from))
 	inspection_view.compare_requested.connect(func(artifact_id: StringName, _view: StringName) -> void:
 		_compare_from(VIEW_ARTIFACT, artifact_id, _inspection_from))
-	map_view.compare_requested.connect(func(map_id: StringName) -> void: _compare_from(WorkspaceState.VIEW_MAP, map_id, VIEW_NONE))
-	compare_stand.pressed.connect(open_comparison)
 	# The desk's drawers sit beneath every reader and close-up that opens from them.
 	drawers_view = DESK_DRAWERS_VIEW_SCRIPT.new()
 	drawers_view.name = "DeskDrawersView"
@@ -525,8 +525,8 @@ func turn_button_toward(wall: StringName) -> TurnButton:
 
 ## Whether a view of this kind (opened from `from`) can be opened now: nothing else is
 ## open, and the player faces where it is reached from (a storage fixture's wall; the
-## board for what lies on the desk; the chair or the board for the notebook and the
-## comparison; else the seated view; OfficeRoom.allowed_facings).
+## board for what lies on the desk and for the comparison; the chair or the board for
+## the notebook; else the seated view; OfficeRoom.allowed_facings).
 func _can_open(kind: StringName, from: StringName = VIEW_NONE) -> bool:
 	if session == null or is_modal_open():
 		return false
@@ -849,6 +849,7 @@ func open_book(book_id: StringName, from: StringName = VIEW_NONE) -> bool:
 	reader.open_book(book, session.workspace.page_for(book_id), back[0], back[1])
 	session.record_page_viewed(book_id, reader.current_page().id)
 	session.set_open_view(WorkspaceState.VIEW_BOOK, book_id, from)
+	reader.set_compare_offered(session.can_compare_from(WorkspaceState.VIEW_BOOK, book_id, from))
 	_refresh_collect()
 	_render_markers()
 	return true
@@ -893,6 +894,7 @@ func _open_scripture(book: BookData, from: StringName, verse_id: StringName) -> 
 	scripture_reader.open_volume(book, verse_id, back[0], back[1])
 	session.record_scripture_viewed(book.id, scripture_reader.position_id())
 	session.set_open_view(WorkspaceState.VIEW_BOOK, book.id, from)
+	scripture_reader.set_compare_offered(session.can_compare_from(WorkspaceState.VIEW_BOOK, book.id, from))
 	_refresh_scripture()
 	_render_markers()
 	return true
@@ -972,6 +974,7 @@ func open_artifact(artifact_id: StringName, from: StringName = VIEW_NONE, view_i
 	inspection_view.open_artifact(artifact, face, frames, back[0], back[1])
 	session.record_face_viewed(artifact_id, inspection_view.current_view_id())
 	session.set_open_view(VIEW_ARTIFACT, artifact_id, from)
+	inspection_view.set_compare_offered(session.can_compare_from(VIEW_ARTIFACT, artifact_id, from))
 	_refresh_inspection_collect()
 	_render_markers()
 	return true
@@ -1112,8 +1115,9 @@ func _leave_drawers() -> void:
 
 # --- Actions: comparison -------------------------------------------------------------
 
-## Opens the comparative workspace from the desk (the reading stand): the last pair as
-## it was left; an empty pane offers the choice of a source. Closing returns to the desk.
+## Opens the comparative workspace from the board ("Compare"): the last pair as it was
+## left; an empty pane offers the choice of what lies on the desk. Closing returns to
+## the board. Refused anywhere else.
 func open_comparison() -> bool:
 	if not _can_open(VIEW_COMPARE) or not session.open_comparison_view():
 		return false
@@ -1122,11 +1126,14 @@ func open_comparison() -> bool:
 	return true
 
 
-## "Compare" in a single view: its source goes in the left pane, where that view shows
-## it; the right pane keeps what it last showed (or offers the chooser). Closing the
-## comparison returns to that view (`kind`, `resource_id`, opened from `from`).
+## "Compare" in a book, letter, the Bible or an inspection opened from the board: its
+## source (lying on the desk) goes in the left pane, where that view shows it; the right
+## pane keeps what it last showed (or offers the chooser). Closing the comparison
+## returns to that view (`kind`, `resource_id`, opened from `from`). Refused for a view
+## opened anywhere else (the session decides: GameSession.can_compare_from).
 func _compare_from(kind: StringName, resource_id: StringName, from: StringName) -> bool:
-	if comparison_view.is_open() or not session.open_comparison_view(kind, resource_id, from):
+	if comparison_view.is_open() or not session.can_compare_from(kind, resource_id, from) \
+			or not session.open_comparison_view(kind, resource_id, from):
 		return false
 	# Closing the comparison reopens the drawers, the drawer and this view in turn.
 	_leave_drawers()
@@ -1142,8 +1149,6 @@ func _compare_from(kind: StringName, resource_id: StringName, from: StringName) 
 		VIEW_ARTIFACT:
 			inspection_view.dismiss()
 			_inspection_from = VIEW_NONE
-		WorkspaceState.VIEW_MAP:
-			map_view.dismiss()
 	session.compare_source(0, resource_id)
 	_show_comparison()
 	return true
@@ -1157,8 +1162,6 @@ func _show_comparison() -> void:
 		back_to = _books[back_id].title if _books.has(back_id) else "the book"
 	elif back == VIEW_ARTIFACT:
 		back_to = session.content.artifact(back_id).title
-	elif back == WorkspaceState.VIEW_MAP:
-		back_to = "the map"
 	comparison_view.open(back_to)
 	for pane in WorkspaceState.COMPARE_PANES:
 		_render_pane(pane)
@@ -1166,7 +1169,8 @@ func _show_comparison() -> void:
 	comparison_view.focus_pane(0)
 
 
-## Shows in a pane what the session says it holds, or the chooser when it holds nothing.
+## Shows in a pane what the session says it holds, or the chooser when it holds nothing
+## (as when its source was put away: the session has emptied it).
 func _render_pane(pane: int) -> void:
 	var source := session.compared(pane)
 	if source == null:
@@ -1182,10 +1186,11 @@ func _render_pane(pane: int) -> void:
 			comparison_view.show_map(pane, map, _map_artwork.get(map.id), source.at)
 
 
-## Everything available to compare, under plain headings, in the order of the shelf,
-## the tray, the cabinet and the wall. Titles only: nothing hints at an inquiry.
+## What lies on the desk to compare, under plain headings (books, letters, then
+## photographs and objects, each in manifest order). Titles only: nothing hints at an
+## inquiry, and nothing in its storage or on the wall is listed.
 func _chooser_entries() -> Array[Dictionary]:
-	var groups: Dictionary[String, Array] = {"Books": [], "Letters": [], "Photographs and objects": [], "Maps": []}
+	var groups: Dictionary[String, Array] = {"Books": [], "Letters": [], "Photographs and objects": []}
 	for resource_id in session.comparable_resources():
 		var book := session.content.book(resource_id)
 		var artifact := session.content.artifact(resource_id)
@@ -1193,8 +1198,6 @@ func _chooser_entries() -> Array[Dictionary]:
 			groups["Letters" if book.is_correspondence() else "Books"].append({"id": resource_id, "title": book.title})
 		elif artifact:
 			groups["Photographs and objects"].append({"id": resource_id, "title": artifact.title})
-		else:
-			groups["Maps"].append({"id": resource_id, "title": _map_named(resource_id).title})
 	var entries: Array[Dictionary] = []
 	for group: String in groups:
 		for entry: Dictionary in groups[group]:
@@ -1294,7 +1297,7 @@ func _on_comparison_closed() -> void:
 	_set_office_interactive(true)
 	_render_markers()
 	if back == VIEW_NONE or not _reopen_view(back, back_id, back_from, true):
-		_focus_fixture(board.compare_button() if facing() == OfficeRoom.BOARD else compare_stand)
+		_focus_fixture(board.compare_button())
 
 
 # --- Actions: visitors --------------------------------------------------------------
@@ -2463,8 +2466,8 @@ func _set_save_status(text: String) -> void:
 
 ## Enables or disables everything in the room beneath a modal view (pointer and
 ## focus). Enabled, only the perspective the player faces responds: the seated view
-## (the desk as a whole, the wall map, calendar, notebook, door, reading stand, desk
-## front and ways to turn), the wall faced, with its fixtures and ways around, or the
+## (the desk as a whole, the wall map, calendar, notebook, door, desk front and ways
+## to turn), the wall faced, with its fixtures and ways around, or the
 ## working board, with the things on the desk and its header.
 func _set_office_interactive(enabled: bool) -> void:
 	var seated_view := enabled and facing() == OfficeRoom.DESK

@@ -12,9 +12,11 @@ extends Control
 ## box names the inquiry the place would go to and, when several inquiries are
 ## open, offers "Switch inquiry".
 ##
-## "Compare" (`compare_requested`) asks to set the map beside another source. The same
-## view runs embedded in a comparison pane (`set_embedded`): no dimmer or outer margin,
-## no way back, next map or inquiry line of its own, and a narrower notes column.
+## The map hangs on the wall and is never on the desk, so it offers no "Compare"
+## (comparison is done at the working board with what lies on the desk; the Build 012
+## acceptance correction). The view can still run embedded in a comparison pane
+## (`set_embedded`): no dimmer or outer margin, no way back, next map or inquiry line of
+## its own, and a narrower notes column; nothing puts a map in a pane at present.
 
 signal pin_selected(map_id: StringName, pin_id: StringName)
 signal closed(map_id: StringName)
@@ -24,8 +26,6 @@ signal findings_location_cleared(map_id: StringName)
 signal switch_inquiry_requested
 ## The player asked to look at another of the office's maps.
 signal map_requested(map_id: StringName)
-## "Compare": set this map beside another source.
-signal compare_requested(map_id: StringName)
 
 const MAX_SHEET_WIDTH := 1500.0
 const EDGE_MARGIN := 16
@@ -43,7 +43,6 @@ var _inquiry_label: Label
 var _switch_button: Button
 var _other_map_button: Button
 var _other_map_id: StringName = &""
-var _compare_button: Button
 ## Shown in a comparison pane rather than over the office (see set_embedded).
 var embedded := false
 ## Embedded: whether this pane takes the keyboard (the comparison's active pane).
@@ -93,27 +92,15 @@ func _ready() -> void:
 	_close_button.add_sibling(_other_map_button)
 	_close_button.get_parent().move_child(_other_map_button, _close_button.get_index())
 	_other_map_button.hide()
-	_compare_button = Button.new()
-	_compare_button.name = "CompareButton"
-	_compare_button.text = "Compare"
-	_compare_button.custom_minimum_size = Vector2(150, 64)
-	_compare_button.accessibility_name = "Compare this map with another source, side by side"
-	_compare_button.tooltip_text = "Set this map beside another source"
-	_compare_button.pressed.connect(func() -> void:
-		if is_open() and not embedded:
-			compare_requested.emit(_map.id))
-	_close_button.add_sibling(_compare_button)
-	_close_button.get_parent().move_child(_compare_button, _close_button.get_index())
 
 
 ## Shows the map filling a comparison pane (true) instead of over the office: no
-## dimmer or outer margin, no Close, Compare, next map or inquiry line (the pane and
+## dimmer or outer margin, no Close, next map or inquiry line (the pane and
 ## the comparison have them), a smaller notice and a narrower notes column.
 func set_embedded(on: bool) -> void:
 	embedded = on
 	($Dimmer as CanvasItem).visible = not on
 	_close_button.visible = not on
-	_compare_button.visible = not on
 	_other_map_button.visible = _other_map_id != &"" and not on
 	_notice.add_theme_font_size_override("font_size", 16 if on else 20)
 	(_frame.get_node("Sheet/Layout/Body/DetailsPanel") as Control).custom_minimum_size.x = 230.0 if on else 300.0
@@ -122,13 +109,9 @@ func set_embedded(on: bool) -> void:
 	_refresh_findings()
 
 
-## Hides the map without `closed`: the office has set it beside another source.
+## Hides the map without `closed` (in a comparison pane, when the pane changes).
 func dismiss() -> void:
 	hide()
-
-
-func compare_button() -> Button:
-	return _compare_button
 
 
 ## Shows the map, with the pin of the given ID selected (none if empty or unknown).

@@ -94,12 +94,13 @@ func _test_board_rules() -> void:
 		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_ARTIFACT, WorkspaceState.VIEW_NONE) == [OfficeRoom.BOARD],
 		"a book or artifact opened from the desk is open over the board")
 	t._check(OfficeRoom.allowed_facings(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_NONE) == [OfficeRoom.BOARD]
-		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_ARTIFACT, WorkspaceState.VIEW_CABINET) == [OfficeRoom.RIGHT],
-		"a comparison is where the view it returns to is")
+		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_COMPARE, &"") == [OfficeRoom.BOARD]
+		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_ARTIFACT, WorkspaceState.VIEW_CABINET).is_empty()
+		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_NOTEBOOK).is_empty(),
+		"a comparison is open only at the board: opened there, or from something read there")
 	t._check(OfficeRoom.allowed_facings(WorkspaceState.VIEW_NOTEBOOK, WorkspaceState.VIEW_NONE) == [OfficeRoom.DESK, OfficeRoom.BOARD]
-		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_COMPARE, &"") == [OfficeRoom.DESK, OfficeRoom.BOARD]
 		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_NOTEBOOK) == [OfficeRoom.DESK, OfficeRoom.BOARD],
-		"the notebook, what it opens and an empty comparison open from the chair or the board")
+		"the notebook and what it opens open from the chair or the board")
 	t._check(OfficeRoom.allowed_facings(WorkspaceState.VIEW_MAP, &"") == [OfficeRoom.DESK]
 		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_DRAWERS, &"") == [OfficeRoom.DESK]
 		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_ARTIFACT, WorkspaceState.VIEW_DRAWER) == [OfficeRoom.DESK]

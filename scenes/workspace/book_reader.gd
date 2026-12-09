@@ -17,7 +17,9 @@ extends Control
 ## office answers with the inspection view. The picture belongs to the page: adding
 ## the page to findings adds what it shows.
 ##
-## "Compare" (`compare_requested`) asks to set this page beside another source. The
+## "Compare" (`compare_requested`) asks to set this page beside another source. It is
+## shown only when the office offers it (`set_compare_offered`): comparison is done at
+## the working board with what lies on the desk, so opening resets it to not offered. The
 ## same reader also runs embedded in a pane of the comparative workspace
 ## (`set_embedded`): no dimmer or outer margin, no way back of its own (the pane has
 ## it), no inquiry line (the comparison names the inquiry once for both panes), a
@@ -56,6 +58,7 @@ var _illustration: TextureRect
 var _caption: Label
 var _look_button: Button
 var _compare_button: Button
+var _compare_offered := false
 ## Shown in a comparison pane rather than over the office (see set_embedded).
 var embedded := false
 ## Embedded: whether this pane takes the keyboard (the comparison's active pane).
@@ -112,7 +115,7 @@ func _ready() -> void:
 	_compare_button.accessibility_name = "Compare this page with another source, side by side"
 	_compare_button.tooltip_text = "Set this page beside another source"
 	_compare_button.pressed.connect(func() -> void:
-		if is_open() and not embedded:
+		if is_open() and not embedded and _compare_offered:
 			compare_requested.emit(_book.id, current_page().id))
 	_close_button.add_sibling(_compare_button)
 	_close_button.get_parent().move_child(_compare_button, _close_button.get_index())
@@ -125,7 +128,7 @@ func set_embedded(on: bool) -> void:
 	embedded = on
 	($Dimmer as CanvasItem).visible = not on
 	_close_button.visible = not on
-	_compare_button.visible = not on
+	_compare_button.visible = not on and _compare_offered
 	_inquiry_row.visible = _inquiry_row.visible and not on
 	for button: Button in [_previous_button, _next_button]:
 		button.custom_minimum_size.x = 104.0 if on else 180.0
@@ -152,6 +155,12 @@ func dismiss() -> void:
 
 func compare_button() -> Button:
 	return _compare_button
+
+
+## Offers "Compare" (true) for the book now open, or withdraws it.
+func set_compare_offered(on: bool) -> void:
+	_compare_offered = on
+	_compare_button.visible = on and not embedded
 
 
 func _build_illustration() -> void:
@@ -204,6 +213,7 @@ func caption_text() -> String:
 ## labels the way back, the office decides it.
 func open_book(book: BookData, page_id: StringName = &"", back_label := "Back to desk", back_to := "the desk") -> void:
 	_book = book
+	set_compare_offered(false)
 	_close_button.text = back_label
 	_close_button.tooltip_text = "Close and go back to %s" % back_to
 	_close_button.accessibility_name = "Close %s and go back to %s" % [book.title, back_to]

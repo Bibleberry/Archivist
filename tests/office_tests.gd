@@ -519,7 +519,7 @@ func _test_desk_is_unobstructed() -> void:
 	var office: HistorianOffice = await t._new_office()
 	var seated_desk := office.desk_surface.get_global_rect()
 	for fixture: Control in [office.door, office.calendar, office.notebook_button, office.wall_map, office.office_window,
-			office.compare_stand, office.desk_front, office.turn_left_button, office.turn_right_button, office.turn_around_button]:
+			office.desk_front, office.turn_left_button, office.turn_right_button, office.turn_around_button]:
 		t._check(not office.desk_surface.is_ancestor_of(fixture) and not fixture.get_global_rect().grow(-0.5).intersects(seated_desk),
 			"%s is outside the seated view's desktop" % fixture.name)
 	await t.open_board(office)

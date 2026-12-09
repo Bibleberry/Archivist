@@ -14,8 +14,9 @@ extends Control
 ##
 ## Above both panes one bar names the inquiry findings go to, with "Switch inquiry", and
 ## the way back. Each pane has its own bar: which side it is, what it shows, "Change"
-## (choose another source for that pane only; the chooser lists what is available,
-## nothing else) and "Enlarge" (that pane takes the whole width; "Back to both" returns,
+## (choose another source for that pane only; the chooser lists what the office
+## offers, which is what lies on the desk, with a quiet note when that is nothing or
+## only one thing) and "Enlarge" (that pane takes the whole width; "Back to both" returns,
 ## the other pane exactly as it was).
 ##
 ## The pane last pressed or focused is the active one: it takes the keyboard (Page Up
@@ -60,6 +61,9 @@ const IDLE_EDGE := Color(0.33, 0.25, 0.17)
 ## Kinds a pane can show (WorkspaceState view kinds), plus the chooser.
 const SHOWING_NONE := &""
 const SHOWING_CHOOSER := &"chooser"
+## The chooser's note when it has nothing, or one thing, to offer.
+const EMPTY_DESK_NOTE := "Nothing on your desk can be compared yet. Take books, letters, photographs or objects to your desk, and they will be listed here."
+const ONE_SOURCE_NOTE := "Only one thing on your desk can be compared. Take another to your desk to set beside it."
 
 
 ## One side of the comparison: a bar (side, title, Change, Enlarge) over the source.
@@ -80,6 +84,7 @@ class Pane:
 	var chooser_list: VBoxContainer
 	var chooser_buttons: Dictionary[StringName, Button] = {}
 	var keep_button: Button
+	var note_label: Label
 	## What the pane shows: WorkspaceState.VIEW_BOOK / VIEW_ARTIFACT / VIEW_MAP, the
 	## chooser, or nothing yet; and which source (the chooser may cover one).
 	var showing: StringName = &""
@@ -292,8 +297,9 @@ func show_map(index: int, map: MapData, artwork: Texture2D, pin_id: StringName) 
 
 
 ## Offers the sources the player can choose for a pane: `entries` are {id, title,
-## group} in order (the office lists only what is available). `keep` adds a way back to
-## what the pane showed, which stays exactly as it was underneath.
+## group} in order (the office lists only what lies on the desk). With none, or only
+## one, a quiet note says so. `keep` adds a way back to what the pane showed, which
+## stays exactly as it was underneath.
 func show_chooser(index: int, entries: Array[Dictionary], keep := false) -> void:
 	var pane := _pane(index)
 	flush_pane(index)
@@ -313,6 +319,15 @@ func show_chooser(index: int, entries: Array[Dictionary], keep := false) -> void
 	heading.add_theme_font_size_override("font_size", 21)
 	heading.add_theme_color_override("font_color", INK)
 	list.add_child(heading)
+	pane.note_label = null
+	if entries.size() < 2:
+		pane.note_label = Label.new()
+		pane.note_label.name = "Note"
+		pane.note_label.text = EMPTY_DESK_NOTE if entries.is_empty() else ONE_SOURCE_NOTE
+		pane.note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pane.note_label.add_theme_font_size_override("font_size", 18)
+		pane.note_label.add_theme_color_override("font_color", MUTED_INK)
+		list.add_child(pane.note_label)
 	pane.keep_button = null
 	if keep:
 		pane.keep_button = _button(list, "Keep %s" % pane.title_label.text, "Keep %s in this pane" % pane.title_label.text, 0.0)
@@ -505,6 +520,12 @@ func chooser_button(index: int, resource_id: StringName) -> Button:
 func keep_button(index: int) -> Button:
 	var pane := _pane(index)
 	return pane.keep_button if pane and pane.showing == SHOWING_CHOOSER else null
+
+
+## The note under a pane's chooser heading ("" when there is none).
+func chooser_note(index: int) -> String:
+	var pane := _pane(index)
+	return pane.note_label.text if pane and pane.showing == SHOWING_CHOOSER and pane.note_label else ""
 
 
 ## The titles a pane's chooser offers, in order.

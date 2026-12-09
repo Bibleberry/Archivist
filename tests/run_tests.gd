@@ -94,6 +94,8 @@ func _run() -> void:
 	await room.run()
 	var working := WorkingDesktopTests.new(self)
 	await working.run()
+	var desk_comparison := DeskComparisonTests.new(self)
+	await desk_comparison.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)
@@ -468,7 +470,7 @@ func _test_resize_keeps_book_reachable() -> void:
 		_check(_inside(workspace.get_global_rect(), office.get_global_rect()),
 			"desk stays on screen at window size %s" % window_size)
 		var fixtures: Array[Control] = [office.office_window, office.wall_map, office.calendar, office.notebook_button,
-			office.door, office.compare_stand, office.desk_front, office.turn_left_button, office.turn_right_button,
+			office.door, office.desk_front, office.turn_left_button, office.turn_right_button,
 			office.turn_around_button]
 		var all_placed := true
 		var desk_clear := true

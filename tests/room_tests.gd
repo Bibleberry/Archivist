@@ -121,7 +121,11 @@ func _test_room_rules() -> void:
 	t._check(OfficeRoom.facing_for(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_ARTIFACT, WorkspaceState.VIEW_CABINET) == OfficeRoom.RIGHT
 		and OfficeRoom.facing_for(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_SHELF) == OfficeRoom.LEFT
 		and OfficeRoom.facing_for(WorkspaceState.VIEW_COMPARE, &"") == OfficeRoom.DESK,
-		"a comparison is where the view it returns to is; opened at the desk, at the desk")
+		"a comparison belongs where the view it returns to is; opened at the desk, at the desk")
+	t._check(OfficeRoom.allowed_facings(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_ARTIFACT, WorkspaceState.VIEW_CABINET).is_empty()
+		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_SHELF).is_empty()
+		and OfficeRoom.allowed_facings(WorkspaceState.VIEW_COMPARE, &"") == [OfficeRoom.BOARD],
+		"but it is open only at the board (Build 012 acceptance correction): never at a wall")
 	t._check(OfficeRoom.facing_problem(OfficeRoom.LEFT, WorkspaceState.VIEW_SHELF, &"", &"", &"", false).is_empty()
 		and OfficeRoom.facing_problem(OfficeRoom.REAR, WorkspaceState.VIEW_SHELF, &"", &"", &"", false).contains("left wall")
 		and OfficeRoom.facing_problem(OfficeRoom.LEFT, &"", &"", &"", &"", true).contains("visitor seated")
@@ -148,7 +152,7 @@ func _test_session_facing() -> void:
 	session.set_open_view(WorkspaceState.VIEW_NONE)
 	t._check(not session.set_open_view(WorkspaceState.VIEW_INBOX) and not session.set_open_view(WorkspaceState.VIEW_MAP)
 		and not session.set_open_view(WorkspaceState.VIEW_DRAWERS) and not session.open_comparison_view(),
-		"from the left wall the tray, map, drawers and comparison stand cannot be opened")
+		"from the left wall the tray, map, drawers and comparison cannot be opened")
 	t._check(session.set_open_view(WorkspaceState.VIEW_BOOK, DAYBOOK, WorkspaceState.VIEW_SHELF)
 		and not session.set_open_view(WorkspaceState.VIEW_BOOK, HANDLING), "a book is read here from the shelf, not from the desk")
 	session.set_open_view(WorkspaceState.VIEW_NONE)
@@ -204,7 +208,12 @@ func _test_migration_of_build010_saves() -> void:
 		var again := SaveCodec.encode(session)
 		again["save_version"] = 8
 		again["workspace"].erase("facing")
-		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(original) and not session.started_with_changes(),
+		# A comparison is settled at the desk (SaveCodec.settle_comparison): the only other change.
+		var settled := SaveCodec.settle_comparison(SaveCodec.migrate_v9(migrated))
+		var kept: Dictionary = JSON.parse_string(original)
+		kept["workspace"]["open_view"] = settled["workspace"]["open_view"]
+		kept["workspace"]["comparison"] = settled["workspace"]["comparison"]
+		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(JSON.stringify(kept)) and not session.started_with_changes(),
 			"%s: everything else is kept exactly; nothing is found, read or opened for the player" % path.get_file())
 	# A view that needs a wall, with a visitor seated: the visitor wins, in the chair.
 	var seated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BUILD010_SAVES.keys()[3]))
@@ -249,14 +258,14 @@ func _test_invalid_saves() -> void:
 		t._check(result.status == SaveCodec.Status.INVALID and not result.errors.is_empty() and result.progress == null,
 			"a save with %s is refused, never treated as a fresh game (%s)" % [label, "; ".join(result.errors)])
 	var compare := GameSession.new(_library)
-	compare.turn_to(OfficeRoom.RIGHT)
-	compare.open_comparison_view(WorkspaceState.VIEW_ARTIFACT, PHOTO, WorkspaceState.VIEW_CABINET)
+	compare.turn_to(OfficeRoom.BOARD)
+	compare.open_comparison_view()
 	var compare_raw := SaveCodec.encode(compare)
-	t._check(compare_raw["workspace"]["facing"] == "right" and SaveCodec.decode(JSON.parse_string(JSON.stringify(compare_raw)), _library).is_ok(),
-		"a comparison opened from the cabinet is saved at the right wall")
-	compare_raw["workspace"]["facing"] = ""
+	t._check(compare_raw["workspace"]["facing"] == "board" and SaveCodec.decode(JSON.parse_string(JSON.stringify(compare_raw)), _library).is_ok(),
+		"a comparison opened at the board is saved at the board")
+	compare_raw["workspace"]["facing"] = "right"
 	t._check(SaveCodec.decode(compare_raw, _library).status == SaveCodec.Status.INVALID,
-		"the same comparison claimed for the chair is refused")
+		"the same comparison claimed for a wall is refused")
 
 
 func _test_playtest_fixture() -> void:
@@ -488,9 +497,9 @@ func _test_fixtures_and_returns() -> void:
 	await t._free(office)
 
 
-## "Compare" from a book read at the shelf, or an artifact inspected at the cabinet:
-## closing the comparison comes back through the reader or inspection to the
-## close-up, on its wall.
+## A book read at the shelf, or an artifact inspected at the cabinet, offers no Compare:
+## comparison is done at the desk (Build 012 acceptance correction). The seated view has
+## no reading stand; the board's Compare opens the comparison and closes back to it.
 func _test_comparison_returns() -> void:
 	var office: HistorianOffice = await _playtest_office("room_compare")
 	await t.go_to(office, office.specimen_cabinet)
@@ -498,15 +507,8 @@ func _test_comparison_returns() -> void:
 	await t._frames(2)
 	await t.click_visible(office.cabinet_view.look_button(PHOTO))
 	await t._frames(1)
-	await t.click_visible(office.inspection_view.compare_button())
-	await t._frames(2)
-	var cv := office.comparison_view
-	t._check(cv.is_open() and office.facing() == OfficeRoom.RIGHT and not office.turn_to(OfficeRoom.DESK),
-		"a comparison opened from the cabinet's inspection stays at the right wall")
-	await t.click_visible(cv.close_button())
-	await t._frames(2)
-	t._check(office.inspection_view.is_open() and office.session.workspace.open_view_from == WorkspaceState.VIEW_CABINET,
-		"closing it returns to the inspection, opened from the cabinet")
+	t._check(office.inspection_view.is_open() and not office.inspection_view.compare_button().visible,
+		"an inspection at the cabinet offers no Compare")
 	await t.click_visible(office.inspection_view.close_button())
 	await t._frames(1)
 	await t.click_visible(office.cabinet_view.close_button())
@@ -517,23 +519,25 @@ func _test_comparison_returns() -> void:
 	await t._frames(2)
 	await t.click_visible(office.shelf_view.spine_for(DAYBOOK))
 	await t._frames(1)
-	await t.click_visible(office.reader.compare_button())
-	await t._frames(2)
-	t._check(cv.is_open() and office.facing() == OfficeRoom.LEFT, "a comparison opened from a book read at the shelf stays at the left wall")
-	await t.click_visible(cv.close_button())
-	await t._frames(2)
-	t._check(office.reader.is_open() and office.reader.close_button().text == "Back to shelf", "closing it returns to the book, read at the shelf")
+	t._check(office.reader.is_open() and not office.reader.compare_button().visible, "nor does a book read at the shelf")
 	await t.click_visible(office.reader.close_button())
 	await t._frames(1)
-	t._check(office.shelf_view.is_open(), "and then to the shelf")
+	t._check(office.shelf_view.is_open(), "closing it returns to the shelf")
 	office.shelf_view.close()
 	await t.back_to_chair(office)
-	t._click(t._centre(office.compare_stand))
+	var stand := office.find_child("CompareStand", true, false)
+	var seated_compare := false
+	for node in office.get_node("OfficeObjects").find_children("*", "BaseButton", true, false):
+		seated_compare = seated_compare or (node as BaseButton).tooltip_text.contains("ompare") or (node as BaseButton).accessibility_name.contains("ompare")
+	t._check(stand == null and not seated_compare, "the seated view has no reading stand and no Compare")
+	await t.open_board(office)
+	await t.click_visible(office.board.compare_button())
 	await t._frames(2)
-	t._check(cv.is_open() and office.facing() == OfficeRoom.DESK, "the reading stand still opens a comparison from the chair")
+	var cv := office.comparison_view
+	t._check(cv.is_open() and office.facing() == OfficeRoom.BOARD, "the board's Compare opens the comparison")
 	await t.click_visible(cv.close_button())
 	await t._frames(1)
-	t._check(office.is_at_desk() and office.compare_stand.has_focus(), "and closes back to it")
+	t._check(office.is_at_board() and office.board.compare_button().has_focus(), "and it closes back to the board, on Compare")
 	await t._free(office)
 
 
@@ -701,23 +705,19 @@ func _test_restarts() -> void:
 	t._key(KEY_ESCAPE)
 	await t._frames(1)
 	t._check(office.facing() == OfficeRoom.LEFT and not office.is_modal_open(), "and then the left wall")
-	# Nested: a comparison from the cabinet's inspection.
+	# Nested: an inspection at the cabinet.
 	office.return_to_chair()
 	office.turn_to(OfficeRoom.RIGHT)
 	office.open_cabinet()
 	office.open_artifact(PHOTO, WorkspaceState.VIEW_CABINET)
-	await t._frames(1)
-	await t.click_visible(office.inspection_view.compare_button())
 	await t._frames(2)
 	await t._free(office)
 	office = await t._new_office(slot)
-	t._check(office.comparison_view.is_open() and office.facing() == OfficeRoom.RIGHT, "restarted comparing at the cabinet: still comparing, at the right wall")
-	await t.click_visible(office.comparison_view.close_button())
-	await t._frames(2)
+	t._check(office.inspection_view.is_open() and office.facing() == OfficeRoom.RIGHT, "restarted inspecting at the cabinet: still inspecting, at the right wall")
 	await t.click_visible(office.inspection_view.close_button())
 	await t._frames(1)
 	t._check(office.cabinet_view.is_open() and office.cabinet_view.close_button().text == "Back to the right wall",
-		"closing it returns through the inspection to the cabinet")
+		"closing it returns to the cabinet")
 	office.cabinet_view.close()
 	await t._frames(1)
 	t._check(office.facing() == OfficeRoom.RIGHT and office.specimen_cabinet.has_focus(), "and to the right wall")
@@ -783,11 +783,15 @@ func _test_build010_saves_in_office() -> void:
 	_write(path, FileAccess.get_file_as_string(BUILD010_SAVES.keys()[1]))
 	DirAccess.remove_absolute(path.get_basename() + ".backup.json")
 	office = await t._new_office(path)
-	t._check(office.save_notice_text().is_empty() and office.comparison_view.is_open() and office.facing() == OfficeRoom.RIGHT,
-		"a Build 010 save comparing from the cabinet reopens the comparison at the right wall")
-	await t.click_visible(office.comparison_view.close_button())
+	t._check(office.save_notice_text().is_empty() and not office.comparison_view.is_open() and office.facing() == OfficeRoom.RIGHT
+		and office.inspection_view.is_open() and office.inspection_view.artifact_id() == PHOTO,
+		"a Build 010 save comparing from the cabinet reopens, without a notice, at the photograph's inspection it would have returned to")
+	var kept := office.session.compared(1)
+	t._check(office.session.compared(0) == null and kept != null and kept.resource_id == &"book_demo_handling_old_books" and office.session.is_on_desk(kept.resource_id),
+		"the pane showing the photograph (in its cabinet) offers the choice again; the handbook's pane, on the desk, is kept")
+	await t.click_visible(office.inspection_view.close_button())
 	await t._frames(2)
-	t._check(office.inspection_view.is_open() and office.inspection_view.artifact_id() == PHOTO, "closing it returns to the photograph's inspection")
+	t._check(office.cabinet_view.is_open(), "closing it returns to the cabinet")
 	await t._free(office)
 	_write(path, FileAccess.get_file_as_string(BUILD010_SAVES.keys()[2]))
 	office = await t._new_office(path)

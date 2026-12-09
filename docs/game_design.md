@@ -60,7 +60,7 @@ Your employer is unreachable except through occasional letters and crates shippe
 
 **This is a historical investigation game, not a devotional or spirituality app.**
 
-The goal is to create an excellent deduction game through investigation of *what is actually in the Bible*, how its texts relate to one another, and the historical, geographical, cultural and political world in which its events occurred. Biblical literacy emerges through enjoyable play. The tone remains scholarly, curious, non-preachy and accessible to players of any background; see the puzzle design principles below.
+The goal is to create an excellent deduction game through investigation of *what is actually in the Bible*, how its texts relate to one another, and the historical, geographical, cultural and political world in which its events occurred. Players explore Scripture to solve the puzzles; the puzzles are not designed as lessons about Scripture. Biblical literacy can emerge through enjoyable play, but the experience is exploration rather than a curriculum, evangelistic instrument or spiritual-formation program. The tone remains scholarly, curious, non-preachy and accessible to players of any background; see the puzzle design principles below. The author's perspective need not be erased to make the game accessible.
 
 ## 4. What It Feels Like (Player Experience)
 

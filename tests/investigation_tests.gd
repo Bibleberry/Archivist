@@ -694,17 +694,20 @@ func _test_door_and_receipt() -> void:
 
 	# Explore before receiving anything.
 	await t.take_out(office, DAYBOOK)
+	await t.open_board(office)
 	t._click(t._centre(office.book_object_for(DAYBOOK)))
 	await t._frames(1)
 	t._check(office.reader.is_open() and not office.reader.is_collect_shown(), "books can be read before the inquiry, with nothing to collect")
 	t._check(session.progress.encountered_evidence.has(&"page_demo_daybook_about"), "reading before receipt is still recorded as an encounter")
 	office.reader.close()
-	t._click(t._centre(office.notebook_button))
+	t._click(t._centre(office.board.notebook_button()))
 	await t._frames(1)
 	t._check(office.notebook.is_open() and office.notebook.displayed_text() == ResearchNotebook.EMPTY_TEXT,
-		"the notebook says no inquiry has been received yet")
+		"the notebook, opened at the board, says no inquiry has been received yet")
 	t._key(KEY_ESCAPE)
-	t._check(not office.notebook.is_open() and office.notebook_button.has_focus(), "Escape closes the notebook and returns focus")
+	t._check(not office.notebook.is_open() and office.board.notebook_button().has_focus() and office.is_at_board(),
+		"Escape closes the notebook and returns to the board, focus on its Notebook")
+	await t.back_to_chair(office)
 
 	# The visitor: met at the door, asked to wait, then invited in; take the inquiry.
 	t._click(t._centre(door))
@@ -775,6 +778,7 @@ func _test_collecting_evidence() -> void:
 	var reader := office.reader
 	var collect: Button = reader.get_node("%CollectButton")
 	await t.take_out(office, DAYBOOK)
+	await t.open_board(office)
 	t._click(t._centre(office.book_object_for(DAYBOOK)))
 	await t._frames(1)
 	t._check(reader.is_collect_shown() and not reader.is_collect_selected() and collect.text == BookReader.COLLECT_TEXT,
@@ -800,6 +804,7 @@ func _test_collecting_evidence() -> void:
 	t._click(t._centre(reader.get_node("%CloseButton")))
 
 	await t.take_out(office, SURVEY)
+	await t.open_board(office)
 	t._click(t._centre(office.book_object_for(SURVEY)))
 	await t._frames(1)
 	t._click(t._centre(reader.get_node("%NextButton")))
@@ -948,6 +953,7 @@ func _test_submission_flow() -> void:
 	t._check(not office.is_on_desk(LETTER) and session.stored_resources(BookData.STORAGE_CORRESPONDENCE) == [LETTER]
 		and office.correspondence_tray.badge_text().contains("1 unread"), "the visitor's letter waits, unread, in the correspondence tray")
 	await t.take_out(office, LETTER)
+	await t.open_board(office)
 	var letter := office.book_object_for(LETTER)
 	t._check(letter.visible and letter.is_letter and letter.is_new() and t._inside(letter.get_global_rect(), office.workspace.get_global_rect()),
 		"taken out, the letter lies on the desk as a letter, still unread")
@@ -1031,12 +1037,11 @@ func _test_modal_isolation() -> void:
 			"Escape returns from the %s to its wall, focus on its fixture" % pair[2])
 		t._key(KEY_ESCAPE)
 		t._check(office.is_at_desk(), "Escape again returns from the wall to the chair")
-	office.open_book(HANDLING)
-	t._click(t._centre(office.door))
-	t._click(t._centre(office.notebook_button))
-	t._click(t._centre(office.turn_around_button))
-	t._check(not office.doorway_view.is_open() and not office.notebook.is_open() and office.facing() == OfficeRoom.DESK,
-		"the door, notebook and ways to turn do not react under the reader")
+	t._check(office.open_board() and office.open_book(HANDLING), "a book on the desk opens over the board")
+	for control: Control in office.board.header_buttons():
+		t._click(t._centre(control))
+	t._check(not office.notebook.is_open() and not office.comparison_view.is_open() and office.facing() == OfficeRoom.BOARD
+		and office.reader.is_open(), "the board's notebook, comparison and way back do not react under the reader")
 	office.reader.close()
 	await t._free(office)
 
@@ -1056,6 +1061,7 @@ func _test_restart_unfinished_and_resolved() -> void:
 	await _press_visible(first.notebook.hint_button(CASE_ID))
 	first.notebook.close()
 	await t.take_out(first, MAPS_BOOK)
+	await t.open_board(first)
 	t._drag(t._centre(first.book_object_for(MAPS_BOOK)) + Vector2(0, -40), Vector2(-60, 50))
 	# Put the daybook on top of the handling notes, so stacking order matters.
 	t._click(t._centre(first.book_object_for(DAYBOOK).get_node("%MoveButton")))
@@ -1307,6 +1313,8 @@ func _test_loop_at_size(window_size: Vector2i) -> void:
 		await t.take_out(office, step[0])
 		await t._frames(1)
 		t._check(office.is_on_desk(step[0]), "%s is taken to the desk with clicks at %s" % [step[0], window_size])
+		await t.open_board(office, step[0])
+		t._check(office.book_object_for(step[0]).has_focus(), "the book pressed in the seated view is in focus on the board at %s" % window_size)
 		t._click(t._to_window(t._centre(office.book_object_for(step[0]))))
 		await t._frames(2)
 		for i in step[1]:
@@ -1316,6 +1324,7 @@ func _test_loop_at_size(window_size: Vector2i) -> void:
 		t._check(t._inside(collect.get_global_rect(), screen), "the collect control is on screen at %s" % window_size)
 		t._click(t._to_window(t._centre(collect)))
 		t._click(t._to_window(t._centre(office.reader.get_node("%CloseButton"))))
+	await t.back_to_chair(office)
 	t._click(t._to_window(t._centre(office.wall_map)))
 	await t._frames(1)
 	await t._frames(2)
@@ -1414,6 +1423,7 @@ func _receive_through_door(office: HistorianOffice) -> void:
 func _collect(office: HistorianOffice, book_id: StringName, page_id: StringName, close := true) -> void:
 	if not office.is_on_desk(book_id):
 		await t.take_out(office, book_id)
+	await t.open_board(office)
 	if not office.open_book(book_id):
 		t._check(false, "%s opens to collect %s" % [book_id, page_id])
 		return
@@ -1430,6 +1440,7 @@ func _collect(office: HistorianOffice, book_id: StringName, page_id: StringName,
 
 
 func _choose_place(office: HistorianOffice, pin_id: StringName) -> void:
+	await t.back_to_chair(office)
 	office.open_map()
 	await t._frames(2)
 	t._click(t._centre(office.map_view.canvas().marker(pin_id)))

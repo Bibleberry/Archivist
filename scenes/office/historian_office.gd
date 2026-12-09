@@ -18,7 +18,16 @@ extends Control
 ## test arrangement; OfficeRoom.FIXTURE_WALLS): the bookcase on the left, the
 ## correspondence tray and the telephone at the rear, the specimen cabinet on the
 ## right. Their close-ups open over their wall and close back to it; anything read from
-## them returns through them; "Take to desk" goes back to the chair with the item.
+## them returns through them.
+##
+## The desk (Build 012): one desk, two perspectives. The seated view shows the things
+## lying on the desk in perspective (DeskSurface, DeskProjection): where they lie, in the
+## order they lie, read only. Pressing the desk (or anything on it) opens the working
+## board (WorkingBoard, facing OfficeRoom.BOARD): the desktop from above, where things
+## are arranged, opened and put away. Both draw the session's one desk record. Moving an
+## object never moves the player: "Take to desk" in a storage close-up lays the thing on
+## the desk and leaves the player in the close-up, at the same wall, ready to take
+## another; "Put away" on the board sends it home and leaves the player at the board.
 ##
 ## Fixed views. Selecting a fixture opens its fixed close-up, and each close-up returns
 ## to where it was opened from:
@@ -33,9 +42,11 @@ extends Control
 ##   door -> DoorwayView (whoever is at the door; a chooser when several are).
 ## - An invited visitor sits in the visitor's chair across the desk, in this home
 ##   view; VisitorView lays the consultation beside them (one at a time).
-## - A book or letter on the desk -> its reader, which returns to the desk.
-## - An artifact on the desk -> InspectionView (zoom, pan, its faces), which returns
-##   to the desk; the notebook, opened at the desk, can also open it at a collected
+## - The desk -> WorkingBoard (the desktop from above), with Notebook, Compare and "Back
+##   to your chair" above the desk; it is refused while a visitor is seated.
+## - A book or letter on the board -> its reader, which returns to the board.
+## - An artifact on the board -> InspectionView (zoom, pan, its faces), which returns
+##   to the board; the notebook, opened at the desk, can also open it at a collected
 ##   face ("Look again"), and stopping then returns to the notebook. A page's
 ##   illustration opens in the same view over the reader ("Look closely"), and
 ##   returns to the page.
@@ -44,26 +55,30 @@ extends Control
 ##   closing it then returns to the notebook.
 ## - With several maps, the wall map opens the one last looked at, and the map view
 ##   offers the next.
-## - Comparison (Build 009): "Compare" in a book, the Bible, an inspection or the map
-##   sets that source, as shown, in the left pane of ComparisonView, beside whatever
-##   the right pane last held (or its chooser); closing the comparison returns to that
-##   view, as it was before comparing. The reading stand beside the desk opens the last
-##   pair as it was left, and closing returns to the desk. Panes keep their own places
-##   (GameSession.compare_*): comparing never moves an ordinary bookmark, face, frame or
-##   map selection.
+## - Comparison (Build 009; at the desk only since the Build 012 acceptance
+##   correction): the board's Compare opens ComparisonView with the last pair as it was
+##   left, and closing returns to the board. "Compare" in a book, letter, the Bible or
+##   an inspection opened from the board sets that source, as shown, in the left pane,
+##   beside whatever the right pane last held (or its chooser); closing returns to that
+##   view. Each pane's chooser lists only what lies on the desk (GameSession.can_compare),
+##   with a quiet note when that is nothing or one thing. Read from its storage, the
+##   notebook or the wall, a source offers no Compare: nothing is fetched and the player
+##   is not moved. Panes keep their own places (GameSession.compare_*): comparing never
+##   moves an ordinary bookmark, face, frame or map selection.
 ## - The desk's front edge (Build 010) -> DeskDrawersView: the desk from the player's
 ##   side, every drawer in view. A locked drawer answers plainly; an accessible one
 ##   opens in DrawerView (opening it the first time finds what is in it), where a
 ##   book or letter is read and an artifact looked at closely (closing comes back to
-##   that drawer), or taken to the desk (back in the seated view). Closing the drawer
+##   that drawer), or taken to the desk (the drawer stays open). Closing the drawer
 ##   returns to the drawers, and "Back to your chair" to the seated view. Nothing on
 ##   the desk moves, no time passes and no visitor arrives while the player is there.
 ## One view is open at a time; everything beneath it is inert (pointer and focus).
 ## Which view is open, and what it returns to, is saved and restored.
 ##
-## The desk is the player's: nothing fixed lies on it. Books, letters and artifacts
-## on it can be dragged, moved with Move then a tap, opened, and put back in their
-## home storage with "Put away". Stacking order and positions are saved.
+## The desk is the player's: nothing fixed lies on it. On the board, books, letters and
+## artifacts can be dragged, moved with Move then a tap, opened, and put back in their
+## home storage with "Put away". Stacking order and positions are saved, and the seated
+## view shows them as they lie.
 ##
 ## Visitors. An expected visitor's arrival is presented only at the desk (see
 ## ArrivalDirector): their own profile passes the window, then a knock; the door shows
@@ -200,6 +215,8 @@ var _shown_facing: StringName = OfficeRoom.DESK
 var _turn: Tween
 
 @onready var workspace: DeskWorkspace = %Workspace
+@onready var board: WorkingBoard = %WorkingBoard
+@onready var desk_surface: DeskSurface = %DeskSurface
 @onready var reader: BookReader = %Reader
 @onready var map_view: MapView = %MapView
 @onready var wall_map: WallMap = %WallMap
@@ -215,7 +232,6 @@ var _turn: Tween
 @onready var correspondence_tray: CorrespondenceTray = %CorrespondenceTray
 @onready var telephone: CandlestickTelephone = %Telephone
 @onready var specimen_cabinet: SpecimenCabinet = %SpecimenCabinet
-@onready var compare_stand: ComparisonStand = %CompareStand
 @onready var desk_front: DeskFront = %DeskFront
 @onready var turn_left_button: TurnButton = %TurnLeft
 @onready var turn_right_button: TurnButton = %TurnRight
@@ -263,17 +279,14 @@ func _ready() -> void:
 	specimen_cabinet.pressed.connect(open_cabinet)
 	shelf_view.read_requested.connect(open_book.bind(VIEW_SHELF))
 	shelf_view.take_requested.connect(retrieve_book)
-	shelf_view.find_requested.connect(retrieve_book)
 	shelf_view.closed.connect(_on_close_up_closed.bind(bookcase))
 	inbox_view.read_requested.connect(open_book.bind(VIEW_INBOX))
 	inbox_view.take_requested.connect(retrieve_book)
-	inbox_view.find_requested.connect(retrieve_book)
 	inbox_view.closed.connect(_on_close_up_closed.bind(correspondence_tray))
 	telephone_view.return_requested.connect(_on_return_requested)
 	telephone_view.closed.connect(_on_close_up_closed.bind(telephone))
 	cabinet_view.inspect_requested.connect(open_artifact.bind(VIEW_CABINET))
 	cabinet_view.take_requested.connect(retrieve_book)
-	cabinet_view.find_requested.connect(retrieve_book)
 	cabinet_view.closed.connect(_on_close_up_closed.bind(specimen_cabinet))
 	visitor_view.spotlight = visitor_chair
 	visitor_view.receive_requested.connect(_on_receive_requested)
@@ -337,8 +350,6 @@ func _ready() -> void:
 		_compare_from(WorkspaceState.VIEW_BOOK, scripture_reader.volume_id(), _reader_from))
 	inspection_view.compare_requested.connect(func(artifact_id: StringName, _view: StringName) -> void:
 		_compare_from(VIEW_ARTIFACT, artifact_id, _inspection_from))
-	map_view.compare_requested.connect(func(map_id: StringName) -> void: _compare_from(WorkspaceState.VIEW_MAP, map_id, VIEW_NONE))
-	compare_stand.pressed.connect(open_comparison)
 	# The desk's drawers sit beneath every reader and close-up that opens from them.
 	drawers_view = DESK_DRAWERS_VIEW_SCRIPT.new()
 	drawers_view.name = "DeskDrawersView"
@@ -354,9 +365,12 @@ func _ready() -> void:
 	drawer_view.read_requested.connect(open_book.bind(VIEW_DRAWER))
 	drawer_view.inspect_requested.connect(open_artifact.bind(VIEW_DRAWER))
 	drawer_view.take_requested.connect(retrieve_book)
-	drawer_view.find_requested.connect(retrieve_book)
 	drawer_view.closed.connect(_on_drawer_closed)
 	desk_front.pressed.connect(open_desk_drawers)
+	desk_surface.work_requested.connect(open_board)
+	board.back_requested.connect(return_to_chair)
+	board.notebook_requested.connect(open_notebook)
+	board.compare_requested.connect(open_comparison)
 	_walls = {OfficeRoom.LEFT: left_wall, OfficeRoom.REAR: rear_wall, OfficeRoom.RIGHT: right_wall}
 	for wall: WallView in _walls.values():
 		wall.turn_requested.connect(turn_to)
@@ -474,7 +488,12 @@ func is_at_desk() -> bool:
 	return session != null and facing() == OfficeRoom.DESK and not is_modal_open()
 
 
-## Which way the player faces: OfficeRoom.DESK (the seated view) or a wall.
+## The working board is in front (Build 012), with nothing open over it.
+func is_at_board() -> bool:
+	return session != null and facing() == OfficeRoom.BOARD and not is_modal_open()
+
+
+## Which way the player faces: OfficeRoom.DESK (the seated view), a wall, or the board.
 func facing() -> StringName:
 	return session.workspace.facing if session else OfficeRoom.DESK
 
@@ -504,10 +523,15 @@ func turn_button_toward(wall: StringName) -> TurnButton:
 	return null
 
 
-## Whether a view of this kind can be opened now: nothing else is open, and the player
-## faces where it is reached from (a storage fixture's wall, or else the seated view).
-func _can_open(kind: StringName) -> bool:
-	return session != null and not is_modal_open() and facing() == OfficeRoom.wall_of(kind)
+## Whether a view of this kind (opened from `from`) can be opened now: nothing else is
+## open, and the player faces where it is reached from (a storage fixture's wall; the
+## board for what lies on the desk and for the comparison; the chair or the board for
+## the notebook; else the seated view; OfficeRoom.allowed_facings).
+func _can_open(kind: StringName, from: StringName = VIEW_NONE) -> bool:
+	if session == null or is_modal_open():
+		return false
+	var allowed := OfficeRoom.allowed_facings(kind, from)
+	return allowed.has(OfficeRoom.ANY) or allowed.has(facing())
 
 
 func save_status_text() -> String:
@@ -553,9 +577,42 @@ func turn_to(to: StringName) -> bool:
 	_show_facing(to, true)
 	_set_office_interactive(true)
 	_render_markers()
-	var back: Control = turn_button_toward(from) if to == OfficeRoom.DESK else _walls[to].way_to(from)
+	var back: Control
+	if to == OfficeRoom.BOARD:
+		back = board.back_button()
+	elif to == OfficeRoom.DESK:
+		back = desk_surface if from == OfficeRoom.BOARD else turn_button_toward(from)
+	else:
+		back = _walls[to].way_to(from)
 	back.grab_focus(true)
 	return true
+
+
+## Opens the working board from the seated view (Build 012): the desktop from above,
+## where the things on the desk are arranged, read and put away. Only from the chair
+## with nothing open, and never while a visitor is seated (provisional: a consultation
+## keeps the player in the chair). `focus_id`, something lying on the desk (as pressed in
+## the seated view), is brought into focus there, visibly, without moving it.
+func open_board(focus_id: StringName = &"") -> bool:
+	if session == null or facing() != OfficeRoom.DESK or is_modal_open() or session.seated_case_id() != &"":
+		return false
+	if not turn_to(OfficeRoom.BOARD):
+		return false
+	board.set_status("")
+	var object := desk_object_for(focus_id) if focus_id != &"" and session.is_on_desk(focus_id) else null
+	if object:
+		object.grab_focus()
+	else:
+		_focus_on_board()
+	return true
+
+
+## Focus (hidden) on the board: the thing on top of the desk, or the way back to the
+## chair when the desk is clear.
+func _focus_on_board() -> void:
+	var on_desk := session.desk_resources()
+	var top := desk_object_for(on_desk.back()) if not on_desk.is_empty() else null
+	(top if top and top.visible else board.back_button()).grab_focus(true)
 
 
 ## "Back to your chair" (or Escape) from a wall: the seated view, as it was left.
@@ -563,14 +620,22 @@ func return_to_chair() -> bool:
 	return turn_to(OfficeRoom.DESK)
 
 
-## Shows the perspective `to`: its wall in front of the seated view, or no wall. With
-## `animate`, the new view slides in from the side the player turns towards (turning
-## around crossfades); the state has already changed, so this is presentation only.
+## Shows the perspective `to`: its wall or the working board in front of the seated
+## view, or neither. With `animate`, the new view slides in from the side the player
+## turns towards (turning around crossfades, and so does looking down at the board or up
+## from it); the state has already changed, so this is presentation only.
 func _show_facing(to: StringName, animate := false) -> void:
 	var from := _shown_facing
 	_shown_facing = to
 	_finish_turn()
 	if not animate or turn_seconds <= 0.0 or from == to or not is_inside_tree():
+		return
+	if to == OfficeRoom.BOARD or from == OfficeRoom.BOARD:
+		board.show()
+		board.modulate.a = 0.0 if to == OfficeRoom.BOARD else 1.0
+		_turn = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_turn.tween_property(board, "modulate:a", 1.0 if to == OfficeRoom.BOARD else 0.0, turn_seconds * 0.7)
+		_turn.tween_callback(_settle_walls)
 		return
 	var incoming: WallView = _walls.get(to)
 	var outgoing: WallView = _walls.get(from)
@@ -609,6 +674,8 @@ func _settle_walls() -> void:
 		view.position = Vector2.ZERO
 		view.modulate.a = 1.0
 		view.visible = wall == _shown_facing
+	board.modulate.a = 1.0
+	board.visible = _shown_facing == OfficeRoom.BOARD
 
 
 ## Back in the chair at once (a fallback when a view cannot be reopened on its wall).
@@ -619,14 +686,25 @@ func _sit_down_now() -> void:
 		_show_facing(OfficeRoom.DESK)
 
 
-## Focuses a fixture in view, or else the way towards the wall it stands on.
+## At the board at once, by way of the chair (a fallback when something that lies on the
+## desk cannot be reopened where it was opened from); in the chair if nobody can go there.
+func _to_board_now() -> void:
+	_sit_down_now()
+	if session.seated_case_id() == &"" and session.turn_to(OfficeRoom.BOARD):
+		_show_facing(OfficeRoom.BOARD)
+
+
+## Focuses a fixture in view, or else the way towards the wall it stands on (from the
+## board, the way back to the chair).
 func _focus_fixture(fixture: Control) -> void:
 	if fixture.is_visible_in_tree():
 		fixture.grab_focus(true)
 		return
 	var wall := wall_of_fixture(fixture)
 	var way: Control = null
-	if facing() == OfficeRoom.DESK:
+	if facing() == OfficeRoom.BOARD:
+		way = board.back_button()
+	elif facing() == OfficeRoom.DESK:
 		way = turn_button_toward(wall)
 	elif _walls.has(facing()):
 		way = _walls[facing()].way_to(wall)
@@ -641,50 +719,86 @@ func _label_way_back(sheet: OfficeSheet) -> void:
 
 # --- Actions: the desk and storage ----------------------------------------------
 
-## Lays a book, letter or artifact on the desk, or brings it to the front if it is
-## already there, and returns to the desk with it focused. Works from the desk and
-## from the shelf, tray, cabinet or an open desk drawer (whose "Take to desk" and
-## "find it" use it); from a drawer, or a close-up on a wall, the player goes back to
-## the seated view with it.
+## "Take to desk" in a storage close-up (the shelf, the tray, the cabinet or an opened
+## drawer): lays the book, letter or artifact on the desk, on top of everything there,
+## at the place it last lay (or a fresh one). Moving an object does not move the player
+## (Build 012): the close-up stays open on the same wall, its list in place, with the
+## thing now marked as lying on the desk and focus on the next thing that can be taken,
+## so several can be taken in turn. Nothing else changes (no reading, no encounter).
+## Refused unless the close-up that keeps it is open in front, and for anything already
+## on the desk (there is one of each).
 func retrieve_book(book_id: StringName) -> bool:
-	var object := desk_object_for(book_id)
-	if object == null or not session.is_available(book_id):
+	if session == null or desk_object_for(book_id) == null or not session.is_available(book_id) \
+			or session.is_on_desk(book_id) or is_transitioning():
 		return false
-	var from_drawer := drawer_view.is_open() and session.home_drawer(book_id) == drawer_view.drawer_id()
-	if is_modal_open() and not (shelf_view.is_open() or inbox_view.is_open() or cabinet_view.is_open() or from_drawer):
+	var close_up := _close_up_keeping(book_id)
+	if close_up == null:
 		return false
-	if not is_modal_open() and facing() != OfficeRoom.DESK:
-		return false
-	shelf_view.close()
-	inbox_view.close()
-	cabinet_view.close()
-	if from_drawer:
-		_leave_drawers()
-		session.set_open_view(VIEW_NONE)
-		_set_office_interactive(true)
-	if facing() != OfficeRoom.DESK:
-		# Back to the chair with it, turning as the player would.
-		session.set_open_view(VIEW_NONE)
-		session.turn_to(OfficeRoom.DESK)
-		_show_facing(OfficeRoom.DESK, true)
-		_set_office_interactive(true)
-	workspace.cancel_placement()
 	session.retrieve_to_desk(book_id)
 	_render_room()
-	# Visible focus marks what just came forward; Enter opens it.
-	object.grab_focus()
+	match close_up:
+		shelf_view:
+			shelf_view.keep_place(shelf_view.show_shelf.bind(session, _style_index))
+		inbox_view:
+			inbox_view.keep_place(inbox_view.show_inbox.bind(session))
+		cabinet_view:
+			cabinet_view.keep_place(cabinet_view.show_cabinet.bind(session))
+		drawer_view:
+			drawer_view.keep_place(drawer_view.show_drawer.bind(session, session.content.desk.drawer(drawer_view.drawer_id()), _style_index))
+	close_up.after_take(book_id, "%s is on your desk now." % _title_of(book_id))
 	return true
 
 
-## Returns a book, letter or artifact on the desk to its home storage.
+## The storage close-up open in front that keeps this resource, or null.
+func _close_up_keeping(resource_id: StringName) -> OfficeSheet:
+	var view: OfficeSheet = null
+	match session.home_storage(resource_id):
+		BookData.STORAGE_BOOKSHELF:
+			view = shelf_view
+		BookData.STORAGE_CORRESPONDENCE:
+			view = inbox_view
+		ArtifactData.STORAGE_CABINET:
+			view = cabinet_view
+		DeskData.STORAGE:
+			view = drawer_view if drawer_view.drawer_id() == session.home_drawer(resource_id) else null
+	# A close-up is hidden while anything opened from it is in front.
+	return view if view and view.is_open() else null
+
+
+## "Put away" on the working board: the book, letter or artifact goes back to its one
+## home (its shelf, tray, cabinet or own drawer) at once. The player stays at the board
+## (Build 012: no going to the home fixture); everything else on the desk stays exactly
+## where it lies, and a short note says where it went. Focus moves to what is now on top.
 func put_away(book_id: StringName) -> bool:
-	if not _can_open(VIEW_NONE) or not session.is_on_desk(book_id):
+	if not is_at_board() or not session.is_on_desk(book_id):
 		return false
 	workspace.cancel_placement()
 	session.return_to_storage(book_id)
 	_render_room()
-	_focus_fixture(_storage_fixture(book_id))
+	board.set_status("%s is back %s." % [_title_of(book_id), _home_phrase(book_id)])
+	_focus_on_board()
 	return true
+
+
+## Where a resource lives, for the player: "on the bookshelf", "in its desk drawer"...
+func _home_phrase(resource_id: StringName) -> String:
+	match session.home_storage(resource_id):
+		BookData.STORAGE_CORRESPONDENCE:
+			return "in the correspondence tray"
+		ArtifactData.STORAGE_CABINET:
+			return "in the specimen cabinet"
+		DeskData.STORAGE:
+			var drawer := session.content.desk.drawer(session.home_drawer(resource_id)) if session.content.desk else null
+			return "in its drawer (%s)" % drawer.label.to_lower() if drawer else "in its desk drawer"
+	return "on the bookshelf"
+
+
+func _title_of(resource_id: StringName) -> String:
+	var book := session.content.book(resource_id)
+	if book:
+		return book.title
+	var artifact := session.content.artifact(resource_id)
+	return artifact.title if artifact else String(resource_id)
 
 
 ## The fixture where a resource is kept when it is not on the desk.
@@ -735,6 +849,7 @@ func open_book(book_id: StringName, from: StringName = VIEW_NONE) -> bool:
 	reader.open_book(book, session.workspace.page_for(book_id), back[0], back[1])
 	session.record_page_viewed(book_id, reader.current_page().id)
 	session.set_open_view(WorkspaceState.VIEW_BOOK, book_id, from)
+	reader.set_compare_offered(session.can_compare_from(WorkspaceState.VIEW_BOOK, book_id, from))
 	_refresh_collect()
 	_render_markers()
 	return true
@@ -779,6 +894,7 @@ func _open_scripture(book: BookData, from: StringName, verse_id: StringName) -> 
 	scripture_reader.open_volume(book, verse_id, back[0], back[1])
 	session.record_scripture_viewed(book.id, scripture_reader.position_id())
 	session.set_open_view(WorkspaceState.VIEW_BOOK, book.id, from)
+	scripture_reader.set_compare_offered(session.can_compare_from(WorkspaceState.VIEW_BOOK, book.id, from))
 	_refresh_scripture()
 	_render_markers()
 	return true
@@ -858,6 +974,7 @@ func open_artifact(artifact_id: StringName, from: StringName = VIEW_NONE, view_i
 	inspection_view.open_artifact(artifact, face, frames, back[0], back[1])
 	session.record_face_viewed(artifact_id, inspection_view.current_view_id())
 	session.set_open_view(VIEW_ARTIFACT, artifact_id, from)
+	inspection_view.set_compare_offered(session.can_compare_from(VIEW_ARTIFACT, artifact_id, from))
 	_refresh_inspection_collect()
 	_render_markers()
 	return true
@@ -998,8 +1115,9 @@ func _leave_drawers() -> void:
 
 # --- Actions: comparison -------------------------------------------------------------
 
-## Opens the comparative workspace from the desk (the reading stand): the last pair as
-## it was left; an empty pane offers the choice of a source. Closing returns to the desk.
+## Opens the comparative workspace from the board ("Compare"): the last pair as it was
+## left; an empty pane offers the choice of what lies on the desk. Closing returns to
+## the board. Refused anywhere else.
 func open_comparison() -> bool:
 	if not _can_open(VIEW_COMPARE) or not session.open_comparison_view():
 		return false
@@ -1008,11 +1126,14 @@ func open_comparison() -> bool:
 	return true
 
 
-## "Compare" in a single view: its source goes in the left pane, where that view shows
-## it; the right pane keeps what it last showed (or offers the chooser). Closing the
-## comparison returns to that view (`kind`, `resource_id`, opened from `from`).
+## "Compare" in a book, letter, the Bible or an inspection opened from the board: its
+## source (lying on the desk) goes in the left pane, where that view shows it; the right
+## pane keeps what it last showed (or offers the chooser). Closing the comparison
+## returns to that view (`kind`, `resource_id`, opened from `from`). Refused for a view
+## opened anywhere else (the session decides: GameSession.can_compare_from).
 func _compare_from(kind: StringName, resource_id: StringName, from: StringName) -> bool:
-	if comparison_view.is_open() or not session.open_comparison_view(kind, resource_id, from):
+	if comparison_view.is_open() or not session.can_compare_from(kind, resource_id, from) \
+			or not session.open_comparison_view(kind, resource_id, from):
 		return false
 	# Closing the comparison reopens the drawers, the drawer and this view in turn.
 	_leave_drawers()
@@ -1028,8 +1149,6 @@ func _compare_from(kind: StringName, resource_id: StringName, from: StringName) 
 		VIEW_ARTIFACT:
 			inspection_view.dismiss()
 			_inspection_from = VIEW_NONE
-		WorkspaceState.VIEW_MAP:
-			map_view.dismiss()
 	session.compare_source(0, resource_id)
 	_show_comparison()
 	return true
@@ -1043,8 +1162,6 @@ func _show_comparison() -> void:
 		back_to = _books[back_id].title if _books.has(back_id) else "the book"
 	elif back == VIEW_ARTIFACT:
 		back_to = session.content.artifact(back_id).title
-	elif back == WorkspaceState.VIEW_MAP:
-		back_to = "the map"
 	comparison_view.open(back_to)
 	for pane in WorkspaceState.COMPARE_PANES:
 		_render_pane(pane)
@@ -1052,7 +1169,8 @@ func _show_comparison() -> void:
 	comparison_view.focus_pane(0)
 
 
-## Shows in a pane what the session says it holds, or the chooser when it holds nothing.
+## Shows in a pane what the session says it holds, or the chooser when it holds nothing
+## (as when its source was put away: the session has emptied it).
 func _render_pane(pane: int) -> void:
 	var source := session.compared(pane)
 	if source == null:
@@ -1068,10 +1186,11 @@ func _render_pane(pane: int) -> void:
 			comparison_view.show_map(pane, map, _map_artwork.get(map.id), source.at)
 
 
-## Everything available to compare, under plain headings, in the order of the shelf,
-## the tray, the cabinet and the wall. Titles only: nothing hints at an inquiry.
+## What lies on the desk to compare, under plain headings (books, letters, then
+## photographs and objects, each in manifest order). Titles only: nothing hints at an
+## inquiry, and nothing in its storage or on the wall is listed.
 func _chooser_entries() -> Array[Dictionary]:
-	var groups: Dictionary[String, Array] = {"Books": [], "Letters": [], "Photographs and objects": [], "Maps": []}
+	var groups: Dictionary[String, Array] = {"Books": [], "Letters": [], "Photographs and objects": []}
 	for resource_id in session.comparable_resources():
 		var book := session.content.book(resource_id)
 		var artifact := session.content.artifact(resource_id)
@@ -1079,8 +1198,6 @@ func _chooser_entries() -> Array[Dictionary]:
 			groups["Letters" if book.is_correspondence() else "Books"].append({"id": resource_id, "title": book.title})
 		elif artifact:
 			groups["Photographs and objects"].append({"id": resource_id, "title": artifact.title})
-		else:
-			groups["Maps"].append({"id": resource_id, "title": _map_named(resource_id).title})
 	var entries: Array[Dictionary] = []
 	for group: String in groups:
 		for entry: Dictionary in groups[group]:
@@ -1180,7 +1297,7 @@ func _on_comparison_closed() -> void:
 	_set_office_interactive(true)
 	_render_markers()
 	if back == VIEW_NONE or not _reopen_view(back, back_id, back_from, true):
-		_focus_fixture(compare_stand)
+		_focus_fixture(board.compare_button())
 
 
 # --- Actions: visitors --------------------------------------------------------------
@@ -1475,7 +1592,7 @@ func _reopen_view(kind: StringName, resource_id: StringName, from: StringName, k
 				inbox_view.close()
 				notebook.close()
 				_leave_drawers()
-				_sit_down_now()
+				_to_board_now()
 				return open_book(resource_id)
 			return true
 		VIEW_ARTIFACT:
@@ -1489,7 +1606,7 @@ func _reopen_view(kind: StringName, resource_id: StringName, from: StringName, k
 				cabinet_view.close()
 				notebook.close()
 				_leave_drawers()
-				_sit_down_now()
+				_to_board_now()
 				return open_artifact(resource_id)
 			return true
 		WorkspaceState.VIEW_MAP:
@@ -1572,7 +1689,8 @@ func _render_room() -> void:
 
 
 ## Shows exactly the resources on the desk, at their saved positions, in their saved
-## stacking order (back to front).
+## stacking order (back to front): on the working board, and in perspective in the
+## seated view.
 func _render_desk() -> void:
 	for book_id: StringName in _book_objects:
 		_book_objects[book_id].visible = session.is_on_desk(book_id)
@@ -1587,6 +1705,36 @@ func _render_desk() -> void:
 		object.move_to_front()
 	# The placement bar stays above whatever is on the desk.
 	workspace.keep_placement_bar_on_top()
+	_render_surface()
+
+
+## The seated view's picture of the desk: the same record, through DeskProjection.
+func _render_surface() -> void:
+	var items: Array[DeskSurface.Item] = []
+	for resource_id in session.desk_resources():
+		var object := desk_object_for(resource_id)
+		if object == null:
+			continue
+		var item := DeskSurface.Item.new()
+		item.resource_id = resource_id
+		item.position = session.workspace.desk_entry(resource_id).position
+		item.object_size = object.size
+		item.footprint = object.footprint()
+		item.new = session.is_unread(resource_id)
+		if object is BookObject:
+			var colours: Dictionary = (object as BookObject).cover_colours()
+			item.kind = &"letter" if (object as BookObject).is_letter else &"book"
+			item.title = (object as BookObject).cover_title()
+			item.cloth = colours.cloth
+			item.edge = colours.edge
+			item.ink = colours.ink
+		else:
+			item.kind = &"artifact"
+			item.title = (object as ArtifactObject).title()
+			item.texture = (object as ArtifactObject).picture()
+			item.ink = Color(0.95, 0.9, 0.78)
+		items.append(item)
+	desk_surface.show_desk(items)
 
 
 ## New/unread marks on desk objects, and the bookcase's and tray's contents.
@@ -1626,6 +1774,7 @@ func _render_markers() -> void:
 		tab.set_destination(tab.destination, new_at.get(tab.destination, false))
 	for wall: WallView in _walls.values():
 		wall.set_marks(new_at)
+	_render_surface()
 
 
 func _refresh_inquiry_ui() -> void:
@@ -1664,9 +1813,11 @@ func _on_object_activated(object: DeskObject) -> void:
 		open_artifact(object.content_id)
 
 
-## A finished drag or a tap-to-place: the object lies there, on top.
+## A finished drag or a tap-to-place on the board: the object lies there, on top (and
+## so it does in the seated view).
 func _on_object_moved(object: DeskObject) -> void:
 	session.move_on_desk(object.content_id, object.normalized_position)
+	_render_surface()
 
 
 # --- Events: inspection -------------------------------------------------------------
@@ -2262,7 +2413,7 @@ func _on_notebook_closed() -> void:
 		return
 	session.set_open_view(VIEW_NONE)
 	_set_office_interactive(true)
-	notebook_button.grab_focus(true)
+	(board.notebook_button() if facing() == OfficeRoom.BOARD else notebook_button).grab_focus(true)
 
 
 # --- Days -------------------------------------------------------------------------
@@ -2315,13 +2466,15 @@ func _set_save_status(text: String) -> void:
 
 ## Enables or disables everything in the room beneath a modal view (pointer and
 ## focus). Enabled, only the perspective the player faces responds: the seated view
-## (the desk and its books, the wall map, calendar, notebook, door, reading stand, desk
-## front and ways to turn), or the wall faced, with its fixtures and ways around.
+## (the desk as a whole, the wall map, calendar, notebook, door, desk front and ways
+## to turn), the wall faced, with its fixtures and ways around, or the
+## working board, with the things on the desk and its header.
 func _set_office_interactive(enabled: bool) -> void:
 	var seated_view := enabled and facing() == OfficeRoom.DESK
-	workspace.set_interactive(seated_view)
-	_office_objects.mouse_behavior_recursive = MOUSE_BEHAVIOR_INHERITED if seated_view else MOUSE_BEHAVIOR_DISABLED
-	_office_objects.focus_behavior_recursive = FOCUS_BEHAVIOR_INHERITED if seated_view else FOCUS_BEHAVIOR_DISABLED
+	for part: Control in [_office_objects, desk_surface]:
+		part.mouse_behavior_recursive = MOUSE_BEHAVIOR_INHERITED if seated_view else MOUSE_BEHAVIOR_DISABLED
+		part.focus_behavior_recursive = FOCUS_BEHAVIOR_INHERITED if seated_view else FOCUS_BEHAVIOR_DISABLED
+	board.set_covered(not (enabled and facing() == OfficeRoom.BOARD))
 	for wall: StringName in _walls:
 		_walls[wall].set_covered(not (enabled and wall == facing()))
 

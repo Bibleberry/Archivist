@@ -22,7 +22,9 @@ extends OfficeSheet
 ## the passages already in the current inquiry's findings) and never records
 ## anything: the office records the reading position and the chapters read.
 ##
-## "Compare" (`compare_requested`) asks to set the chapter beside another source; the
+## "Compare" (`compare_requested`) asks to set the chapter beside another source. It is
+## shown only when the office offers it (`set_compare_offered`): comparison is done at
+## the working board with what lies on the desk, so opening resets it to not offered. The
 ## same reader runs embedded in a comparison pane (`set_embedded`), with narrower
 ## controls and no inquiry line, the comparison naming the inquiry once for both panes.
 
@@ -120,6 +122,7 @@ var _picker_chapter := 0
 
 var _contents_button: Button
 var _compare_button: Button
+var _compare_offered := false
 var _smaller_button: Button
 var _larger_button: Button
 var _selection_bar: HBoxContainer
@@ -161,7 +164,7 @@ func _ready() -> void:
 	_compare_button.name = "CompareButton"
 	_compare_button.tooltip_text = "Set this chapter beside another source"
 	_compare_button.pressed.connect(func() -> void:
-		if is_open() and not embedded:
+		if is_open() and not embedded and _compare_offered:
 			compare_requested.emit(position_id()))
 	header.add_child(_compare_button)
 	header.move_child(_close_button, -1)
@@ -236,6 +239,7 @@ func _ready() -> void:
 func open_volume(book: BookData, verse_id: StringName = &"", back_label := "Back to desk", back_to := "the desk") -> void:
 	_book = book
 	_corpus = book.scripture
+	set_compare_offered(false)
 	_close_button.text = back_label
 	_close_button.tooltip_text = "Close and go back to %s" % back_to
 	_close_button.accessibility_name = "Close the Bible and go back to %s" % back_to
@@ -262,7 +266,7 @@ func close() -> void:
 ## and narrower picker buttons so everything fits half the screen.
 func set_embedded(on: bool) -> void:
 	super(on)
-	_compare_button.visible = not on
+	_compare_button.visible = not on and _compare_offered
 	# The row stays, empty, as the spacer between the chapter buttons.
 	_inquiry_label.visible = _inquiry_label.visible and not on
 	_switch_button.visible = _switch_button.visible and not on
@@ -281,6 +285,13 @@ func dismiss() -> void:
 
 func compare_button() -> Button:
 	return _compare_button
+
+
+## Offers "Compare" (true) for the chapter now open, or withdraws it.
+func set_compare_offered(on: bool) -> void:
+	_compare_offered = on
+	if _compare_button:
+		_compare_button.visible = on and not embedded
 
 
 func is_open() -> bool:

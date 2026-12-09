@@ -359,20 +359,21 @@ func _test_empty_chair_and_doorway() -> void:
 	var session := office.session
 	var chair := office.visitor_chair.get_global_rect()
 	var window := office.office_window.get_global_rect()
-	var desk := office.workspace.get_global_rect()
+	var desk := office.desk_surface.get_global_rect()
 	t._check(office.visitor_chair.is_visible_in_tree() and office.visitor_chair.is_empty() and office.seated_figure_id() == &"",
 		"an empty visitor's chair stands across the desk")
 	t._check(chair.intersects(window) and absf(chair.end.y - desk.position.y) < 2.0 and not chair.grow(-0.5).intersects(desk)
-		and not office.workspace.is_ancestor_of(office.visitor_chair) and office.visitor_chair.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		and not office.desk_surface.is_ancestor_of(office.visitor_chair) and office.visitor_chair.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 		"it stands in front of the window, behind the desk's edge, off the desktop and taking no input")
-	var book := office.book_object_for(HANDLING)
-	book.normalized_position = Vector2(0.2, 0.0)
-	book.apply_normalized_position()
+	office.session.move_on_desk(HANDLING, Vector2(0.2, 0.0))
+	office._render_room()
 	await t._frames(1)
-	t._click(t._centre(book))
+	var far := office.desk_surface.outline_of(HANDLING)
+	t._click(office.desk_surface.get_global_transform() * ((far[0] + far[1]) / 2.0 + Vector2(0, 6)))
 	await t._frames(1)
-	t._check(office.reader.is_open(), "a book at the top of the desk, under the chair, is still reached by a click")
-	office.reader.close()
+	t._check(office.is_at_board() and office.book_object_for(HANDLING).has_focus(),
+		"a book at the far edge of the seated desk, under the chair, is still reached by a click")
+	await t.back_to_chair(office)
 
 	office.arrivals.advance(1.0)
 	t._check(office.office_window.is_passer_visible() and office.office_window.is_passer_individual()
@@ -411,9 +412,11 @@ func _test_invitation_keeps_the_desk() -> void:
 	t._click(t._centre(office.visitor_view.close_button()))
 	await t.take_out(office, DAYBOOK)
 	await t.take_out(office, SURVEY)
+	await t.open_board(office)
 	t._drag(t._centre(office.book_object_for(SURVEY)) + Vector2(0, -40), Vector2(-150, 30))
 	office.open_book(DAYBOOK)
 	office.reader.close()
+	await t.back_to_chair(office)
 	var desk := _desk_snapshot(office)
 	var pages := session.workspace.pages()
 	await t.call_back(office, EDITH)
@@ -428,7 +431,8 @@ func _test_invitation_keeps_the_desk() -> void:
 	await t._frames(1)
 	t._check(office.is_at_desk() and office.visitor_chair.is_empty() and _desk_snapshot(office) == desk and session.workspace.pages() == pages,
 		"when she leaves the chair is empty and the desk, its stacking and every reading position are as they were")
-	t._check(office.open_book(DAYBOOK) and office.reader.current_page().id == pages[DAYBOOK], "a book reopens where it was left")
+	t._check(office.open_board() and office.open_book(DAYBOOK) and office.reader.current_page().id == pages[DAYBOOK],
+		"a book reopens where it was left")
 	office.reader.close()
 	await t._free(office)
 
@@ -788,10 +792,12 @@ func _test_one_silhouette_per_visit() -> void:
 	# Interrupted mid-pass.
 	arrivals.advance(1.0)
 	t._check(window.is_passer_visible() and not arrivals.profile_presented(), "the profile is crossing the window")
+	office.open_board()
 	office.open_book(HANDLING)
 	t._check(arrivals.advance(1000.0) == &"" and not window.is_passer_visible() and office.door.state == OfficeDoor.State.QUIET,
 		"opening a book mid-pass hides the profile; no knock while reading")
 	office.reader.close()
+	office.return_to_chair()
 	await t._frames(1)
 	arrivals.advance(0.01)
 	t._check(not window.is_passer_visible() and arrivals.profile_presented()

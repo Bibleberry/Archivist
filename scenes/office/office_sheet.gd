@@ -7,6 +7,11 @@ extends Control
 ##
 ## Subclasses fill `body` from the session and emit semantic requests; the office
 ## decides what they do. A close-up never changes game state itself.
+##
+## Storage close-ups (Build 012) list what they keep in a stable order, whether each
+## thing is in them or lying on the desk; "Take to desk" leaves the player here, so the
+## office refills the list in place (`keep_place`) and moves focus on to the next thing
+## that can still be taken (`after_take`), with a short note in place of the subtitle.
 
 signal closed
 
@@ -27,6 +32,10 @@ var _subtitle: Label
 var _scroll: ScrollContainer
 var _footer: HBoxContainer
 var _close_button: Button
+## Storage close-ups: the things listed, in order, and the "Take to desk" of each that
+## is here to take (not lying on the desk).
+var _shown_order: Array[StringName] = []
+var _take_buttons: Dictionary[StringName, Button] = {}
 
 
 func _ready() -> void:
@@ -144,12 +153,65 @@ func displayed_text() -> String:
 
 ## Shows the sheet with a fresh, empty body; the subclass then fills it.
 func _present(title: String, subtitle: String) -> void:
+	_shown_order.clear()
+	_take_buttons.clear()
 	_title.text = title
 	_subtitle.text = subtitle
 	_subtitle.visible = not subtitle.is_empty()
 	clear_body()
 	show()
 	move_to_front()
+
+
+## Refills the body with `fill` (the subclass's show_… call) without losing the place:
+## the list keeps its scroll position.
+func keep_place(fill: Callable) -> void:
+	var scrolled := _scroll.scroll_vertical
+	fill.call()
+	_scroll.scroll_vertical = scrolled
+	_scroll.set_deferred("scroll_vertical", scrolled)
+
+
+## After something was taken to the desk from here: says so in place of the subtitle,
+## and focuses (hidden) the next "Take to desk" after it in the list, wrapping round, or
+## the way back when nothing is left to take.
+func after_take(resource_id: StringName, note: String) -> void:
+	_subtitle.text = note
+	_subtitle.visible = true
+	var at := _shown_order.find(resource_id)
+	for step in range(1, _shown_order.size() + 1):
+		var candidate := _shown_order[(at + step) % _shown_order.size()]
+		if _take_buttons.has(candidate):
+			_take_buttons[candidate].grab_focus(true)
+			return
+	_close_button.grab_focus(true)
+
+
+func subtitle_text() -> String:
+	return _subtitle.text if _subtitle.visible else ""
+
+
+## "Take to desk" of something listed here and here to take (null otherwise).
+func take_button(resource_id: StringName) -> Button:
+	return _take_buttons.get(resource_id) if is_open() else null
+
+
+## The things listed, in order (in this storage or lying on the desk).
+func shown_resources() -> Array[StringName]:
+	return _shown_order.duplicate()
+
+
+## A row's note that its thing is lying on the desk, where the actions would be: a
+## status, not a button (nothing here leads to the desk).
+func _on_desk_note(row: Control, width := 220.0) -> Label:
+	var where := _label(row, "On the desk", 19, MUTED_INK)
+	where.name = "OnDesk"
+	where.autowrap_mode = TextServer.AUTOWRAP_OFF
+	where.custom_minimum_size = Vector2(width, 0)
+	where.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	where.size_flags_horizontal = Control.SIZE_SHRINK_END
+	where.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return where
 
 
 func clear_body() -> void:

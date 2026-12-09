@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 9 and reads versions 1 to 9.
+## Save-format policy: this build writes version 10 and reads versions 1 to 10.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 9 save. Nothing is
-## written while loading; the next autosave writes version 9, and the older file
+## functions; the result is then validated like any version 10 save. Nothing is
+## written while loading; the next autosave writes version 10, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -58,7 +58,24 @@ extends RefCounted
 ##   leads there (`workspace.facing`, OfficeRoom.facing_for). With a visitor seated the
 ##   player stays in the chair: such a close-up (never left open by Build 010, which
 ##   showed the seated visitor on restart) becomes the visitor's consultation.
+## - `migrate_v9()` (Build 011, before the working board): a book, letter or artifact
+##   opened from the desk, or a comparison returning to one, was open over the seated
+##   view; it is now open over the working board (`workspace.facing` "board"), which is
+##   where the desk's things are read, so closing it leads back to the board. With a
+##   visitor seated the player stays in the chair, and such a view (Build 011 showed
+##   the seated visitor instead on restart) becomes the visitor's consultation. Every
+##   other facing and view is kept: a wall stays a wall, the chair stays the chair.
 ## Every other field, stable ID, finding and desk position is kept as it was.
+##
+## Every save, of whatever version, is then settled by `settle_comparison()` (the Build
+## 012 acceptance correction, which changes what a comparison may hold but not the
+## format, so the version stays 10): a comparison is done at the working board with what
+## lies on the desk. A pane showing an available source not on the desk (in its storage,
+## or the wall map) is emptied, to offer the choice again; a comparison returning to a
+## view away from the desk (at a wall, from the notebook or the map) or opened from the
+## former reading stand over the chair is closed, leaving open the view it would have
+## returned to. A save that already meets the rule is unchanged, so settling twice
+## changes nothing; shapes no build wrote are still refused.
 ##
 ## Invariants checked: resolved cases were received; received cases could have been
 ## eligible (explicitly unlocked, or their min_day and required cases are met);
@@ -77,18 +94,19 @@ extends RefCounted
 ## are whole chapters of the available Bible; Scripture in findings is a canonical
 ## passage in a chapter that was read; the Bible's reading position is one verse;
 ## an artifact's face in findings, its remembered face and its framing name a face of
-## an available artifact that was looked at; each comparison pane shows an available
-## source at a place that was shown (GameSession.compared_problem), and the view the
-## comparison returns to is possible, and the desk whenever the comparison is closed;
+## an available artifact that was looked at; each comparison pane shows a source lying
+## on the desk at a place that was shown (GameSession.compared_problem), and the view
+## the comparison returns to is the board or a book, letter or artifact opened from the
+## desk, and the desk whenever the comparison is closed;
 ## each accessible drawer is a drawer of the desk whose unlock condition could have
 ## held by the saved day with the saved resolutions, each opened drawer is accessible,
 ## and a resource kept in a drawer is available only if its drawer was opened; an
 ## open drawer view names an opened drawer, and a resource read "from" a drawer is
-## kept in an opened one; the player faces the desk or a wall from which the open view
-## (and the comparison's way back) is reached, and faces the desk while a visitor is
-## seated (OfficeRoom.facing_problem).
+## kept in an opened one; the player faces the desk, a wall or the working board from
+## which the open view (and the comparison's way back) is reached, and faces the desk
+## while a visitor is seated (OfficeRoom.facing_problem).
 
-const SAVE_VERSION := 9
+const SAVE_VERSION := 10
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
@@ -263,6 +281,9 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v7(root)
 	if int(root["save_version"]) == 8:
 		root = migrate_v8(root)
+	if int(root["save_version"]) == 9:
+		root = migrate_v9(root)
+	root = settle_comparison(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
@@ -448,6 +469,92 @@ static func migrate_v8(root: Dictionary) -> Dictionary:
 			else:
 				workspace["open_view"] = {"kind": String(WorkspaceState.VIEW_VISITOR), "id": seated, "from": ""}
 	workspace["facing"] = String(facing)
+	return data
+
+
+## Converts a version 9 save (Build 011) to version 10. Pure and deterministic: the input
+## is not modified, and only OfficeRoom's rule of which views belong to the desktop is
+## consulted. Build 011 opened the desk's books, letters and artifacts over the seated
+## view; Build 012 opens them over the working board. So when the player faced the chair
+## with one of them open (or a comparison returning to one), the player now faces the
+## board, and closing it leads back there. With a visitor seated the player stays in the
+## chair and the view becomes the seated visitor's consultation, which is what Build 011
+## showed on restart. Everything else, including every desk position and the order of the
+## desk, is unchanged. Records that are not objects are left for validation.
+static func migrate_v9(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 10
+	var workspace: Variant = data.get("workspace")
+	if not workspace is Dictionary or workspace.get("facing") != String(OfficeRoom.DESK):
+		return data
+	var view: Variant = workspace.get("open_view")
+	if not (view is Dictionary and view.get("kind") is String and view.get("from") is String):
+		return data
+	var back_kind := WorkspaceState.VIEW_NONE
+	var back_from := WorkspaceState.VIEW_NONE
+	var comparison: Variant = workspace.get("comparison")
+	var back: Variant = comparison.get("back") if comparison is Dictionary else null
+	if back is Dictionary and back.get("kind") is String and back.get("from") is String:
+		back_kind = StringName(back["kind"])
+		back_from = StringName(back["from"])
+	if not OfficeRoom.is_board_view(StringName(view["kind"]), StringName(view["from"]), back_kind, back_from):
+		return data
+	var seated := _seated_case(data.get("progress"))
+	if seated.is_empty():
+		workspace["facing"] = String(OfficeRoom.BOARD)
+	else:
+		workspace["open_view"] = {"kind": String(WorkspaceState.VIEW_VISITOR), "id": seated, "from": ""}
+	return data
+
+
+## Settles a version 10 save (written, or migrated) under the Build 012 acceptance
+## correction: the comparison is done at the working board with what lies on the desk.
+## Pure and deterministic: the input is not modified, and a save that already meets the
+## rule comes back equal.
+## - A pane whose source is available but not lying on the desk (in its storage, or the
+##   wall map) is emptied (null), so it offers the choice of a source again; the other
+##   pane keeps its source and place.
+## - A comparison returning anywhere but the board or a book, letter or artifact opened
+##   from the desk (a book or artifact read at its close-up's wall, one opened from the
+##   notebook, the map), or opened from the former reading stand over the chair, is
+##   closed: the view it returns to is left open, as closing it would have left it (the
+##   facing is kept, and that view was reached from it).
+## A pane naming something unknown or unavailable, records that are not objects, and
+## shapes no build wrote are not former states: they are left for validation to refuse.
+static func settle_comparison(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	var workspace: Variant = data.get("workspace")
+	var progress: Variant = data.get("progress")
+	if not (workspace is Dictionary and progress is Dictionary) or not workspace.get("comparison") is Dictionary:
+		return data
+	var comparison: Dictionary = workspace["comparison"]
+	var available: Variant = progress.get("available_resources")
+	var on_desk: Dictionary = {}
+	if workspace.get("desk") is Array and available is Array:
+		for entry: Variant in workspace["desk"]:
+			if entry is Dictionary and entry.get("on_desk") == true and entry.get("resource_id") is String \
+					and (available as Array).has(entry["resource_id"]):
+				on_desk[entry["resource_id"]] = true
+	var panes: Variant = comparison.get("panes")
+	if panes is Array:
+		for pane in (panes as Array).size():
+			var record: Variant = panes[pane]
+			if record is Dictionary and record.get("id") is String and available is Array \
+					and (available as Array).has(record["id"]) and not on_desk.has(record["id"]):
+				panes[pane] = null
+	var view: Variant = workspace.get("open_view")
+	var back: Variant = comparison.get("back")
+	if view is Dictionary and view.get("kind") == String(WorkspaceState.VIEW_COMPARE) and back is Dictionary \
+			and back.get("kind") is String and back.get("id") is String and back.get("from") is String:
+		# The two shapes saves could hold before the rule: a comparison returning to a view
+		# away from the desk (where that view was), and one opened from the former reading
+		# stand, over the chair. Anything else is left for validation.
+		var away := not OfficeRoom.is_desk_comparison(StringName(back["kind"]), StringName(back["from"]))
+		var stand: bool = back["kind"] == String(WorkspaceState.VIEW_NONE) and back["from"] == String(WorkspaceState.VIEW_NONE) \
+			and workspace.get("facing") == String(OfficeRoom.DESK)
+		if away or stand:
+			workspace["open_view"] = {"kind": back["kind"], "id": back["id"], "from": back["from"]}
+			comparison["back"] = {"kind": "", "id": "", "from": ""}
 	return data
 
 
@@ -816,8 +923,9 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 	return workspace
 
 
-## Which way the player faces (Build 011): the desk ("") or a wall, from which the open
-## view and the comparison's way back must be reached; the desk while a visitor is seated.
+## Which way the player faces (Build 011): the desk (""), a wall or (Build 012) the
+## working board ("board"), from which the open view and the comparison's way back must
+## be reached; the desk while a visitor is seated.
 static func _decode_facing(raw: Variant, progress: ProgressState, workspace: WorkspaceState, errors: PackedStringArray) -> void:
 	if not raw is String:
 		errors.append("workspace.facing must be a string (found %s)." % ContentChecks.describe(raw))
@@ -833,8 +941,10 @@ static func _decode_facing(raw: Variant, progress: ProgressState, workspace: Wor
 
 ## The comparison: {"panes": [pane or null, pane or null], "back": {kind, id, from}};
 ## a pane is {"kind", "id", "at", "frames"} (see WorkspaceState.ComparedSource). Each
-## pane must show an available source at a place that was shown; `back` is the view
-## closing the comparison returns to: possible while it is open, the desk otherwise.
+## pane must show a source lying on the desk at a place that was shown; `back` is the
+## view closing the comparison returns to: the board or a desk view while it is open,
+## the desk otherwise. (settle_comparison has already emptied panes and closed a
+## comparison that a save from before the rule held.)
 static func _decode_comparison(raw: Variant, content: LibraryLoader.Result, progress: ProgressState,
 		workspace: WorkspaceState, errors: PackedStringArray) -> void:
 	var shaped: bool = raw is Dictionary and (raw as Dictionary).size() == 2 and raw.get("panes") is Array \
@@ -865,6 +975,9 @@ static func _decode_comparison(raw: Variant, content: LibraryLoader.Result, prog
 				continue
 			source.frames[StringName(view_key)] = WorkspaceState.ViewFrame.new(frame["zoom"], Vector2(frame["x"], frame["y"]))
 		var problem := GameSession.compared_problem(source, content, progress)
+		var entry := workspace.desk_entry(source.resource_id)
+		if problem.is_empty() and (entry == null or not entry.on_desk):
+			problem = "%s is not lying on the desk" % source.resource_id
 		if not problem.is_empty():
 			errors.append("comparison pane %d is not possible: %s." % [pane, problem])
 		elif framed:

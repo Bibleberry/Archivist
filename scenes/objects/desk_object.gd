@@ -95,6 +95,13 @@ func _draw() -> void:
 		draw_rect(outline, colour, false, 4.0)
 
 
+## The part of the object that lies on the desk (in its own coordinates), as the seated
+## view draws it: the whole object unless a subclass says otherwise (a book's cover
+## without the buttons beneath it).
+func footprint() -> Rect2:
+	return Rect2(Vector2.ZERO, size)
+
+
 ## Marks the object as selected for placement (tap/select/place mode).
 func set_highlighted(highlighted: bool) -> void:
 	_highlighted = highlighted

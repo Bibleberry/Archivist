@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "townhost_test",
+  "home": {"title": "Home", "description": "Home.", "offers": [{"source": "dir_test_missing", "action": "Take it"}]},
+  "destinations": [
+    {"id": "dest_test_a", "title": "A", "description": "A.", "offers": [], "mentions": [{"place": "loc_test_nowhere", "line": "?"}]},
+    {"id": "dest_test_a", "title": "A again", "description": "A.", "offers": []}
+  ]
+}

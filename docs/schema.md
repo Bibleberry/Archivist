@@ -452,3 +452,7 @@ As implemented (`engine/desk_loader.gd`; any other field is an error):
 - Opening an accessible drawer for the first time finds (makes available) every resource kept in it. Before that nothing in it is listed, offered for comparison or accepted as evidence. Finding is not collecting: nothing is added to an inquiry's findings. An empty drawer is valid.
 - The reachability check (§9.2) follows drawers: a drawer whose condition never holds, and any resource kept in it (or in a drawer with no `unlock`), is reported.
 - Keys, lock picking, hidden compartments and clue chains are not part of this format.
+
+## 12. The Town Plan (`content/town/`, Build 020 prototype)
+
+The town travel map is separate from the scholarly maps of §5: it records where destinations are, not evidence. Its format (places with acceptance regions, direction sources and their deduce or transfer policy, artwork kept apart, and the mock host's bindings), its validation and its contract for travel are in [town_map.md](town_map.md). It is an isolated prototype and is not loaded through `library.json`. If Build 016 lands first with its own §12, renumber this section.

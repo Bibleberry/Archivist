@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "townmap_demo_hollins_ford",
+  "title": "Hollins Ford: town plan (demonstration)",
+  "art": "res://content/town/town_art_demo.json",
+  "home": "loc_town_office",
+  "accept_radius_default": 0.045,
+  "places": [
+    {
+      "id": "loc_town_office",
+      "name": "Your office",
+      "known_from_start": true,
+      "position": {"x": 0.30, "y": 0.62},
+      "destination": "home"
+    },
+    {
+      "id": "loc_town_courthouse",
+      "name": "Courthouse",
+      "known_from_start": true,
+      "position": {"x": 0.52, "y": 0.44},
+      "destination": "dest_demo_courthouse"
+    },
+    {
+      "id": "loc_town_cooper_shop",
+      "name": "Tamsin Ware's cooperage",
+      "known_from_start": false,
+      "accept": {"center": {"x": 0.765, "y": 0.27}, "radius": 0.05},
+      "destination": "dest_demo_cooperage"
+    },
+    {
+      "id": "loc_town_spring_house",
+      "name": "The old spring house",
+      "known_from_start": false,
+      "accept": {"center": {"x": 0.18, "y": 0.22}, "radius": 0.045},
+      "destination": "dest_demo_spring_house"
+    },
+    {
+      "id": "loc_town_reading_room",
+      "name": "Lyceum reading room",
+      "known_from_start": false,
+      "accept": {"center": {"x": 0.66, "y": 0.80}, "radius": 0.04},
+      "destination": "dest_demo_reading_room",
+      "availability": {"required_flags": {"demo_reading_room_open": true}},
+      "closed_note": "The reading room is shut at present. You know where it is; you cannot go in."
+    }
+  ],
+  "sources": [
+    {
+      "id": "dir_demo_wren_spoken",
+      "kind": "spoken",
+      "title": "What Mr Wren said at the courthouse steps",
+      "speaker": "Ellis Wren, the court clerk",
+      "text": "Ware's cooperage? Go up Tanner Street from the courthouse, past the chapel, and keep on till the street meets the creek. Don't cross the footbridge. Her yard is on your right just before it, where the stave piles are.",
+      "teaches": ["loc_town_cooper_shop"],
+      "policy": "deduce"
+    },
+    {
+      "id": "dir_demo_survey_sketch",
+      "kind": "map",
+      "title": "A pencilled sketch tucked in a survey ledger",
+      "text": "Sketched on the back of a ledger leaf, not to scale. Written in the margin: \"Spring house, where the mill race leaves the creek, above the long fence.\"",
+      "teaches": ["loc_town_spring_house"],
+      "policy": "deduce",
+      "sketch": {
+        "rotation_degrees": 90,
+        "lines": [
+          {"label": "creek", "points": [[0.1, 0.2], [0.9, 0.3]]},
+          {"label": "mill race", "points": [[0.45, 0.26], [0.5, 0.85]]},
+          {"label": "long fence", "points": [[0.2, 0.55], [0.4, 0.55]]}
+        ],
+        "mark": {"x": 0.5, "y": 0.45, "label": "spring ho."}
+      }
+    },
+    {
+      "id": "dir_demo_lyceum_plan",
+      "kind": "map",
+      "title": "Printed plan from the Lyceum's subscription card",
+      "text": "A small printed plan of the town, from the same survey as your own copy, with the reading room ringed in red ink.",
+      "teaches": ["loc_town_reading_room"],
+      "policy": "transfer",
+      "requires_established": ["loc_town_cooper_shop"]
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 020 demonstration. The town, its streets, people, places and directions are invented placeholders. They decide nothing about the real town's geography or story."
+  }
+}

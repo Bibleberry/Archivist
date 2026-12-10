@@ -7,6 +7,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Technical architecture](docs/architecture.md)
 - [Content schema](docs/schema.md)
 - [Collaboration and continuity](docs/continuity.md)
+- [Town map and discovered directions (Build 020 prototype)](docs/town_map.md)
 - [Demo inquiry: intended reasoning](docs/demo_inquiry.md) (contains the solution)
 - [Second demo inquiry: intended reasoning](docs/demo_inquiry_honest_measure.md) (contains the solution)
 - [Third demo inquiry, the Bible: intended reasoning and sources](docs/demo_inquiry_road_from_egypt.md) (contains the solution)
@@ -98,6 +99,31 @@ The ordinary slot is `user://save_slot_1.json`. On Linux that is `~/.local/share
 Saves record the day, which deliveries have happened (so nothing arrives twice), what is on the desk and what is put away, which letters are unread, each inquiry's findings, the inquiry research is going to, which visitors are expected, at the door or seated, who you asked to come another time, whose contact details you have, and the view that was open (including an answered door). A visitor's walk past the window is not saved: after a restart it simply happens again, once. Saves from Build 003 and Build 004 load with everything they held: an open inquiry's visitor is at home with their contact known, so you can telephone them. Saves from Build 005 load too: a visitor who was seated is still in the chair, and one waiting at the door is met in the doorway when you answer it. Saves from Build 006 load with everything they held, and the Bible is on the shelf, unread, opening at Genesis 1; nothing is marked read or collected for you. Saves also record which Bible chapters you have read (a passage can be added only from a chapter you have opened), the passages in each inquiry's findings, and where the Bible was open. Since Build 008 they also record which faces of photographs and objects you have looked at, the faces in each inquiry's findings, and for each object the face last shown and how each face was enlarged. Saves from Build 007 load with everything they held; the photograph and the new handbook simply appear (in the cabinet and on the shelf), not looked at, and the parcel comes by the morning post on day 5 (at once, if the save is already past it). Since Build 009 they also record the last pair compared (each side's source, its place in it, and how a photograph or object was enlarged there) and, while the comparison is open, where closing it returns; a restart reopens it. Saves from Build 008 load with everything they held and nothing compared. Since Build 011 they also record which way you face (your chair or one of the three walls); a restart puts you there, inside whatever was open. Since Build 012 that can be the working board; a book or object opened from the desk is open over the board. Saves from Build 011 load with the desk exactly as it was (what lies there, where, in what order); one that was reading from the desk reopens over the board. Since the Build 012 correction a comparison holds only what lies on the desk, without a new save version: a save that was comparing from a wall, the notebook, the map or the former reading stand reopens what the comparison would have returned to, and a side that showed something not on the desk offers the choice again; findings and everything read are kept. Saves from Build 010 load facing the wall where their open view belongs (reading at the shelf: the left wall), or the chair; nothing is found, read or moved for you. The first new save writes the new format and keeps the older file as the backup. A build never overwrites a save from a newer version.
 
 If the save cannot be read, the office restores the backup and says so. If neither file can be used, or the save comes from a newer version or different content, nothing is changed: you choose **Play without saving** (the files stay exactly as they are) or **Start over** (the old files are moved aside, not deleted). If any old file cannot be moved aside, Start over saves nothing, puts back what it moved, and tells you where every file is; you can try again or play without saving. The bottom bar reports when saving is off or a save failed.
+
+### Playtesting the town map (Build 020, isolated prototype)
+
+A standalone scene, separate from the office and its save. It keeps its own slot at `user://town_map_demo.json`.
+
+```bash
+godot --path . res://scenes/town/town_map_demo.tscn
+```
+
+The options after `--` are `--town-save=user://name.json` (another slot), `--town-no-save`, `--town-map=res://...` and `--town-host=res://...`. A broken plan is shown as a list of problems instead of the map. To check only this build: `godot --headless --path . --script res://tests/run_town_map_tests.gd`.
+
+**Controls.** The plan pans by dragging with the mouse or one finger. It zooms with the wheel, a two-finger pinch or +/−, and **Fit** shows it all. With the plan focused, the arrow keys move a crosshair, Enter marks it, Shift+arrows pan, and 0 fits.
+
+**Acceptance path (spoiler-free).** Use `--town-save=user://town_accept.json` for a fresh slot.
+
+1. Look at the plan. Only your office and the courthouse are marked, and nothing else is named anywhere.
+2. **Go to Courthouse.** Someone is mentioned there, and the place appears under "Places to find", but nothing is added to the plan. Ask the way, then **Return to the office**.
+3. Choose the place under "Places to find". The directions open beside the plan.
+4. Tap a spot that does not fit the directions and press **Establish here**. You get a neutral refusal and a pencil mark. Try a near miss: the answer is the same.
+5. Read the directions against the streets and landmarks, tap where they lead, and press **Establish here**. The place is inked on the plan, and your guesses for it are rubbed out.
+6. **Go to** it. It hands you a second map. Use **Copy the ringed place onto your plan**: that place is now known but shown as **(closed)**, and you cannot go there.
+7. Back at the office, look through the ledger in the tray. You get a sketch that has to be matched to the plan. Locate the place it shows.
+8. **Save and restart.** Everything is as it was, and nothing has to be found again. Close the game and launch it again with the same `--town-save=`: the same holds.
+9. Tick **Host fact: places shut for the day are open**. The closed place can now be visited. Go there, then **Return to the office**.
+10. Zoom, pan and resize the window. The markers stay on their spots.
 
 ### Playtesting the day and the night (Build 013)
 

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "art_demo_placeholder",
+  "viewpoints": {
+    "vp_demo_record_searchroom": {"style": "interior", "wall": "#8a8f7a", "ground": "#5a4632", "accent": "#b9a26a", "image": null},
+    "vp_demo_record_map_press": {"style": "interior", "wall": "#7d8590", "ground": "#4f4236", "accent": "#a8946a", "image": null},
+    "vp_demo_market_hall_square": {"style": "outdoor", "wall": "#9fb4c4", "ground": "#9c8f78", "accent": "#7c8a62", "image": null},
+    "vp_demo_market_hall_inside": {"style": "hall", "wall": "#8e7a62", "ground": "#6b5a46", "accent": "#c9b48a", "image": null}
+  },
+  "features": {
+    "feat_demo_record_boundary_plan": {"color": "#c8b98f"},
+    "feat_demo_record_press": {"color": "#6a4a2e"},
+    "feat_demo_market_hall_stone": {"color": "#8f8a80"},
+    "feat_demo_record_clerk": {"color": "#3c4a5c"},
+    "feat_demo_market_hall_keeper": {"color": "#5c4a3c"}
+  },
+  "provenance": {
+    "kind": "original_placeholder",
+    "notes": "No image files: every viewpoint is drawn by the procedural placeholder painter (scenes/locations/location_view.gd) from the style and colours named here. Original to this project; no third-party art."
+  }
+}

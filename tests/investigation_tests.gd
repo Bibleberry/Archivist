@@ -69,7 +69,7 @@ func run() -> void:
 
 func _test_inquiry_content() -> void:
 	t._check(_library.is_ok(), "the demo library with its visitor and inquiry loads cleanly: %s" % "; ".join(_library.errors))
-	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-7",
+	t._check(_library.library_id == &"library_demo_office" and _library.content_version == "demo-8",
 		"the library declares its ID and content version")
 	var visitor := _library.character(VISITOR_ID)
 	t._check(_library.characters.size() == 4 and visitor != null, "the library lists Edith Carrow among its four visitors")
@@ -423,7 +423,7 @@ func _test_session_rules() -> void:
 func _test_save_codec() -> void:
 	var session := _session_in_progress()
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-7",
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["library_id"] == "library_demo_office" and encoded["content_version"] == "demo-8",
 		"a save records its version, content ID and content version")
 	t._check(encoded.has("progress") and encoded.has("workspace") and not JSON.stringify(encoded).contains("/root"),
 		"progress and workspace are separate records with no node paths")

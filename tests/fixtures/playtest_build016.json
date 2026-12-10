@@ -1,0 +1,100 @@
+{
+	"content_version": "demo-8",
+	"library_id": "library_demo_office",
+	"progress": {
+		"applied_events": [],
+		"available_resources": [
+			"artifact_demo_mounted_photograph",
+			"book_asv_1901",
+			"book_demo_handling_old_books",
+			"book_demo_herodian_handbook",
+			"book_demo_market_daybook",
+			"book_demo_reading_old_maps",
+			"book_demo_valley_marks",
+			"book_demo_valley_survey_notebook",
+			"map_demo_herodian_palestine",
+			"map_demo_valley"
+		],
+		"day": 2,
+		"deferred_cases": [],
+		"demonstrated_connections": [],
+		"discoveries": [],
+		"encountered_evidence": [],
+		"encountered_locations": {},
+		"encountered_resources": [],
+		"encountered_scripture": [],
+		"explicitly_unlocked_cases": [],
+		"hints_revealed": {},
+		"known_contacts": [
+			"char_demo_edith_carrow"
+		],
+		"opened_drawers": [],
+		"received_cases": [
+			"case_demo_kells_crossing"
+		],
+		"resolved_cases": [],
+		"seen_features": [],
+		"story_flags": {},
+		"unlocked_drawers": [
+			"drawer_demo_centre",
+			"drawer_demo_right_1"
+		],
+		"visited_locations": [],
+		"visits": [
+			{
+				"case_id": "case_demo_honest_measure",
+				"stage": "arriving"
+			}
+		]
+	},
+	"save_version": 11,
+	"workspace": {
+		"comparison": {
+			"back": {
+				"from": "",
+				"id": "",
+				"kind": ""
+			},
+			"panes": [
+				null,
+				null
+			]
+		},
+		"desk": [
+			{
+				"on_desk": true,
+				"resource_id": "book_demo_handling_old_books",
+				"x": 0.1,
+				"y": 0.12
+			},
+			{
+				"on_desk": true,
+				"resource_id": "artifact_demo_mounted_photograph",
+				"x": 0.24,
+				"y": 0.3
+			},
+			{
+				"on_desk": true,
+				"resource_id": "book_asv_1901",
+				"x": 0.86,
+				"y": 0.9
+			}
+		],
+		"facing": "",
+		"findings": {},
+		"inspections": {},
+		"location": {
+			"feature": "",
+			"id": "",
+			"viewpoint": ""
+		},
+		"map_selections": {},
+		"open_view": {
+			"from": "",
+			"id": "",
+			"kind": ""
+		},
+		"reading_positions": {},
+		"selected_case": "case_demo_kells_crossing"
+	}
+}

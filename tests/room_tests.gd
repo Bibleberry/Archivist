@@ -206,6 +206,7 @@ func _test_migration_of_build010_saves() -> void:
 			continue
 		var session := GameSession.new(_library, decoded.progress, decoded.workspace)
 		var again := SaveCodec.encode(session)
+		t.before_travel(again, JSON.parse_string(original)["content_version"])
 		again["save_version"] = 8
 		again["workspace"].erase("facing")
 		# A comparison is settled at the desk (SaveCodec.settle_comparison): the only other change.

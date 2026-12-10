@@ -50,6 +50,9 @@ class Result:
 	var scripture_volume_id: StringName = &""
 	## The professor's desk and its drawers, or null when the library has none.
 	var desk: DeskData
+	## Places away from the office (Build 016), or null when the library has no atlas:
+	## then the office is the only place and nothing offers to go out.
+	var atlas: AtlasLoader.Result
 	var _page_books: Dictionary[StringName, StringName] = {}
 	var _view_artifacts: Dictionary[StringName, StringName] = {}
 
@@ -304,8 +307,35 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 		else:
 			_check_event(result, loaded.event, case_entries)
 	_check_drawer_unlocks(result, case_entries)
+	_load_atlas(result, data, source)
 	result.errors.append_array(ProgressionCheck.run(result))
 	return result
+
+
+## The optional `atlas` entry (Build 016): {"id": "atlas_…", "path": "res://….json"}.
+## A discovery may unlock only a book, letter or artifact of this library that is not
+## kept in a desk drawer (drawer contents are found by opening the drawer); a broken
+## atlas is reported and not used, so the office still works without it.
+static func _load_atlas(result: Result, data: Dictionary, source: String) -> void:
+	var raw: Variant = data.get("atlas")
+	if raw == null:
+		return
+	if not (raw is Dictionary and ContentChecks.is_stable_id(raw.get("id"), "atlas") and raw.get("path") is String
+			and (raw["path"] as String).begins_with("res://")):
+		result.errors.append("%s: atlas must be an {\"id\", \"path\"} object with a res:// path (found %s)." % [source, ContentChecks.describe(raw)])
+		return
+	var atlas := AtlasLoader.load_file(raw["path"])
+	if atlas.id != StringName(raw["id"]) and atlas.id != &"":
+		atlas.errors.append("%s: the library expects atlas %s, but %s declares %s." % [source, raw["id"], raw["path"], atlas.id])
+	for found in atlas.discoveries():
+		for item in found.effects.unlock_items:
+			if not result.has_resource(item):
+				atlas.errors.append("%s: discovery %s unlocks %s, which is not in this library." % [atlas.source_path, found.id, item])
+			elif result.drawer_of(item) != &"":
+				atlas.errors.append("%s: discovery %s unlocks %s, which is kept in a desk drawer and is found by opening it." % [atlas.source_path, found.id, item])
+	result.errors.append_array(atlas.errors)
+	if atlas.is_ok():
+		result.atlas = atlas
 
 
 ## Builds a library from a single book file (the `--book=` playtesting override).

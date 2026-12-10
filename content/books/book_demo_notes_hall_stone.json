@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_notes_hall_stone",
+  "type": "letter",
+  "title": "Notes: the Market Hall's foundation stone",
+  "author": "Your own notes (placeholder)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "storage": "correspondence",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": [
+    "demo",
+    "travel",
+    "placeholder"
+  ],
+  "pages": [
+    {
+      "id": "page_demo_notes_hall_stone_1",
+      "page_number": 1,
+      "heading": "Copied at the Market Hall",
+      "body": "Front wall, facing the square, low down:\n\nTHIS HALL WAS RAISED BY THE TOWNSFOLK FOR THE SELLING OF GRAIN AND WOOL.\n\nBelow it, worn: a mason's mark like a three-legged stool.\n\n(Your own notes, made at the Old Market Hall in the Build 016 demonstration. Compare them on the desk with anything else that shows the same mark.)",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_notes_hall_stone_2",
+      "page_number": 2,
+      "heading": "To ask",
+      "body": "At the Record Office they said the keeper, Mr Wren, knows the building better than any register.",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

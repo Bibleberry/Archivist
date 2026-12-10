@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "atlas_demo_town",
+  "home": {
+    "id": "loc_office",
+    "name": "The office",
+    "routes": ["loc_demo_record_office", "loc_demo_market_hall"]
+  },
+  "locations": [
+    {"id": "loc_demo_record_office", "path": "res://content/locations/loc_demo_record_office.json"},
+    {"id": "loc_demo_market_hall", "path": "res://content/locations/loc_demo_market_hall.json"}
+  ],
+  "art": "res://content/locations/art_demo_placeholder.json",
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 016 demonstration of travel. Both destinations, their people and everything said there are invented, neutral placeholders; they decide nothing about the town's geography, how travel is presented, or the story."
+  },
+  "tags": ["demo", "travel", "placeholder"]
+}

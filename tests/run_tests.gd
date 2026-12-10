@@ -53,6 +53,12 @@ func _run() -> void:
 	# window coordinates and canvas coordinates coincide.
 	await process_frame
 	root.size = BASE_SIZE
+	# `-- --only=travel` runs one suite (while working on it); the full run is the check.
+	if OS.get_cmdline_user_args().has("--only=travel"):
+		var only := TravelTests.new(self)
+		await only.run()
+		_finish()
+		return
 	_test_demo_book_loads()
 	_test_missing_and_malformed_files()
 	_test_schema_violations_are_all_reported()
@@ -96,7 +102,13 @@ func _run() -> void:
 	await working.run()
 	var desk_comparison := DeskComparisonTests.new(self)
 	await desk_comparison.run()
+	var travel := TravelTests.new(self)
+	await travel.run()
 
+	_finish()
+
+
+func _finish() -> void:
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)
 
@@ -194,7 +206,7 @@ func _test_touch_emulation_setting() -> void:
 func _test_library_loads() -> void:
 	var library := LibraryLoader.load_file(LIBRARY)
 	_check(library.is_ok(), "demo library loads without errors: %s" % "; ".join(library.errors))
-	_check(library.books.size() == 10, "library lists ten books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks, the Bible and the notice kept in a desk drawer")
+	_check(library.books.size() == 13, "library lists thirteen books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks, the Bible, the notice kept in a desk drawer, and (Build 016) two sets of notes made away from the office and a receipt in a drawer")
 	var ids := {}
 	var titles := {}
 	for book in library.books:
@@ -206,7 +218,7 @@ func _test_library_loads() -> void:
 			_check(book.page_count() >= 2, "%s has readable pages" % book.id)
 	for original in [BOOK_A, BOOK_B, BOOK_C]:
 		_check(library.book(original).page_count() >= 3, "%s keeps at least three pages" % original)
-	_check(ids.size() == 10 and titles.size() == 10, "the library's books have distinct IDs and titles")
+	_check(ids.size() == 13 and titles.size() == 13, "the library's books have distinct IDs and titles")
 	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null
 		and library.book(BOOK_D) != null and library.book(LETTER) != null,
 		"books are indexed by their stable IDs, including the original demonstration book")
@@ -526,7 +538,8 @@ func _test_shelf_and_multiple_books() -> void:
 	var a := office.book_object_for(BOOK_A)
 	var b := office.book_object_for(BOOK_B)
 	var c := office.book_object_for(BOOK_C)
-	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE, &"book_demo_office_notice"], "office loads the library's books in manifest order")
+	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE, &"book_demo_office_notice",
+		&"book_demo_notes_town_plan", &"book_demo_notes_hall_stone", &"book_demo_mason_receipt"], "office loads the library's books in manifest order")
 	_check(office.available_book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, HANDBOOK, MARKS, BIBLE],
 		"the seven books available from the start (the Bible among them) are presented in order; the letter is not")
 	_check(a.visible and not b.visible and not c.visible and not office.book_object_for(BOOK_D).visible,
@@ -909,6 +922,16 @@ func go_to(office: HistorianOffice, fixture: Control) -> void:
 
 ## From a wall or the working board, "Back to your chair" (a real click); nothing when
 ## already seated.
+## An encoded save as a build before travel (Build 016) would have written it: without
+## the places visited, features seen, discoveries and the player's location, and with the
+## content version the older save recorded (the demo content gained the travel notes).
+func before_travel(encoded: Dictionary, content_version: String) -> void:
+	for key in ["visited_locations", "seen_features", "discoveries"]:
+		encoded["progress"].erase(key)
+	encoded["workspace"].erase("location")
+	encoded["content_version"] = content_version
+
+
 func back_to_chair(office: HistorianOffice) -> void:
 	if office.facing() == OfficeRoom.DESK:
 		return

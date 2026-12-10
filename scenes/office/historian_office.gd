@@ -129,6 +129,8 @@ const INSPECTION_VIEW_SCRIPT := preload("res://scenes/workspace/inspection_view.
 const COMPARISON_VIEW_SCRIPT := preload("res://scenes/workspace/comparison_view.gd")
 const DESK_DRAWERS_VIEW_SCRIPT := preload("res://scenes/office/desk_drawers_view.gd")
 const DRAWER_VIEW_SCRIPT := preload("res://scenes/office/drawer_view.gd")
+const LOCATION_VIEW_SCRIPT := preload("res://scenes/locations/location_view.gd")
+const TRAVEL_SHEET_SCRIPT := preload("res://scenes/locations/travel_sheet.gd")
 const VIEW_DRAWERS := WorkspaceState.VIEW_DRAWERS
 const VIEW_DRAWER := WorkspaceState.VIEW_DRAWER
 const VIEW_COMPARE := WorkspaceState.VIEW_COMPARE
@@ -213,6 +215,11 @@ var drawer_view: DrawerView
 var _walls: Dictionary[StringName, WallView] = {}
 var _shown_facing: StringName = OfficeRoom.DESK
 var _turn: Tween
+## Away from the office (Build 016): the place seen, the travel list, and the office's
+## provisional way out (beside the door, in the seated view; only with an atlas).
+var location_view: LocationView
+var travel_sheet: TravelSheet
+var go_out_button: Button
 
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var board: WorkingBoard = %WorkingBoard
@@ -389,12 +396,41 @@ func _ready() -> void:
 	_knock_player.volume_db = -4.0
 	add_child(_knock_player)
 
+	location_view = LOCATION_VIEW_SCRIPT.new()
+	location_view.name = "LocationView"
+	add_child(location_view)
+	move_child(location_view, _save_status.get_index())
+	location_view.leave_requested.connect(open_travel)
+	location_view.discovered.connect(_on_discovered)
+	travel_sheet = TRAVEL_SHEET_SCRIPT.new()
+	travel_sheet.name = "TravelSheet"
+	add_child(travel_sheet)
+	travel_sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	move_child(travel_sheet, _diagnostics.get_index())
+	travel_sheet.travel_requested.connect(travel_to)
+	travel_sheet.closed.connect(_on_travel_closed)
+
 	_library = _load_library()
 	var clean_start := _start_session(_library)
+	location_view.session = session
+	if _library.atlas:
+		go_out_button = Button.new()
+		go_out_button.name = "GoOut"
+		go_out_button.text = "Go out…"
+		go_out_button.accessibility_name = "Go out of the office"
+		# A plaque on the lower door panel, clear of the door's handle and of the desk.
+		go_out_button.anchor_left = 0.83
+		go_out_button.anchor_top = 0.3
+		go_out_button.anchor_right = 0.94
+		go_out_button.anchor_bottom = 0.385
+		go_out_button.custom_minimum_size = Vector2(88, 44)
+		go_out_button.pressed.connect(open_travel)
+		_office_objects.add_child(go_out_button)
 	_populate(_library)
 	_render_room()
 	_show_facing(session.workspace.facing)
 	_set_office_interactive(true)
+	location_view.refresh()
 	_start_arrivals()
 	if not _library.is_ok():
 		_show_diagnostics(_library.errors)
@@ -470,7 +506,8 @@ func is_modal_open() -> bool:
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
 		or cabinet_view.is_open() or inspection_view.is_open() or comparison_view.is_open() \
 		or drawers_view.is_open() or drawer_view.is_open() \
-		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible
+		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible \
+		or (location_view != null and location_view.is_open()) or (travel_sheet != null and travel_sheet.is_open())
 
 
 ## A fade between the doorway, the seated visitor and the empty chair is under way.
@@ -1410,6 +1447,9 @@ func _start_session(library: LibraryLoader.Result) -> bool:
 		SaveStore.LoadStatus.LOADED:
 			_use_session(GameSession.new(library, loaded.decoded.progress, loaded.decoded.workspace))
 			autosaver.enabled = true
+			if not loaded.decoded.relocated.is_empty():
+				autosaver.request_save()
+				_pending_notice = _show_save_notice.bind("Where you are", loaded.decoded.relocated, ["Continue"])
 			# Events that became eligible since the save (for example after a content
 			# update) were applied on start; keep the file in step.
 			if session.started_with_changes():
@@ -2445,6 +2485,51 @@ func _on_advance_requested(from_day: int) -> void:
 	calendar_view.show_result(session.progress.day, lines)
 
 
+# --- Travel (Build 016) -----------------------------------------------------------
+
+## Opens the travel list: from the chair with nothing open, or from a place away with
+## nothing open over it. Each listed place says if it cannot be reached just now.
+func open_travel() -> bool:
+	if session == null or session.content.atlas == null or travel_sheet.is_open():
+		return false
+	if session.is_away():
+		if not location_view.is_open() or location_view.feature_sheet.is_open():
+			return false
+	elif not is_at_desk():
+		return false
+	_set_office_interactive(false)
+	travel_sheet.show_destinations(session)
+	return true
+
+
+## Sets out for a place (or home). The office stays exactly as it was; arriving home
+## shows it again, facing the desk.
+func travel_to(location_id: StringName) -> bool:
+	if not session.travel_to(location_id):
+		return false
+	travel_sheet.hide()
+	location_view.refresh()
+	_set_office_interactive(true)
+	if not session.is_away():
+		_render_room()
+		desk_surface.grab_focus.call_deferred()
+	return true
+
+
+func _on_travel_closed() -> void:
+	_set_office_interactive(true)
+	if session.is_away():
+		location_view.refresh()
+	elif go_out_button:
+		go_out_button.grab_focus.call_deferred()
+
+
+## A discovery was written down away from the office: what it made available is in its
+## office home now (the room re-renders its "New" marks).
+func _on_discovered(_discovery_id: StringName) -> void:
+	_render_room()
+
+
 ## Something became available (a resolved inquiry, an event): it is in its storage.
 func _on_availability_changed() -> void:
 	_render_room()
@@ -2470,6 +2555,7 @@ func _set_save_status(text: String) -> void:
 ## to turn), the wall faced, with its fixtures and ways around, or the
 ## working board, with the things on the desk and its header.
 func _set_office_interactive(enabled: bool) -> void:
+	enabled = enabled and not (session != null and session.is_away()) and not (travel_sheet != null and travel_sheet.is_open())
 	var seated_view := enabled and facing() == OfficeRoom.DESK
 	for part: Control in [_office_objects, desk_surface]:
 		part.mouse_behavior_recursive = MOUSE_BEHAVIOR_INHERITED if seated_view else MOUSE_BEHAVIOR_DISABLED

@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "atlas_test_broken",
+  "home": {
+    "id": "loc_office",
+    "name": "Office",
+    "routes": [
+      "loc_test_routes",
+      "loc_test_links",
+      "loc_test_island",
+      "loc_test_feature",
+      "loc_test_mismatch",
+      "loc_test_plain",
+      "loc_test_nowhere"
+    ]
+  },
+  "locations": [
+    {
+      "id": "loc_test_routes",
+      "path": "res://tests/fixtures/travel/loc_test_routes.json"
+    },
+    {
+      "id": "loc_test_links",
+      "path": "res://tests/fixtures/travel/loc_test_links.json"
+    },
+    {
+      "id": "loc_test_island",
+      "path": "res://tests/fixtures/travel/loc_test_island.json"
+    },
+    {
+      "id": "loc_test_feature",
+      "path": "res://tests/fixtures/travel/loc_test_feature.json"
+    },
+    {
+      "id": "loc_test_mismatch",
+      "path": "res://tests/fixtures/travel/loc_test_mismatch.json"
+    },
+    {
+      "id": "loc_test_unrouted",
+      "path": "res://tests/fixtures/travel/loc_test_unrouted.json"
+    },
+    {
+      "id": "loc_test_plain",
+      "path": "res://tests/fixtures/travel/loc_test_plain.json"
+    }
+  ],
+  "art": "res://tests/fixtures/travel/art_broken.json"
+}

@@ -62,6 +62,13 @@ var unlocked_drawers: Array[StringName] = []
 ## before, and nothing in a drawer is available unless the drawer is listed here.
 var opened_drawers: Array[StringName] = []
 
+## Away from the office (Build 016). Places travelled to, in the order first visited.
+var visited_locations: Array[StringName] = []
+## Features the player has looked at or spoken with (a person's "New" mark clears).
+var seen_features: Dictionary[StringName, bool] = {}
+## Discoveries written down, in order. Each applied its effects once, when made.
+var discoveries: Array[StringName] = []
+
 ## Expected at the office: the visitor will come (an initial consultation when the
 ## case is not yet received, a requested return when it is open). Their arrival is
 ## presented only at the desk.

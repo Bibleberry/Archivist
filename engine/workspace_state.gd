@@ -133,6 +133,12 @@ var _frames: Dictionary[StringName, ViewFrame] = {}
 ## Back to front. Empty until the office first records a layout.
 var desk: Array[DeskEntry] = []
 var open_view: StringName = VIEW_NONE
+## Where the player is (Build 016): &"" in the office, else an atlas location, the
+## viewpoint looked from there, and the feature open at it (&"" for none). The office's
+## own facing, open view and desk are left exactly as they were while away.
+var location_id: StringName = &""
+var location_viewpoint: StringName = &""
+var location_feature: StringName = &""
 var open_view_id: StringName = &""
 ## The view that the open view returns to when closed: VIEW_NONE (the desk),
 ## VIEW_SHELF, VIEW_INBOX, VIEW_CABINET or VIEW_DRAWER for a resource read from its

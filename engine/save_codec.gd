@@ -105,18 +105,29 @@ extends RefCounted
 ## kept in an opened one; the player faces the desk, a wall or the working board from
 ## which the open view (and the comparison's way back) is reached, and faces the desk
 ## while a visitor is seated (OfficeRoom.facing_problem).
+##
+## Version 11 (Build 016) adds travel: `progress.visited_locations`,
+## `progress.seen_features` and `progress.discoveries`, and `workspace.location`
+## ({"id", "viewpoint", "feature"}, "" for the office). `migrate_v10()` adds them empty:
+## an older save is in the office, having been nowhere. A discovery must be one of the
+## atlas's, made at a place visited; its unlocked items count as explained. Where the
+## saved location, viewpoint or feature no longer fits the content (a place removed or
+## closed, a viewpoint renamed, a feature gone), the player is put somewhere safe rather
+## than the save refused: back in the office, or at the place's arrival viewpoint with
+## nothing open (`decoded.relocated` says so). Away from the office, the office's own
+## state must be the chair with nothing open, as leaving requires.
 
-const SAVE_VERSION := 10
+const SAVE_VERSION := 11
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
 	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
-	"unlocked_drawers", "opened_drawers",
+	"unlocked_drawers", "opened_drawers", "visited_locations", "seen_features", "discoveries",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections", "comparison",
-	"facing",
+	"facing", "location",
 ]
 const PANE_KEYS: PackedStringArray = ["kind", "id", "at", "frames"]
 const RESOURCE_PREFIXES: PackedStringArray = ["book", "map", "artifact"]
@@ -132,6 +143,9 @@ class Decoded:
 	var workspace: WorkspaceState
 	## The content_version recorded in the save ("" if absent).
 	var saved_content_version := ""
+	## The saved place could not be restored as it was (Build 016); the player was put
+	## back in the office or at the place's arrival viewpoint. Empty when it was kept.
+	var relocated := ""
 	## The save_version the file was written with, when it was migrated (else 0).
 	var migrated_from := 0
 
@@ -216,6 +230,9 @@ static func encode(session: GameSession) -> Dictionary:
 			"deferred_cases": _strings(progress.deferred_cases),
 			"unlocked_drawers": _strings(progress.unlocked_drawers),
 			"opened_drawers": _strings(progress.opened_drawers),
+			"visited_locations": _strings(progress.visited_locations),
+			"seen_features": _sorted(progress.seen_features.keys()),
+			"discoveries": _strings(progress.discoveries),
 		},
 		"workspace": {
 			"reading_positions": pages,
@@ -232,6 +249,8 @@ static func encode(session: GameSession) -> Dictionary:
 					"from": String(workspace.comparison_back_from)},
 			},
 			"facing": String(workspace.facing),
+			"location": {"id": String(workspace.location_id), "viewpoint": String(workspace.location_viewpoint),
+				"feature": String(workspace.location_feature)},
 		},
 	}
 
@@ -283,10 +302,14 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v8(root)
 	if int(root["save_version"]) == 9:
 		root = migrate_v9(root)
+	if int(root["save_version"]) == 10:
+		root = migrate_v10(root)
 	root = settle_comparison(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
+	if errors.is_empty():
+		decoded.relocated = _decode_location(root["workspace"].get("location"), content, progress, workspace, errors)
 	if errors.is_empty():
 		decoded.status = Status.OK
 		decoded.progress = progress
@@ -507,6 +530,22 @@ static func migrate_v9(root: Dictionary) -> Dictionary:
 	return data
 
 
+## Converts a version 10 save (Builds 012–015) to version 11: in the office, nowhere
+## visited, nothing discovered away. Pure and deterministic.
+static func migrate_v10(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 11
+	if data.get("progress") is Dictionary:
+		for key in ["visited_locations", "discoveries"]:
+			if not data["progress"].has(key):
+				data["progress"][key] = []
+		if not data["progress"].has("seen_features"):
+			data["progress"]["seen_features"] = []
+	if data.get("workspace") is Dictionary and not data["workspace"].has("location"):
+		data["workspace"]["location"] = {"id": "", "viewpoint": "", "feature": ""}
+	return data
+
+
 ## Settles a version 10 save (written, or migrated) under the Build 012 acceptance
 ## correction: the comparison is done at the working board with what lies on the desk.
 ## Pure and deterministic: the input is not modified, and a save that already meets the
@@ -659,6 +698,7 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 		else:
 			_explain(event.effects, "applied event \"%s\"" % event_id, progress, explained_items, explained_cases, errors)
 		progress.applied_events.append(event_id)
+	_decode_travel(data, content, progress, explained_items, errors)
 	for case_id in _ids(data, "explicitly_unlocked_cases", ["case"], errors):
 		if content.inquiry(case_id) == null:
 			errors.append("explicitly unlocked case \"%s\" is not in this content." % case_id)
@@ -1125,6 +1165,76 @@ static func _explain(effects: Effects, source: String, progress: ProgressState, 
 			errors.append("%s unlocks \"%s\", which is not available." % [source, item])
 	for unlocked in effects.unlock_cases:
 		cases[unlocked] = true
+
+
+## Places visited, features seen and discoveries made away from the office (Build 016).
+## Each must name the atlas's; a discovery must have been made at a visited place, and
+## what it unlocks counts as explained.
+static func _decode_travel(data: Dictionary, content: LibraryLoader.Result, progress: ProgressState,
+		explained: Dictionary[StringName, bool], errors: PackedStringArray) -> void:
+	var atlas := content.atlas
+	for location_id in _ids(data, "visited_locations", ["loc"], errors):
+		if atlas == null or atlas.location(location_id) == null:
+			errors.append("visited location \"%s\" is not in this content." % location_id)
+		elif progress.visited_locations.has(location_id):
+			errors.append("visited location \"%s\" is listed twice." % location_id)
+		else:
+			progress.visited_locations.append(location_id)
+	for feature_id in _ids(data, "seen_features", ["feat"], errors):
+		var place := atlas.location_of_feature(feature_id) if atlas else null
+		if place == null:
+			errors.append("seen feature \"%s\" is not in this content." % feature_id)
+		elif not progress.visited_locations.has(place.id):
+			errors.append("feature \"%s\" was seen, but %s was never visited." % [feature_id, place.id])
+		else:
+			progress.seen_features[feature_id] = true
+	for discovery_id in _ids(data, "discoveries", ["disc"], errors):
+		var found := atlas.discovery(discovery_id) if atlas else null
+		if found == null:
+			errors.append("discovery \"%s\" is not in this content." % discovery_id)
+			continue
+		var feature_id := atlas.feature_of_discovery(discovery_id).id
+		if not progress.seen_features.has(feature_id) or progress.discoveries.has(discovery_id):
+			errors.append("discovery \"%s\" was not made at a feature that was seen, or is listed twice." % discovery_id)
+			continue
+		progress.discoveries.append(discovery_id)
+		var no_cases: Dictionary[StringName, bool] = {}
+		_explain(found.effects, "discovery \"%s\"" % discovery_id, progress, explained, no_cases, errors)
+
+
+## Where the player is (Build 016). Returns "" when restored as saved, else a short
+## account of where the player was put instead (never an error: content may change).
+static func _decode_location(raw: Variant, content: LibraryLoader.Result, progress: ProgressState,
+		workspace: WorkspaceState, errors: PackedStringArray) -> String:
+	if not (raw is Dictionary and raw.get("id") is String and raw.get("viewpoint") is String and raw.get("feature") is String):
+		errors.append("workspace.location must be {\"id\", \"viewpoint\", \"feature\"} strings.")
+		return ""
+	var location_id := StringName(raw["id"])
+	if location_id == &"" or location_id == AtlasLoader.HOME_ID:
+		return ""
+	if workspace.open_view != WorkspaceState.VIEW_NONE or workspace.facing != OfficeRoom.DESK:
+		errors.append("the player is away at %s, but the office has a view open." % location_id)
+		return ""
+	var place := content.atlas.location(location_id) if content.atlas else null
+	if place == null or not progress.visited_locations.has(location_id) \
+			or (place.availability != null and not place.availability.holds(progress)):
+		return "The place you were visiting is not there now; you are back in the office."
+	workspace.location_id = location_id
+	var view := place.viewpoint(StringName(raw["viewpoint"]))
+	var note := ""
+	if view == null:
+		view = place.viewpoint(place.arrival_viewpoint)
+		note = "You are back where you arrived at %s." % place.name
+	workspace.location_viewpoint = view.id
+	var feature_id := StringName(raw["feature"])
+	var item := view.feature(feature_id)
+	if feature_id != &"" and note.is_empty():
+		if item == null or (item.availability != null and not item.availability.holds(progress)) \
+				or not progress.seen_features.has(feature_id):
+			note = "What you were looking at is not there now."
+		else:
+			workspace.location_feature = feature_id
+	return note
 
 
 ## Reports each missing key; returns true when all are present.

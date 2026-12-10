@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_mason_receipt",
+  "type": "letter",
+  "title": "A Mason's Receipt",
+  "author": "A mason of the town (placeholder correspondence)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "storage": "desk_drawer",
+  "drawer": "drawer_demo_right_4",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": [
+    "demo",
+    "travel",
+    "placeholder"
+  ],
+  "pages": [
+    {
+      "id": "page_demo_mason_receipt_1",
+      "page_number": 1,
+      "heading": "Received with thanks",
+      "body": "Received of the Hall Committee, for cutting and setting the stone in the front wall of the new Market Hall, the sum agreed.\n\nSigned with his mark: a three-legged stool.\n\n(An invented receipt kept by the professor, for the Build 016 demonstration. It answers no inquiry; it shows that something learned elsewhere can open a way in the office.)",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_mason_receipt_2",
+      "page_number": 2,
+      "heading": "On the back",
+      "body": "In the professor's hand: \"Same mark as the hall stone. Kept for interest only.\"",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

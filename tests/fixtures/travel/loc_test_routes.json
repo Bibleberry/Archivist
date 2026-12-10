@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "loc_test_routes",
+  "name": "loc_test_routes",
+  "arrival_viewpoint": "vp_test_routes_a",
+  "routes": [
+    "loc_test_routes",
+    "loc_test_unknown"
+  ],
+  "viewpoints": [
+    {
+      "id": "vp_test_routes_a",
+      "name": "vp_test_routes_a",
+      "links": [],
+      "features": [
+        {
+          "id": "feat_test_routes_a",
+          "kind": "fixture",
+          "label": "A thing",
+          "area": [
+            0.1,
+            0.1,
+            0.2,
+            0.2
+          ],
+          "passages": [
+            {
+              "body": "Text."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

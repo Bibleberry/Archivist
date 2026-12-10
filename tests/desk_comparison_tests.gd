@@ -157,7 +157,7 @@ func _test_where_comparison_opens() -> void:
 # --- Saves -----------------------------------------------------------------------------------
 
 func _test_settling_saves() -> void:
-	t._check(SaveCodec.SAVE_VERSION == 10, "the format is unchanged: still version 10")
+	t._check(SaveCodec.SAVE_VERSION == 11, "the format is unchanged by the correction: version 10 then, 11 since travel (Build 016)")
 	var session := _playtest_session()
 	session.turn_to(OfficeRoom.BOARD)
 	session.compare_source(0, HANDLING)

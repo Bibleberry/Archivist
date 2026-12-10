@@ -106,7 +106,7 @@ func _test_desk_content() -> void:
 	for drawer in desk.drawers:
 		if drawer.unlock != null:
 			accessible.append(drawer.id)
-	t._check(accessible == [CENTRE, RIGHT_1], "the central drawer and one thin drawer are accessible; the other nine stay locked")
+	t._check(accessible == [CENTRE, RIGHT_1, &"drawer_demo_right_4"], "the central drawer and one thin drawer are accessible; the other nine stay locked, one of them (Build 016) until something learned away from the office opens it")
 	t._check(_library.drawer_of(NOTICE) == CENTRE and _library.drawer_of(WIPER) == CENTRE and _library.drawer_of(HANDLING) == &"",
 		"the notice and the pen-wiper are kept in the central drawer; a shelved book has no drawer")
 	t._check(_library.resources_in_drawer(CENTRE) == [NOTICE, WIPER] and _library.resources_in_drawer(RIGHT_1).is_empty(),
@@ -319,7 +319,7 @@ func _test_save_version8() -> void:
 	session.retrieve_to_desk(WIPER)
 	t._check(session.set_open_view(DRAWER, CENTRE), "the open drawer is a view that can be recorded")
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["content_version"] == "demo-7"
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["content_version"] == "demo-8"
 		and encoded["progress"]["unlocked_drawers"] == ["drawer_demo_centre", "drawer_demo_right_1"]
 		and encoded["progress"]["opened_drawers"] == ["drawer_demo_centre"]
 		and encoded["workspace"]["open_view"] == {"kind": "drawer", "id": "drawer_demo_centre", "from": ""},
@@ -364,6 +364,7 @@ func _test_migration_of_build009_saves() -> void:
 			and not session.is_available(NOTICE) and not session.is_available(WIPER) and not session.started_with_changes(),
 			"%s: the accessible drawers can be opened, nothing is found or opened for the player, and loading writes nothing" % path.get_file())
 		var again := SaveCodec.encode(session)
+		t.before_travel(again, JSON.parse_string(original)["content_version"])
 		again["save_version"] = 7
 		again["content_version"] = "demo-6"
 		again["progress"].erase("unlocked_drawers")

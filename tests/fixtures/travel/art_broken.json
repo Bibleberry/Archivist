@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "art_test_broken",
+  "viewpoints": {
+    "vp_test_nowhere": {
+      "style": "interior"
+    },
+    "vp_test_unrouted_a": {
+      "style": "cubist",
+      "image": "res://assets/missing.png"
+    }
+  },
+  "features": {}
+}

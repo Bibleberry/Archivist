@@ -1187,7 +1187,7 @@ func _leave_visitor_view(case_id: StringName) -> void:
 ## nothing happens. Never depends on any inquiry being received or resolved.
 func advance_day(from_day: int) -> DayChange:
 	var change := DayChange.new()
-	if from_day != progress.day:
+	if from_day != progress.day or is_away():
 		return change
 	progress.day += 1
 	change.ok = true
@@ -1405,6 +1405,180 @@ func reveal_next_hint(case_id: StringName) -> String:
 	progress.hints_revealed[case_id] = count + 1
 	changed.emit()
 	return content.inquiry(case_id).hints[count]
+
+
+# --- Travel (Build 016) ---------------------------------------------------------------
+##
+## The office is home (AtlasLoader.HOME_ID); the atlas's other locations are authored,
+## fixed-perspective places. A journey changes only where the player is: no time
+## passes (travel time, cost and night travel are undecided; Build 013 owns the day),
+## and the office is left exactly as it was: its facing, open view, desk, storage,
+## findings and visitors. A change of viewpoint within a place is a link, not a
+## journey. Leaving is allowed only from the chair with nothing open and nobody at the
+## door or seated; expected visitors simply wait (their arrival is presented only at
+## the desk). A discovery's effects are applied once, when it is written down: an
+## unlocked book, letter or artifact is then available in its own office home (the
+## player's notes are filed there), and a flag can open a place or a feature. Flags
+## set this way open desk drawers at once; events and visitors see them at the next
+## checkpoint (a day's end).
+
+## Where the player is: HOME_ID in the office (also with no atlas), else a location.
+func location_id() -> StringName:
+	return workspace.location_id if workspace.location_id != &"" else AtlasLoader.HOME_ID
+
+
+func is_away() -> bool:
+	return workspace.location_id != &""
+
+
+func current_location() -> LocationData:
+	return content.atlas.location(workspace.location_id) if content.atlas and is_away() else null
+
+
+func current_viewpoint() -> LocationData.Viewpoint:
+	var place := current_location()
+	return place.viewpoint(workspace.location_viewpoint) if place else null
+
+
+## Whether a location's authored conditions hold now (the office always does).
+func is_location_open(target: StringName) -> bool:
+	if target == AtlasLoader.HOME_ID:
+		return true
+	var place := content.atlas.location(target) if content.atlas else null
+	return place != null and (place.availability == null or place.availability.holds(progress))
+
+
+## Places the player can set out for from here now, in authored order: the routes
+## whose destination is open. Home is always among them when away.
+func travel_destinations() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	if content.atlas == null:
+		return ids
+	for to in content.atlas.routes_from(location_id()):
+		if is_location_open(to):
+			ids.append(to)
+	if is_away() and not ids.has(AtlasLoader.HOME_ID):
+		ids.append(AtlasLoader.HOME_ID)
+	return ids
+
+
+## Why the player cannot set out for `target` now ("" when they can). Plain words for
+## the office's leaving rules; an unknown, closed or unrouted place gives a short,
+## spoiler-free reason.
+func travel_problem(target: StringName) -> String:
+	if content.atlas == null or not content.atlas.is_known(target):
+		return "There is no such place."
+	if target == location_id():
+		return "You are already there."
+	if not travel_destinations().has(target):
+		return "You cannot go there from here just now."
+	if not is_away():
+		if seated_case_id() != &"":
+			return "Someone is sitting across the desk."
+		if not visitors_at_door().is_empty():
+			return "Someone is at the door."
+		if workspace.open_view != WorkspaceState.VIEW_NONE or workspace.facing != OfficeRoom.DESK:
+			return "Sit back at the desk first."
+	return ""
+
+
+## Sets out for `target` and arrives at once at its arrival viewpoint (or at the office,
+## exactly as it was left). Refused, changing nothing, when travel_problem says so.
+func travel_to(target: StringName) -> bool:
+	if travel_problem(target) != "":
+		return false
+	if target == AtlasLoader.HOME_ID:
+		workspace.location_id = &""
+		workspace.location_viewpoint = &""
+	else:
+		var place := content.atlas.location(target)
+		workspace.location_id = target
+		workspace.location_viewpoint = place.arrival_viewpoint
+		if not progress.visited_locations.has(target):
+			progress.visited_locations.append(target)
+	workspace.location_feature = &""
+	changed.emit()
+	return true
+
+
+## Turns or steps to a viewpoint linked from the current one. Closes any open feature.
+func look_toward(viewpoint_id: StringName) -> bool:
+	var view := current_viewpoint()
+	if view == null or view.link_to(viewpoint_id) == null:
+		return false
+	workspace.location_viewpoint = viewpoint_id
+	workspace.location_feature = &""
+	changed.emit()
+	return true
+
+
+## Features at the current viewpoint that are there now, in authored order.
+func present_features() -> Array[LocationData.Feature]:
+	var shown: Array[LocationData.Feature] = []
+	var view := current_viewpoint()
+	if view:
+		for item in view.features:
+			if item.availability == null or item.availability.holds(progress):
+				shown.append(item)
+	return shown
+
+
+func is_feature_present(feature_id: StringName) -> bool:
+	for item in present_features():
+		if item.id == feature_id:
+			return true
+	return false
+
+
+func is_feature_seen(feature_id: StringName) -> bool:
+	return progress.seen_features.has(feature_id)
+
+
+## Opens a feature at the current viewpoint (examining it or speaking with them).
+func open_feature(feature_id: StringName) -> bool:
+	if not is_feature_present(feature_id):
+		return false
+	var dirty := _mark(progress.seen_features, feature_id)
+	if workspace.location_feature != feature_id:
+		workspace.location_feature = feature_id
+		dirty = true
+	if dirty:
+		changed.emit()
+	return true
+
+
+func close_feature() -> void:
+	if workspace.location_feature != &"":
+		workspace.location_feature = &""
+		changed.emit()
+
+
+func open_feature_id() -> StringName:
+	return workspace.location_feature
+
+
+func has_discovered(discovery_id: StringName) -> bool:
+	return progress.discoveries.has(discovery_id)
+
+
+## The player writes down what a present feature offers. Applies its effects once;
+## repeating it, or asking elsewhere, changes nothing.
+func record_discovery(feature_id: StringName) -> bool:
+	if not is_feature_present(feature_id):
+		return false
+	var found := current_location().feature(feature_id).discovery
+	if found == null or has_discovered(found.id):
+		return false
+	progress.discoveries.append(found.id)
+	_mark(progress.seen_features, feature_id)
+	var unlocked := _apply_effects(found.effects)
+	# What is learned can open a desk drawer at once (a drawer checkpoint): knowing
+	# where a key is kept, say. Events and visitors still wait for the day's end.
+	_unlock_drawers()
+	if unlocked:
+		availability_changed.emit()
+	changed.emit()
+	return true
 
 
 # --- Views -------------------------------------------------------------------------

@@ -316,6 +316,7 @@ func _test_migration_of_build008_saves() -> void:
 			continue
 		var session := GameSession.new(_library, decoded.progress, decoded.workspace)
 		var again := SaveCodec.encode(session)
+		t.before_travel(again, JSON.parse_string(original)["content_version"])
 		again["workspace"].erase("comparison")
 		again["save_version"] = 6
 		# Version 8 (Build 010) adds the desk drawers; none has been opened.

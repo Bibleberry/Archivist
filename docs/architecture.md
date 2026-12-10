@@ -165,6 +165,10 @@ Use Control containers and anchors for responsive text and interface elements; s
 - Text is rendered from content rather than baked into essential images; it must remain legible when enlarged. Provide scroll/zoom where appropriate, and keep navigation and input targets accessible.
 - Limit unnecessary texture memory, effects and background processing on phones. Test representative hardware before committing production art.
 
+### Illustrated interludes (Build 018)
+
+A full-screen `InterludePlayer` presents an `InterludeState`'s active sequence and returns control to its host with the host's own context snapshot. It is presentation only; see [Illustrated Interludes](interludes.md). In Build 018 it is used by a standalone demonstration scene, not yet by the office.
+
 ## 4. Core Responsibilities and State
 
 These are conceptual responsibilities, not nine mandatory Autoload singletons. Introduce modules at the point they are useful. Pure validation and content parsing should not require a scene tree; a session-scoped controller can own the game state and coordinate local signals. Autoload only genuinely application-wide services when justified.

@@ -191,7 +191,18 @@ A closet or a second room behind an initially locked door is a possible extensio
 
 The loop above is one important pattern, not a requirement that every visitor, letter or discovery become a scored puzzle. A player may read for curiosity, revisit earlier materials and discover connections before an inquiry asks for them.
 
-The task list distinguishes received/open and resolved inquiries; it does not reveal missing evidence or unencountered connections. Hints are optional and contextual. The initial pacing experiment uses explicit in-game day advancement and incoming material, not real-world waiting. An unresolved inquiry must not prevent the player from reaching its own prerequisites. Exact day rules, visitor scheduling, narrative branching and the longer-term story remain design experiments.
+The task list distinguishes received/open and resolved inquiries; it does not reveal missing evidence or unencountered connections. Hints are optional and contextual. The initial pacing experiment uses explicit in-game day advancement and incoming material, not real-world waiting. An unresolved inquiry must not prevent the player from reaching its own prerequisites. Exact transition rules, visitor scheduling, narrative branching and the longer-term story remain design experiments.
+
+### Day and Night — The Daily Rhythm
+
+**Accepted design direction (December 10, 2026; not yet implemented).** Each in-game day has two distinct gameplay phases, expressed through the changing artwork and atmosphere of the same persistent office. This is a central gameplay mechanism, not merely a lighting effect.
+
+- **Day:** The ordinary period for receiving and inviting visitors, consultations and other outward-facing activities. As the day's available activities are exhausted, the office passes through twilight into evening. The precise conditions for this transition remain open.
+- **Night:** An unhurried period for solitary research, examining and comparing evidence, reflection and preparing for the following day. The player may remain in this phase as long as desired. The intended experience evokes the long, absorbing hours of scholarly study after dark; do not impose a real-time deadline or automatically end the player's study.
+- **Occasional nighttime events:** Night is not guaranteed to be uneventful. Rare, unexpected occurrences exclusive to this phase may interrupt the ordinary quiet (for example, an unexpected visitor or an unfamiliar sound). Preserve their capacity to surprise rather than announcing a nightly event checklist. Specific events, frequency, triggering and narrative content remain to be authored.
+- **Visual identity:** Daylight, twilight and lamplight should give the same office distinct emotional qualities while preserving its recognizable spatial identity and working continuity. The environment may be darker and more atmospheric at night, but the evidence and reading/inspection interfaces must remain comfortable and legible. The emerging painterly art direction is encouraging, not a finalized style or production pipeline.
+
+The distinction does not establish that research is forbidden during the day or that all inquiries must be resolved before evening. Preserve the existing principle that unresolved inquiries cannot block their own prerequisites. How the player starts the next day, how availability is represented, the detailed treatment of exceptional nighttime arrivals and the technical state model remain to be designed. No implementation assignment is implied by this decision.
 
 ### Puzzle Design Principles
 

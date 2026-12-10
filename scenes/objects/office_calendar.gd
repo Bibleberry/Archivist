@@ -46,11 +46,15 @@ func _ready() -> void:
 	set_day(day)
 
 
-func set_day(new_day: int) -> void:
+func set_day(new_day: int, night := false) -> void:
 	day = new_day
 	text = "Day %d" % day
-	accessibility_name = "Calendar: Day %d. Press to end the day." % day
-	tooltip_text = "Day %d. Press to end the day and turn to Day %d." % [day, day + 1]
+	if night:
+		accessibility_name = "Calendar: Day %d, evening. Press to begin Day %d when you are ready." % [day, day + 1]
+		tooltip_text = "Day %d, evening. Press to begin Day %d when you are ready." % [day, day + 1]
+	else:
+		accessibility_name = "Calendar: Day %d. Press to close the office for the evening." % day
+		tooltip_text = "Day %d. Press to close the office for the evening." % day
 	queue_redraw()
 
 

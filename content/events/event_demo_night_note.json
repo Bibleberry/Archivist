@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "event_demo_night_note",
-  "availability": {"min_day": 2, "phase": "night"},
+  "availability": {"min_day": 3, "phase": "night"},
   "effects": {
     "unlock_items": ["book_demo_night_note"],
     "unlock_cases": [],

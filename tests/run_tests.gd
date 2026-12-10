@@ -40,6 +40,7 @@ func _initialize() -> void:
 	# Arrivals advance only when a test says so (ArrivalDirector.advance), so timing
 	# never depends on how fast the machine runs the frames.
 	ArrivalDirector.automatic_default = false
+	OfficeLight.reduced_motion_default = true
 	# Fades show the result at once; the fade itself is checked by the encounter tests.
 	HistorianOffice.transition_seconds = 0.0
 	# Turning in the room shows the new perspective at once (the slide is presentation).
@@ -1011,11 +1012,19 @@ func call_back(office: HistorianOffice, case_id: StringName) -> void:
 
 
 ## Ends the day through the calendar with clicks (in window coordinates when
-## `window`), and closes the result unless `close` is false.
+## `window`): closes the office for the evening (Build 013), unless it is already
+## night, then begins the next day; closes the result unless `close` is false.
 func advance_calendar(office: HistorianOffice, window := false, close := true) -> void:
 	if office.facing() == OfficeRoom.BOARD:
 		await back_to_chair(office)
 	var at := func(control: Control) -> Vector2: return _to_window(_centre(control)) if window else _centre(control)
+	if not office.session.is_night():
+		_click(at.call(office.calendar))
+		await _frames(2)
+		_click(at.call(office.calendar_view.advance_button()))
+		await _frames(1)
+		_click(at.call(office.calendar_view.close_button()))
+		await _frames(1)
 	_click(at.call(office.calendar))
 	await _frames(2)
 	_click(at.call(office.calendar_view.advance_button()))

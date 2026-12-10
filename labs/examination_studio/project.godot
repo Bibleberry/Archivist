@@ -1,0 +1,39 @@
+; Production Laboratory 002 — The Examination Studio.
+; A standalone Godot project, separate from the Archivist game at the repository root:
+; it shares no autoloads, saves or content with it. labs/.gdignore keeps the game's own
+; project from importing or exporting anything under labs/.
+
+config_version=5
+
+[application]
+
+config/name="Archivist Lab 002 — Examination Studio"
+config/description="Experimental examination environments for test objects. Not part of the game."
+run/main_scene="res://studio.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[importer_defaults]
+
+texture={
+"compress/mode": 0,
+"mipmaps/generate": true,
+"process/fix_alpha_border": true
+}
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=2

@@ -194,7 +194,7 @@ func _test_touch_emulation_setting() -> void:
 func _test_library_loads() -> void:
 	var library := LibraryLoader.load_file(LIBRARY)
 	_check(library.is_ok(), "demo library loads without errors: %s" % "; ".join(library.errors))
-	_check(library.books.size() == 10, "library lists ten books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks, the Bible and the notice kept in a desk drawer")
+	_check(library.books.size() == 11, "library lists eleven books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks, the Bible, the notice kept in a desk drawer and the note delivered at night")
 	var ids := {}
 	var titles := {}
 	for book in library.books:
@@ -206,7 +206,7 @@ func _test_library_loads() -> void:
 			_check(book.page_count() >= 2, "%s has readable pages" % book.id)
 	for original in [BOOK_A, BOOK_B, BOOK_C]:
 		_check(library.book(original).page_count() >= 3, "%s keeps at least three pages" % original)
-	_check(ids.size() == 10 and titles.size() == 10, "the library's books have distinct IDs and titles")
+	_check(ids.size() == 11 and titles.size() == 11, "the library's books have distinct IDs and titles")
 	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null
 		and library.book(BOOK_D) != null and library.book(LETTER) != null,
 		"books are indexed by their stable IDs, including the original demonstration book")
@@ -526,7 +526,7 @@ func _test_shelf_and_multiple_books() -> void:
 	var a := office.book_object_for(BOOK_A)
 	var b := office.book_object_for(BOOK_B)
 	var c := office.book_object_for(BOOK_C)
-	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE, &"book_demo_office_notice"], "office loads the library's books in manifest order")
+	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE, &"book_demo_office_notice", &"book_demo_night_note"], "office loads the library's books in manifest order")
 	_check(office.available_book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, HANDBOOK, MARKS, BIBLE],
 		"the seven books available from the start (the Bible among them) are presented in order; the letter is not")
 	_check(a.visible and not b.visible and not c.visible and not office.book_object_for(BOOK_D).visible,

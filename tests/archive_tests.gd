@@ -134,8 +134,8 @@ func _test_second_inquiry_reasoning() -> void:
 		== InquiryValidator.Outcome.INCORRECT, "the market town, where the weight used to be kept, is not the answer")
 	var everything: Array = []
 	for book in _library.books:
-		if book.drawer != &"":
-			continue  # kept in a desk drawer (Build 010): not found, so not accessible here
+		if book.drawer != &"" or book.id == &"book_demo_night_note":
+			continue  # kept in a desk drawer (Build 010), or delivered at night (Build 013): not accessible here
 		for page in book.pages:
 			everything.append(page.id)
 	var all_available := available.duplicate()
@@ -1134,6 +1134,8 @@ func _event(id: String, availability: Dictionary, effects: Dictionary) -> Dictio
 func _fill_resources(library: LibraryLoader.Result) -> void:
 	library.library_id = &"library_test_fixture"
 	for book in _library.books:
+		if book.id == &"book_demo_night_note":
+			continue  # delivered only by the night event (Build 013), which fixtures leave out
 		library.books.append(book)
 		library._index_book(book)
 	library.maps.append_array(_library.maps)

@@ -12,7 +12,10 @@ extends RefCounted
 ## - at the same checkpoints every desk drawer whose unlock predicate holds becomes
 ##   accessible and stays so; the player can open it at any time, so what is kept in
 ##   it counts as available from then on;
-## - from any state, either advance a day or resolve any unresolved case that is
+## - day and night (Build 013): each day starts in daytime; from daytime the night can
+##   begin (a checkpoint), and from night the next day; resolutions happen only in
+##   daytime (a visitor must be seated);
+## - from any state, either move on (to the night, or to the next day) or resolve any unresolved case that is
 ##   expected and has at least one solution whose books, artifacts and map (if it
 ##   needs a place) are all available at that moment. A visitor case, once expected, can always be received and its
 ##   visitor asked back (the loader requires every visitor to have a contact), so
@@ -41,6 +44,7 @@ const MAX_STATES := 20000
 class _State:
 	extends RefCounted
 	var day := 1
+	var phase: StringName = ProgressState.PHASE_DAY
 	var resolved: Array[StringName] = []
 	var flags: Dictionary = {}
 	var available: Dictionary[StringName, bool] = {}
@@ -54,6 +58,7 @@ class _State:
 	func copy() -> _State:
 		var other := _State.new()
 		other.day = day
+		other.phase = phase
 		other.resolved = resolved.duplicate()
 		other.flags = flags.duplicate()
 		other.available = available.duplicate()
@@ -68,7 +73,7 @@ class _State:
 		expected_ids.sort()
 		var drawer_ids := drawers.keys()
 		drawer_ids.sort()
-		var parts: Array = [day, resolved, applied, expected_ids, drawer_ids]
+		var parts: Array = [day, phase, resolved, applied, expected_ids, drawer_ids]
 		var flag_names := flags.keys()
 		flag_names.sort()
 		for flag: Variant in flag_names:
@@ -124,15 +129,23 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 		for drawer_id: StringName in state.drawers:
 			ever_unlocked[drawer_id] = true
 		var next: Array[_State] = []
-		if state.day < horizon:
+		if state.phase == ProgressState.PHASE_DAY:
+			var evening := state.copy()
+			evening.phase = ProgressState.PHASE_NIGHT
+			_settle(library, evening)
+			next.append(evening)
+		elif state.day < horizon:
 			var later := state.copy()
 			later.day += 1
+			later.phase = ProgressState.PHASE_DAY
 			_settle(library, later)
 			next.append(later)
 		for inquiry in library.cases:
 			if state.resolved.has(inquiry.id) or not state.expected.has(inquiry.id):
 				continue
 			ever_eligible[inquiry.id] = true
+			if state.phase != ProgressState.PHASE_DAY:
+				continue
 			if _solvable(library, inquiry, state.available):
 				ever_solvable[inquiry.id] = true
 				var after := state.copy()
@@ -198,7 +211,7 @@ static func _settle(library: LibraryLoader.Result, state: _State) -> void:
 	while applied_one:
 		applied_one = false
 		for event in library.events:
-			if not state.applied.has(event.id) and event.availability.holds_for(state.day, state.resolved, state.flags):
+			if not state.applied.has(event.id) and event.availability.holds_for(state.day, state.resolved, state.flags, state.phase):
 				state.applied.append(event.id)
 				state.apply(event.effects)
 				applied_one = true
@@ -209,7 +222,7 @@ static func _settle(library: LibraryLoader.Result, state: _State) -> void:
 	if library.desk:
 		for drawer in library.desk.drawers:
 			if drawer.unlock != null and not state.drawers.has(drawer.id) \
-					and drawer.unlock.holds_for(state.day, state.resolved, state.flags):
+					and drawer.unlock.holds_for(state.day, state.resolved, state.flags, state.phase):
 				state.drawers[drawer.id] = true
 				for resource_id in library.resources_in_drawer(drawer.id):
 					state.available[resource_id] = true
@@ -218,7 +231,7 @@ static func _settle(library: LibraryLoader.Result, state: _State) -> void:
 static func _eligible(inquiry: CaseData, state: _State) -> bool:
 	if state.unlocked_cases.has(inquiry.id):
 		return true
-	return inquiry.availability != null and inquiry.availability.holds_for(state.day, state.resolved, state.flags)
+	return inquiry.availability != null and inquiry.availability.holds_for(state.day, state.resolved, state.flags, state.phase)
 
 
 static func _solvable(library: LibraryLoader.Result, inquiry: CaseData, available: Dictionary[StringName, bool]) -> bool:

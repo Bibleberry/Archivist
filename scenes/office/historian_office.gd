@@ -240,6 +240,8 @@ var _turn: Tween
 @onready var rear_wall: WallView = %RearWall
 @onready var right_wall: WallView = %RightWall
 @onready var office_window: OfficeWindow = %Window
+## The light of the room (Build 013): over the room layers, beneath every view.
+var office_light: OfficeLight
 @onready var shelf_view: ShelfView = %ShelfView
 @onready var inbox_view: InboxView = %InboxView
 @onready var telephone_view: TelephoneView = %TelephoneView
@@ -256,6 +258,12 @@ var _turn: Tween
 
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has("--reduced-motion"):
+		OfficeLight.reduced_motion_default = true
+		turn_seconds = 0.0
+	office_light = OfficeLight.new()
+	office_light.name = "OfficeLight"
+	board.add_sibling(office_light)
 	_diagnostics.hide()
 	_save_notice.hide()
 	_save_status.hide()
@@ -301,6 +309,7 @@ func _ready() -> void:
 	doorway_view.closed.connect(_on_doorway_closed)
 	calendar.pressed.connect(open_calendar)
 	calendar_view.advance_requested.connect(_on_advance_requested)
+	calendar_view.evening_requested.connect(_on_evening_requested)
 	calendar_view.closed.connect(_on_close_up_closed.bind(calendar))
 	notebook.remove_evidence_requested.connect(_on_remove_evidence)
 	notebook.clear_location_requested.connect(_on_clear_location)
@@ -1034,7 +1043,8 @@ func open_calendar() -> bool:
 	if not _can_open(&"calendar"):
 		return false
 	_set_office_interactive(false)
-	calendar_view.show_confirm(session.progress.day, session.open_case_ids().size(), session.visitors_at_door().size())
+	calendar_view.show_confirm(session.progress.day, session.open_case_ids().size(), session.visitors_at_door().size(),
+		session.is_night(), session.expected_arrivals().size(), session.is_day_quiet())
 	return true
 
 
@@ -1460,6 +1470,8 @@ func _use_session(new_session: GameSession) -> void:
 	autosaver.session = session
 	session.changed.connect(autosaver.request_save)
 	session.availability_changed.connect(_on_availability_changed)
+	session.changed.connect(_render_light)
+	_render_light()
 
 
 func _show_recovery_choice(loaded: SaveStore.LoadResult) -> void:
@@ -1778,7 +1790,8 @@ func _render_markers() -> void:
 
 
 func _refresh_inquiry_ui() -> void:
-	calendar.set_day(session.progress.day)
+	calendar.set_day(session.progress.day, session.is_night())
+	_render_light()
 	var waiting := session.visitors_at_door().size()
 	door.set_state(OfficeDoor.State.KNOCKING if waiting > 0 else OfficeDoor.State.QUIET, waiting)
 
@@ -2371,7 +2384,10 @@ func _on_return_requested(case_id: StringName) -> void:
 	var confirmation := ""
 	match session.request_visit(case_id):
 		GameSession.ReturnRequest.REQUESTED:
-			if first:
+			if session.is_night():
+				confirmation = "Message left: %s. %s will come to the office in the morning%s." % [visitor.contact.via, visitor.name,
+					" to tell you about their question" if first else " about “%s”" % inquiry.title]
+			elif first:
 				confirmation = "Message left: %s. %s will come to the office to tell you about their question." % [visitor.contact.via, visitor.name]
 			else:
 				confirmation = "Message left: %s. %s will come to the office about “%s”." % [
@@ -2418,17 +2434,67 @@ func _on_notebook_closed() -> void:
 
 # --- Days -------------------------------------------------------------------------
 
-## The player confirmed ending `from_day`. A repeated confirmation (double press,
-## touch plus emulated mouse) finds the day already changed and does nothing.
+## The light of the room and the sky in the window follow the session: lamplight at
+## night, a late-afternoon cast once nobody is left to come, daylight otherwise. A
+## twilight passage under way finishes by itself.
+func _render_light() -> void:
+	if session == null or office_light == null:
+		return
+	var look := OfficeLight.DAYLIGHT
+	if session.is_night():
+		look = OfficeLight.LAMPLIGHT
+	elif session.is_day_quiet():
+		look = OfficeLight.LATE_AFTERNOON
+	office_light.show_look(look, facing() == OfficeRoom.BOARD)
+	office_window.set_light(look)
+
+
+## The light the room shows now (an OfficeLight look).
+func light_look() -> StringName:
+	return office_light.look if office_light else OfficeLight.DAYLIGHT
+
+
+## The player chose to close the office for the evening of `from_day`. A repeated
+## confirmation finds it already night and does nothing.
+func _on_evening_requested(from_day: int) -> void:
+	var change := session.begin_night(from_day)
+	if not change.ok:
+		return
+	if arrivals:
+		arrivals.advance(0.0)  # an arrival under way is put off until the morning
+	office_window.set_light(OfficeLight.TWILIGHT)
+	office_light.play_twilight()
+	_render_room()
+	office_window.set_light(OfficeLight.LAMPLIGHT)
+	var lines: PackedStringArray = ["The office is closed for the evening, and the lamp is lit."]
+	var asked := change.asked_back_in_morning.size()
+	if asked > 0:
+		lines.append(("The visitor at the door was" if asked == 1 else "The %d visitors at the door were" % asked)
+			+ " asked to come back in the morning.")
+	var items: Array[StringName] = []
+	for event in change.events:
+		if not event.arrival_notice.is_empty():
+			lines.append(event.arrival_notice)
+		items.append_array(event.effects.unlock_items)
+	lines.append_array(_where_arrivals(items))
+	lines.append("Nobody will knock tonight. Read, compare and prepare for as long as you like; the calendar begins Day %d when you are ready." % (session.progress.day + 1))
+	calendar_view.show_result(session.progress.day, lines, "Day %d, evening" % session.progress.day)
+
+
+## The player confirmed ending the night of `from_day` (or, from daytime, the day). A
+## repeated confirmation (double press, touch plus emulated mouse) finds the day
+## already changed and does nothing.
 func _on_advance_requested(from_day: int) -> void:
 	var change := session.advance_day(from_day)
 	if not change.ok:
 		return
+	office_light.finish()
 	_render_room()
 	var lines: PackedStringArray = []
-	if not change.new_arrivals.is_empty():
-		lines.append("Someone will call at the office today." if change.new_arrivals.size() == 1
-			else "%d visitors will call at the office today." % change.new_arrivals.size())
+	var coming := change.new_arrivals.size()
+	if coming > 0:
+		lines.append("Someone will call at the office today." if coming == 1
+			else "%d visitors will call at the office today." % coming)
 	var items: Array[StringName] = []
 	for event in change.events:
 		if not event.arrival_notice.is_empty():

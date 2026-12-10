@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 10 and reads versions 1 to 10.
+## Save-format policy: this build writes version 11 and reads versions 1 to 11.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 10 save. Nothing is
-## written while loading; the next autosave writes version 10, and the older file
+## functions; the result is then validated like any version 11 save. Nothing is
+## written while loading; the next autosave writes version 11, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -106,13 +106,13 @@ extends RefCounted
 ## which the open view (and the comparison's way back) is reached, and faces the desk
 ## while a visitor is seated (OfficeRoom.facing_problem).
 
-const SAVE_VERSION := 10
+const SAVE_VERSION := 11
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
 	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
-	"unlocked_drawers", "opened_drawers",
+	"unlocked_drawers", "opened_drawers", "phase",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections", "comparison",
@@ -216,6 +216,7 @@ static func encode(session: GameSession) -> Dictionary:
 			"deferred_cases": _strings(progress.deferred_cases),
 			"unlocked_drawers": _strings(progress.unlocked_drawers),
 			"opened_drawers": _strings(progress.opened_drawers),
+			"phase": String(progress.phase),
 		},
 		"workspace": {
 			"reading_positions": pages,
@@ -283,6 +284,8 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v8(root)
 	if int(root["save_version"]) == 9:
 		root = migrate_v9(root)
+	if int(root["save_version"]) == 10:
+		root = migrate_v10(root)
 	root = settle_comparison(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
@@ -507,7 +510,20 @@ static func migrate_v9(root: Dictionary) -> Dictionary:
 	return data
 
 
-## Settles a version 10 save (written, or migrated) under the Build 012 acceptance
+## Converts a version 10 save (Build 012, before day and night) to version 11. Pure and
+## deterministic: sets `save_version` 11 and adds `progress.phase` "day" (every earlier
+## build played in daytime), changing nothing else. A progress record that is not an
+## object is left for validation to reject.
+static func migrate_v10(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 11
+	var progress: Variant = data.get("progress")
+	if progress is Dictionary and not (progress as Dictionary).has("phase"):
+		progress["phase"] = String(ProgressState.PHASE_DAY)
+	return data
+
+
+## Settles a version 11 save (written, or migrated) under the Build 012 acceptance
 ## correction: the comparison is done at the working board with what lies on the desk.
 ## Pure and deterministic: the input is not modified, and a save that already meets the
 ## rule comes back equal.
@@ -713,6 +729,16 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 	_decode_deferred(data.get("deferred_cases"), content, progress, errors)
 	_decode_contacts(data.get("known_contacts"), content, progress, errors)
 	_decode_visits(data.get("visits"), content, progress, errors)
+	var phase: Variant = data["phase"]
+	if not (phase is String and ProgressState.PHASES.has(StringName(phase))):
+		errors.append("progress.phase must be \"day\" or \"night\" (found %s)." % ContentChecks.describe(phase))
+	else:
+		progress.phase = StringName(phase)
+		if progress.phase == ProgressState.PHASE_NIGHT:
+			for case_id: StringName in progress.visits:
+				if progress.visits[case_id] != ProgressState.VISIT_ARRIVING:
+					errors.append("the visitor for \"%s\" cannot be %s at night; visitors are received in daytime." \
+						% [case_id, "seated" if progress.visits[case_id] == ProgressState.VISIT_SEATED else "at the door"])
 	return progress
 
 

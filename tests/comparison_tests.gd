@@ -315,7 +315,7 @@ func _test_migration_of_build008_saves() -> void:
 		if not decoded.is_ok():
 			continue
 		var session := GameSession.new(_library, decoded.progress, decoded.workspace)
-		var again := SaveCodec.encode(session)
+		var again: Dictionary = t.without_build014(SaveCodec.encode(session))
 		again["workspace"].erase("comparison")
 		again["save_version"] = 6
 		# Version 8 (Build 010) adds the desk drawers; none has been opened.
@@ -865,6 +865,7 @@ func _day5_session(on_desk := true) -> GameSession:
 	var session := GameSession.new(_library)
 	for day in [1, 2, 3, 4]:
 		session.advance_day(day)
+	t.collect_post(session)
 	if on_desk:
 		for id in DESK_SOURCES:
 			session.retrieve_to_desk(id)

@@ -33,8 +33,7 @@ func _sheet_style() -> StyleBox:
 
 ## `style_of` maps a book ID to its cover style index (shared with its desk object).
 func show_shelf(session: GameSession, style_of: Dictionary[StringName, int]) -> void:
-	var ids := session.content.books_in_storage(BookData.STORAGE_BOOKSHELF).filter(
-		func(book_id: StringName) -> bool: return session.is_available(book_id))
+	var ids := session.kept_in(BookData.STORAGE_BOOKSHELF)
 	_present("Bookshelf", "Press a book to read it here, or take it to the desk.")
 	_spines.clear()
 	if ids.is_empty():

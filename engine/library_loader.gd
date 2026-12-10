@@ -132,6 +132,26 @@ class Result:
 				return candidate
 		return null
 
+	## Every package brought by post (Build 014), in event manifest order.
+	func deliveries() -> Array[DeliveryData]:
+		var list: Array[DeliveryData] = []
+		for candidate in events:
+			list.append_array(candidate.deliveries)
+		return list
+
+	func delivery(delivery_id: StringName) -> DeliveryData:
+		for candidate in deliveries():
+			if candidate.id == delivery_id:
+				return candidate
+		return null
+
+	## The package a resource arrives in, or null when it is not delivered by post.
+	func delivery_of(resource_id: StringName) -> DeliveryData:
+		for candidate in deliveries():
+			if candidate.contents.has(resource_id):
+				return candidate
+		return null
+
 	## The ID of the loaded book containing the page, or &"" if no book does.
 	func book_of_page(page_id: StringName) -> StringName:
 		return _page_books.get(page_id, &"")
@@ -547,11 +567,37 @@ static func _check_event(result: Result, event: EventData, case_entries: Array[_
 	for required in event.availability.required_resolved_cases:
 		if not listed.has(required):
 			problems.append("availability.required_resolved_cases: \"%s\" is not a case in this library." % required)
+	_check_deliveries(result, event, problems)
 	if problems.is_empty():
 		result.events.append(event)
 	else:
 		problems.append("This event was not loaded.")
 		result.errors.append_array(ContentChecks.prefixed(event.source_path, problems))
+
+
+## Packages (Build 014): each holds books, letters or artifacts kept on the shelf, in the
+## tray or in the cabinet (never a drawer's, nor one available from the start); a letter
+## is one correspondence item; no package ID or content is shared with an event loaded
+## before.
+static func _check_deliveries(result: Result, event: EventData, problems: PackedStringArray) -> void:
+	var earlier := result.deliveries()
+	for delivery in event.deliveries:
+		for other in earlier:
+			if other.id == delivery.id:
+				problems.append("deliveries: \"%s\" is already a package of %s." % [delivery.id, other.event_id])
+		for item in delivery.contents:
+			var book := result.book(item)
+			var artifact := result.artifact(item)
+			if book == null and artifact == null:
+				problems.append("deliveries: \"%s\" in %s is not a book, letter or artifact." % [item, delivery.id])
+				continue
+			if (book.unlocked_by_default if book else artifact.unlocked_by_default):
+				problems.append("deliveries: \"%s\" in %s is available from the start; it cannot arrive by post." % [item, delivery.id])
+			if delivery.kind == DeliveryData.KIND_LETTER and (book == null or not book.is_correspondence()):
+				problems.append("deliveries: %s is a letter, so it must hold one item kept in the correspondence tray." % delivery.id)
+			for other in earlier:
+				if other.contents.has(item):
+					problems.append("deliveries: \"%s\" already arrives in %s." % [item, other.id])
 
 
 static func _check_effect_references(result: Result, effects: Effects, label: String,

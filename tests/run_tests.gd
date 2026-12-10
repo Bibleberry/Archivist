@@ -614,7 +614,8 @@ func _test_shelf_and_multiple_books() -> void:
 	_click(_centre(c.get_node("%MoveButton")))
 	await _frames(1)
 	_click(_centre(a))
-	_check(c.get_global_rect().is_equal_approx(a.get_global_rect()), "a book can be placed exactly over another")
+	_check(c.get_global_rect().position.is_equal_approx(a.get_global_rect().position + DeskStacking.STEP)
+		and office.session.pile_of(BOOK_A) == [BOOK_A, BOOK_C], "a book placed over another snaps neatly onto it (Build 014), one step off")
 	_check(office.session.desk_resources().back() == BOOK_C, "a placed book lies on top of the stack")
 	_click(_centre(a))
 	await _frames(1)
@@ -992,6 +993,51 @@ func lay_on_desk(office: HistorianOffice, ids: Array) -> void:
 			office.drawers_view.close()
 		office.return_to_chair()
 	await _frames(1)
+
+
+## Takes everything waiting in the drop box (Build 014) to its own home, opening any
+## parcel first: the session's own rules, for tests whose subject is not the post.
+func collect_post(session: GameSession) -> void:
+	for delivery in session.drop_box_packages():
+		if delivery.is_parcel():
+			session.open_parcel(delivery.id)
+		for resource_id in session.package_contents(delivery):
+			session.take_from_drop_box(resource_id, false)
+
+
+## The same through the office, with real clicks (in window coordinates): the drop box
+## by the door, "Open the parcel", "Put in …" for each thing, and back to the chair.
+func fetch_post(office: HistorianOffice) -> void:
+	if office.facing() == OfficeRoom.BOARD:
+		await back_to_chair(office)
+	_click(_to_window(_centre(office.drop_box)))
+	await _frames(1)
+	_check(office.drop_box_view.is_open(), "the drop box by the door opens from the chair")
+	for delivery in office.session.drop_box_packages():
+		if delivery.is_parcel() and not office.session.is_package_open(delivery):
+			await click_visible(office.drop_box_view.open_button(delivery.id))
+			await _frames(1)
+		for resource_id in office.session.package_contents(delivery):
+			await click_visible(office.drop_box_view.home_button(resource_id))
+			await _frames(1)
+	_check(office.session.drop_box_packages().is_empty(), "everything in the drop box is taken to where it is kept")
+	_click(_to_window(_centre(office.drop_box_view.close_button())))
+	await _frames(1)
+
+
+## An encoded save less what Build 014 added (save version 11): parcels opened, things
+## taken out of the drop box, and what each desk entry rests on (checked to rest on
+## nothing). For comparing an older save, re-encoded, with the original. Returns a copy.
+func without_build014(encoded: Dictionary) -> Dictionary:
+	var data: Dictionary = encoded.duplicate(true)
+	if data.get("progress") is Dictionary:
+		data["progress"].erase("opened_parcels")
+		data["progress"].erase("unpacked_resources")
+	if data.get("workspace") is Dictionary and data["workspace"].get("desk") is Array:
+		for entry: Variant in data["workspace"]["desk"]:
+			if entry is Dictionary and entry.get("on", "") == "":
+				entry.erase("on")
+	return data
 
 
 ## Asks the visitor of `case_id` back by telephone (real clicks: to the telephone's

@@ -5,13 +5,14 @@ extends RefCounted
 ## An event is a predicate plus effects, nothing else. There is exactly one
 ## scheduling mechanism in this build: the predicate is checked at deterministic
 ## progression checkpoints (see GameSession). Any other field, such as a delay,
-## repeat, time of day, random chance or delivery channel, is reported as
+## repeat, time of day or random chance, is reported as
 ## unsupported rather than silently ignored. The predicate is required, because an
 ## event has no other route to happening. References to other content are checked
-## by LibraryLoader.
+## by LibraryLoader. `deliveries` (Build 014) only says how what the event unlocks
+## arrives (packages in the drop box); it schedules nothing.
 
 const TOP_LEVEL_KEYS: PackedStringArray = [
-	"schema_version", "id", "availability", "effects", "arrival_notice", "provenance", "tags",
+	"schema_version", "id", "availability", "effects", "arrival_notice", "deliveries", "provenance", "tags",
 ]
 
 
@@ -61,6 +62,9 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 		event.effects = Effects.parse(raw_effects, "effects", errors)
 		if event.effects.is_empty():
 			errors.append("effects is empty: an event must unlock something or set a flag.")
+	event.deliveries = DeliveryData.parse_list(data.get("deliveries"), event.effects, errors)
+	for delivery in event.deliveries:
+		delivery.event_id = event.id
 
 	var result := Result.new()
 	if errors.is_empty():

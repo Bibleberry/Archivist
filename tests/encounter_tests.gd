@@ -206,6 +206,7 @@ func _test_deferred_inquiries_resolve_once() -> void:
 			session.receive_case(case_id)
 			session = _round_trip(session)
 		session.advance_day(2)
+		t.collect_post(session)
 		_view_and_collect(session, EDITH, [P_SPRING, P_RETURN])
 		_view_and_collect(session, HENRY, [P_FAIR, P_ODDMENTS])
 		session.inspect_pin(MAP_ID, FORD)

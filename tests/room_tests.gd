@@ -205,7 +205,7 @@ func _test_migration_of_build010_saves() -> void:
 		if not decoded.is_ok():
 			continue
 		var session := GameSession.new(_library, decoded.progress, decoded.workspace)
-		var again := SaveCodec.encode(session)
+		var again: Dictionary = t.without_build014(SaveCodec.encode(session))
 		again["save_version"] = 8
 		again["workspace"].erase("facing")
 		# A comparison is settled at the desk (SaveCodec.settle_comparison): the only other change.

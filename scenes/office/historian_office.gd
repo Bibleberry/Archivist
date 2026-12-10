@@ -139,6 +139,7 @@ const VIEW_SHELF := WorkspaceState.VIEW_SHELF
 const VIEW_INBOX := WorkspaceState.VIEW_INBOX
 const VIEW_VISITOR := WorkspaceState.VIEW_VISITOR
 const VIEW_DOORWAY := WorkspaceState.VIEW_DOORWAY
+const VIEW_DROP_BOX := WorkspaceState.VIEW_DROP_BOX
 
 ## Seconds for the gentle fade from the doorway to the visitor seated across the desk
 ## (and for the chair emptying when they leave). 0 shows the result at once; the test
@@ -213,6 +214,11 @@ var drawer_view: DrawerView
 var _walls: Dictionary[StringName, WallView] = {}
 var _shown_facing: StringName = OfficeRoom.DESK
 var _turn: Tween
+## The drop box by the door, and its close-up (Build 014; made in code).
+var drop_box: DropBox
+var drop_box_view: DropBoxView
+## The list of a pile's things on the working board (Build 014; made in code).
+var pile_panel: PilePanel
 
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var board: WorkingBoard = %WorkingBoard
@@ -367,6 +373,39 @@ func _ready() -> void:
 	drawer_view.take_requested.connect(retrieve_book)
 	drawer_view.closed.connect(_on_drawer_closed)
 	desk_front.pressed.connect(open_desk_drawers)
+	# The drop box hangs on the door beneath its letter slot (a provisional placement).
+	drop_box = DropBox.new()
+	drop_box.name = "DropBox"
+	_office_objects.add_child(drop_box)
+	_office_objects.move_child(drop_box, door.get_index() + 1)
+	drop_box.anchor_left = 0.835
+	drop_box.anchor_right = 0.935
+	drop_box.anchor_top = 0.285
+	drop_box.anchor_bottom = 0.39
+	drop_box.pressed.connect(open_drop_box)
+	drop_box_view = DropBoxView.new()
+	drop_box_view.name = "DropBoxView"
+	add_child(drop_box_view)
+	move_child(drop_box_view, reader.get_index())
+	drop_box_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	drop_box_view.open_requested.connect(open_parcel)
+	drop_box_view.take_requested.connect(take_from_drop_box)
+	drop_box_view.closed.connect(_on_close_up_closed.bind(drop_box))
+	pile_panel = PilePanel.new()
+	pile_panel.name = "PilePanel"
+	board.add_child(pile_panel)
+	pile_panel.open_requested.connect(func(resource_id: StringName) -> void:
+		pile_panel.close()
+		_on_object_activated(desk_object_for(resource_id)))
+	pile_panel.raise_requested.connect(_on_pile_raise)
+	pile_panel.take_off_requested.connect(_on_pile_take_off)
+	pile_panel.put_away_requested.connect(func(resource_id: StringName) -> void:
+		pile_panel.close()
+		put_away(resource_id))
+	pile_panel.move_pile_requested.connect(_on_move_pile_requested)
+	pile_panel.closed.connect(_focus_on_board)
+	workspace.pile_placed.connect(_on_pile_placed)
+	workspace.pile_requested.connect(func(object: DeskObject) -> void: open_pile(object.content_id))
 	desk_surface.work_requested.connect(open_board)
 	board.back_requested.connect(return_to_chair)
 	board.notebook_requested.connect(open_notebook)
@@ -469,7 +508,7 @@ func is_modal_open() -> bool:
 	return reader.is_open() or scripture_reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
 		or cabinet_view.is_open() or inspection_view.is_open() or comparison_view.is_open() \
-		or drawers_view.is_open() or drawer_view.is_open() \
+		or drawers_view.is_open() or drawer_view.is_open() or drop_box_view.is_open() or pile_panel.is_open() \
 		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible
 
 
@@ -930,6 +969,43 @@ func open_cabinet() -> bool:
 	cabinet_view.show_cabinet(session)
 	_label_way_back(cabinet_view)
 	session.set_open_view(VIEW_CABINET)
+	return true
+
+
+## Opens the drop box by the door (Build 014), from the chair: the post that has come.
+func open_drop_box() -> bool:
+	if not _can_open(VIEW_DROP_BOX) or not session.is_valid_view(VIEW_DROP_BOX, &"", VIEW_NONE):
+		return false
+	_set_office_interactive(false)
+	drop_box_view.show_drop_box(session)
+	session.set_open_view(VIEW_DROP_BOX)
+	return true
+
+
+## "Open the parcel" in the drop box: its contents can now be seen there. Nothing is
+## read or looked at. The player stays at the drop box.
+func open_parcel(delivery_id: StringName) -> bool:
+	if not drop_box_view.is_open() or not session.open_parcel(delivery_id):
+		return false
+	drop_box_view.keep_place(drop_box_view.show_drop_box.bind(session))
+	var delivery := session.content.delivery(delivery_id)
+	var inside: PackedStringArray = []
+	for resource_id in session.package_contents(delivery):
+		inside.append(_title_of(resource_id))
+	drop_box_view.after_unpack("You opened it. Inside: %s." % ", ".join(inside))
+	return true
+
+
+## "Put in …" or "Take to desk" in the drop box: the thing leaves the box, once, for its
+## own home or for the desk (on top of everything); the player stays at the drop box,
+## told where it went. A letter stays unread, an object not looked at.
+func take_from_drop_box(resource_id: StringName, to_desk: bool) -> bool:
+	if not drop_box_view.is_open() or not session.take_from_drop_box(resource_id, to_desk):
+		return false
+	_render_room()
+	drop_box_view.keep_place(drop_box_view.show_drop_box.bind(session))
+	drop_box_view.after_unpack("%s is %s now." % [_title_of(resource_id),
+		"on your desk" if to_desk else _home_phrase(resource_id).trim_prefix("back ")])
 	return true
 
 
@@ -1551,6 +1627,8 @@ func _restore_open_view() -> void:
 			open_telephone()
 		VIEW_CABINET:
 			open_cabinet()
+		VIEW_DROP_BOX:
+			open_drop_box()
 		VIEW_DRAWERS:
 			open_desk_drawers()
 		VIEW_DRAWER:
@@ -1565,6 +1643,7 @@ func _restore_open_view() -> void:
 		inbox_view.close()
 		telephone_view.close()
 		cabinet_view.close()
+		drop_box_view.close()
 		inspection_view.close()
 		doorway_view.hide()
 		_leave_drawers()
@@ -1703,6 +1782,9 @@ func _render_desk() -> void:
 		object.normalized_position = session.workspace.desk_entry(book_id).position
 		object.apply_normalized_position()
 		object.move_to_front()
+		# In a pile only the top thing offers its buttons, and the pile's list.
+		var pile := session.pile_of(book_id)
+		object.set_pile_state(pile.find(book_id), pile.size())
 	# The placement bar stays above whatever is on the desk.
 	workspace.keep_placement_bar_on_top()
 	_render_surface()
@@ -1755,7 +1837,8 @@ func _render_markers() -> void:
 		var new := session.is_unread(artifact_id)
 		_artifact_objects[artifact_id].set_new(new)
 		# The cabinet speaks only for its own things; the desk front for the drawers'.
-		new_artifacts += 1 if new and session.home_storage(artifact_id) == ArtifactData.STORAGE_CABINET else 0
+		new_artifacts += 1 if new and session.home_storage(artifact_id) == ArtifactData.STORAGE_CABINET \
+			and not session.in_drop_box(artifact_id) else 0
 	specimen_cabinet.set_counts(session.stored_resources(ArtifactData.STORAGE_CABINET).size(), new_artifacts)
 	# Something found in a drawer, lying there unlooked-at; nothing before it is found.
 	var new_in_drawers := false
@@ -1764,6 +1847,16 @@ func _render_markers() -> void:
 			new_in_drawers = new_in_drawers or session.drawer_contents(drawer_id).any(session.is_unread)
 	desk_front.visible = session.has_desk()
 	desk_front.set_new(new_in_drawers)
+	# The drop box shows that post is waiting, and how much; never what.
+	var letters := 0
+	var parcels := 0
+	for delivery in session.drop_box_packages():
+		if delivery.is_parcel():
+			parcels += 1
+		else:
+			letters += 1
+	drop_box.visible = not session.content.deliveries().is_empty()
+	drop_box.set_waiting(letters, parcels)
 	# The ways to turn say which wall holds something new (never what).
 	var new_at := {}
 	for storage: String in OfficeRoom.STORAGE_VIEWS:
@@ -1788,7 +1881,11 @@ func _where_arrivals(items: Array[StringName]) -> PackedStringArray:
 	var letters := false
 	var books := false
 	var specimens := false
+	var posted := false
 	for item in items:
+		if session.in_drop_box(item):
+			posted = true
+			continue
 		var book := session.content.book(item)
 		if book:
 			letters = letters or book.is_correspondence()
@@ -1801,6 +1898,8 @@ func _where_arrivals(items: Array[StringName]) -> PackedStringArray:
 		lines.append("A new book is on the bookshelf, %s." % OfficeRoom.place_of(VIEW_SHELF))
 	if specimens:
 		lines.append("It has been put in the specimen cabinet %s." % OfficeRoom.place_of(VIEW_CABINET))
+	if posted:
+		lines.append("The post is in the drop box by the door.")
 	return lines
 
 
@@ -1816,8 +1915,71 @@ func _on_object_activated(object: DeskObject) -> void:
 ## A finished drag or a tap-to-place on the board: the object lies there, on top (and
 ## so it does in the seated view).
 func _on_object_moved(object: DeskObject) -> void:
+	var was_piled := session.is_piled(object.content_id)
 	session.move_on_desk(object.content_id, object.normalized_position)
-	_render_surface()
+	_render_desk()
+	_render_markers()
+	var pile := session.pile_of(object.content_id)
+	if pile.size() > 1:
+		board.set_status("%s is on a pile of %d." % [_title_of(object.content_id), pile.size()])
+	elif was_piled:
+		board.set_status("%s is off the pile." % _title_of(object.content_id))
+	else:
+		board.set_status("")
+	object.grab_focus(true)
+
+
+# --- Events: piles on the board (Build 014) ----------------------------------------
+
+## The pile button on a pile's top thing: the list of what is in the pile.
+func open_pile(resource_id: StringName) -> bool:
+	if not is_at_board() or is_modal_open() or not session.is_piled(resource_id):
+		return false
+	workspace.cancel_placement()
+	pile_panel.show_pile(session, session.pile_of(resource_id), _title_of)
+	return true
+
+
+func _on_pile_raise(resource_id: StringName) -> void:
+	if session.raise_in_pile(resource_id):
+		_render_desk()
+		_render_markers()
+		board.set_status("%s is on top of its pile." % _title_of(resource_id))
+	_refresh_pile_panel(resource_id)
+
+
+func _on_pile_take_off(resource_id: StringName) -> void:
+	var base := session.pile_of(resource_id)[0]
+	if session.take_off_pile(resource_id):
+		_render_desk()
+		_render_markers()
+		board.set_status("%s is beside the pile." % _title_of(resource_id))
+	_refresh_pile_panel(base if base != resource_id else session.pile_of(resource_id).back())
+
+
+func _refresh_pile_panel(member: StringName) -> void:
+	var others := session.pile_of(member)
+	if others.size() > 1:
+		pile_panel.show_pile(session, others, _title_of)
+	else:
+		pile_panel.close()
+
+
+## "Move the whole pile" in the pile's list: the next tap on the desk places it there.
+func _on_move_pile_requested(resource_id: StringName) -> void:
+	pile_panel.close(false)
+	var base := desk_object_for(session.pile_of(resource_id)[0])
+	if base:
+		workspace.begin_placement(base, true)
+
+
+## The pile's base was placed by a tap: the whole pile goes there, in order, aligned.
+func _on_pile_placed(object: DeskObject) -> void:
+	session.move_pile(object.content_id, object.normalized_position)
+	_render_desk()
+	_render_markers()
+	board.set_status("The pile is where you put it.")
+	desk_object_for(session.pile_of(object.content_id).back()).grab_focus(true)
 
 
 # --- Events: inspection -------------------------------------------------------------

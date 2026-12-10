@@ -179,9 +179,9 @@ func _test_save_version10() -> void:
 	session.turn_to(OfficeRoom.BOARD)
 	session.set_open_view(WorkspaceState.VIEW_BOOK, HANDLING)
 	var encoded := SaveCodec.encode(session)
-	t._check(SaveCodec.SAVE_VERSION == 10 and encoded["save_version"] == 10 and encoded["workspace"]["facing"] == "board"
+	t._check(SaveCodec.SAVE_VERSION >= 10 and encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["workspace"]["facing"] == "board"
 		and encoded["workspace"]["open_view"] == {"kind": "book", "id": String(HANDLING), "from": ""},
-		"version 10 records the working board as the facing, beside the book open there")
+		"version 10 and later record the working board as the facing, beside the book open there")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
 	t._check(decoded.is_ok() and decoded.migrated_from == 0 and decoded.workspace.facing == OfficeRoom.BOARD,
 		"it loads back at the board: %s" % "; ".join(decoded.errors))
@@ -224,7 +224,7 @@ func _test_migration_of_build011_saves() -> void:
 		if not decoded.is_ok():
 			continue
 		var session := GameSession.new(_library, decoded.progress, decoded.workspace)
-		var again := SaveCodec.encode(session)
+		var again: Dictionary = t.without_build014(SaveCodec.encode(session))
 		t._check(JSON.stringify(again["workspace"]["desk"]) == JSON.stringify(raw["workspace"]["desk"]),
 			"%s: the desk (what lies there, where, in what order) is exactly as saved" % path.get_file())
 		again["save_version"] = 9
@@ -290,7 +290,7 @@ func _test_invalid_saves() -> void:
 func _test_playtest_fixture() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYTEST))
 	var decoded := SaveCodec.decode(raw, _library) if raw is Dictionary else null
-	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the Build 012 playtest save is a valid version 10 save")
+	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 10, "the Build 012 playtest save is a valid version 10 save")
 	if decoded == null or not decoded.is_ok():
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)
@@ -808,15 +808,15 @@ func _test_build011_saves_in_office() -> void:
 	var office: HistorianOffice = await t._new_office(path)
 	t._check(office.save_notice_text().is_empty() and office.reader.is_open() and office.reader.close_button().text == "Back to desk"
 		and office.facing() == OfficeRoom.BOARD, "a Build 011 save reading from the desk reopens the book over the board, without a notice")
-	t._check(JSON.stringify(SaveCodec.encode(office.session)["workspace"]["desk"]) == JSON.stringify(raw["workspace"]["desk"]),
+	t._check(JSON.stringify(t.without_build014(SaveCodec.encode(office.session))["workspace"]["desk"]) == JSON.stringify(raw["workspace"]["desk"]),
 		"its desk is kept exactly: what lies there, where and in what order")
 	office.reader.close()
 	await t._frames(2)
 	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
 	t._check(office.is_at_board() and office.book_object_for(DAYBOOK).has_focus(), "closing it shows the board, the book in focus")
-	t._check(written is Dictionary and written["save_version"] == 10 and written["workspace"]["facing"] == "board"
-		and backup is Dictionary and backup["save_version"] == 9, "the first save writes version 10, keeping the Build 011 file as the backup")
+	t._check(written is Dictionary and written["save_version"] == SaveCodec.SAVE_VERSION and written["workspace"]["facing"] == "board"
+		and backup is Dictionary and backup["save_version"] == 9, "the first save writes the current version, keeping the Build 011 file as the backup")
 	await t._free(office)
 	_write(path, FileAccess.get_file_as_string(keys[1]))
 	DirAccess.remove_absolute(path.get_basename() + ".backup.json")

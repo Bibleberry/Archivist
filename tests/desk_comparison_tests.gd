@@ -157,7 +157,7 @@ func _test_where_comparison_opens() -> void:
 # --- Saves -----------------------------------------------------------------------------------
 
 func _test_settling_saves() -> void:
-	t._check(SaveCodec.SAVE_VERSION == 10, "the format is unchanged: still version 10")
+	t._check(SaveCodec.SAVE_VERSION == 11, "the comparison settling did not change the format (Build 014 adds version 11 for piles and post)")
 	var session := _playtest_session()
 	session.turn_to(OfficeRoom.BOARD)
 	session.compare_source(0, HANDLING)

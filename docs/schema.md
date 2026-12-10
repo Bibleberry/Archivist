@@ -452,3 +452,7 @@ As implemented (`engine/desk_loader.gd`; any other field is an error):
 - Opening an accessible drawer for the first time finds (makes available) every resource kept in it. Before that nothing in it is listed, offered for comparison or accepted as evidence. Finding is not collecting: nothing is added to an inquiry's findings. An empty drawer is valid.
 - The reachability check (§9.2) follows drawers: a drawer whose condition never holds, and any resource kept in it (or in a drawer with no `unlock`), is reported.
 - Keys, lock picking, hidden compartments and clue chains are not part of this format.
+
+## 12. Illustrated Interludes (`content/interludes/`, Build 018)
+
+Authored picture-and-text sequences shown outside ordinary play. The schema, validation rules and host contract are in [Illustrated Interludes](interludes.md). Interludes carry no effects or predicates: whatever requests one owns its consequences.

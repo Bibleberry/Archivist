@@ -21,8 +21,8 @@ extends RefCounted
 ##   visitor asked back (the loader requires every visitor to have a contact), so
 ##   neither step needs separate exploration.
 ##
-## Days beyond the largest authored min_day change nothing, so the day is capped
-## there and the exploration is finite. Story flags and the order of resolutions are
+## Days more than one beyond the largest authored min_day change nothing, so the
+## day is capped there and the exploration is finite. Story flags and the order of resolutions are
 ## part of each explored state, so legitimate alternative routes are found rather
 ## than assumed. A case is solvable only with resources available *before* it is
 ## resolved, so a case whose evidence arrives only through its own resolution (or
@@ -134,7 +134,9 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 			evening.phase = ProgressState.PHASE_NIGHT
 			_settle(library, evening)
 			next.append(evening)
-		elif state.day < horizon:
+		elif state.day <= horizon:
+			# One day past the last authored min_day: a daytime predicate that needs
+			# something from the last night can still hold the next morning.
 			var later := state.copy()
 			later.day += 1
 			later.phase = ProgressState.PHASE_DAY

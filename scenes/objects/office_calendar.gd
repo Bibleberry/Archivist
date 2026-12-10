@@ -34,7 +34,7 @@ func _ready() -> void:
 	for state in ["hover", "pressed", "hover_pressed"]:
 		add_theme_stylebox_override(state, hover)
 	_caption = Label.new()
-	_caption.text = "End the day"
+	_caption.text = "Close for the evening"
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.add_theme_font_size_override("font_size", 15)
@@ -49,6 +49,8 @@ func _ready() -> void:
 func set_day(new_day: int, night := false) -> void:
 	day = new_day
 	text = "Day %d" % day
+	if _caption:
+		_caption.text = "Begin the next day" if night else "Close for the evening"
 	if night:
 		accessibility_name = "Calendar: Day %d, evening. Press to begin Day %d when you are ready." % [day, day + 1]
 		tooltip_text = "Day %d, evening. Press to begin Day %d when you are ready." % [day, day + 1]

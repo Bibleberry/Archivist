@@ -17,7 +17,7 @@ extends Control
 ## - LAMPLIGHT: night. The room is darker and cooler at its edges, with a warm pool of
 ##   lamplight on the desk; the working board, under the lamp, is darkened least.
 ##
-## The room is darkened by multiplying (a CanvasItemMaterial in MUL blend), then the
+## The room is darkened by a translucent overlay (works in every renderer), then the
 ## lamp's pool is added on top.
 
 const DAYLIGHT := &"daylight"
@@ -25,15 +25,15 @@ const LATE_AFTERNOON := &"late_afternoon"
 const TWILIGHT := &"twilight"
 const LAMPLIGHT := &"lamplight"
 
-## Multiplied over the room for each look (white leaves it unchanged).
+## Laid over the room for each look (transparent leaves it unchanged).
 const SHADE := {
-	DAYLIGHT: Color(1, 1, 1),
-	LATE_AFTERNOON: Color(1.0, 0.95, 0.86),
-	TWILIGHT: Color(0.72, 0.66, 0.78),
-	LAMPLIGHT: Color(0.5, 0.48, 0.6),
+	DAYLIGHT: Color(0, 0, 0, 0),
+	LATE_AFTERNOON: Color(0.95, 0.6, 0.25, 0.1),
+	TWILIGHT: Color(0.22, 0.14, 0.36, 0.32),
+	LAMPLIGHT: Color(0.03, 0.04, 0.13, 0.5),
 }
 ## At the board the lamp is overhead: darkened only this much at night.
-const BOARD_SHADE := Color(0.86, 0.8, 0.72)
+const BOARD_SHADE := Color(0.1, 0.06, 0.02, 0.2)
 ## The warm pool of the desk lamp, added at night (alpha is its strength).
 const LAMP_GLOW := Color(1.0, 0.78, 0.45, 0.22)
 ## How long the twilight passage lasts (presentation only).
@@ -54,19 +54,16 @@ var _tween: Tween
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade = ColorRect.new()
 	_shade.name = "Shade"
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var multiply := CanvasItemMaterial.new()
-	multiply.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
-	_shade.material = multiply
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_shade)
 	_glow = Control.new()
 	_glow.name = "LampGlow"
 	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow.material = add
@@ -116,7 +113,7 @@ func finish() -> void:
 
 ## The colour currently multiplied over the room (for tests).
 func shade_color() -> Color:
-	return _shade.color if _shade else Color.WHITE
+	return _shade.color if _shade else Color(0, 0, 0, 0)
 
 
 func is_lamp_lit() -> bool:
@@ -126,7 +123,7 @@ func is_lamp_lit() -> bool:
 func _shade_for(target: StringName) -> Color:
 	if target == LAMPLIGHT and at_board:
 		return BOARD_SHADE
-	return SHADE.get(target, Color.WHITE)
+	return SHADE.get(target, Color(0, 0, 0, 0))
 
 
 func _apply(target: StringName) -> void:
@@ -143,7 +140,7 @@ func _draw_glow() -> void:
 	# concentric ellipses fading outwards (placeholder for painted light).
 	var centre := Vector2(size.x * 0.5, size.y * (0.62 if not at_board else 0.5))
 	var radius := Vector2(size.x * 0.55, size.y * 0.5)
-	var rings := 10
+	var rings := 28
 	for i in rings:
 		var f := 1.0 - float(i) / rings
 		var colour := LAMP_GLOW

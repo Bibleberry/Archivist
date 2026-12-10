@@ -157,6 +157,10 @@ Use Control containers and anchors for responsive text and interface elements; s
 - **Saves (version 11).** `progress.phase` is required (`"day"` or `"night"`). Loading refuses an unknown phase, and at night any visitor `at_door` or `seated` (visitors are received in daytime only). `SaveCodec.migrate_v10` is pure and deterministic: it sets version 11 and adds `"phase": "day"`, nothing else. The real Build 012 playtest save and every older fixture load through the chain.
 - **Reachability.** `ProgressionCheck` explores both phases: daytime → night (a checkpoint) → next day; resolutions only in daytime. A night-only event, and anything that depends on it, is reachable.
 
+### Sound (Build 021, issue #58)
+
+See [Audio system](audio.md). `AudioCatalog` (data, `content/audio/audio.json`) and `AudioMix` (deterministic decisions) are pure; `AudioDirector` (a node owned by its host, no singleton or event bus) makes Godot's players follow them on the buses Master, Music, Ambience and SFX. The office maps its light to an audio context (authored silent for now) and plays the knock through the SFX bus. Nothing audio is saved; settings (022) use `AudioDirector.apply_bus_volume/apply_bus_mute`.
+
 ### Cross-platform interaction
 
 - Use semantic actions (open, select, inspect, page, submit, cancel) for mouse and touch. Do not process touch plus an emulated mouse event twice.

@@ -7,6 +7,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Technical architecture](docs/architecture.md)
 - [Content schema](docs/schema.md)
 - [Collaboration and continuity](docs/continuity.md)
+- [Audio system](docs/audio.md)
 - [Demo inquiry: intended reasoning](docs/demo_inquiry.md) (contains the solution)
 - [Second demo inquiry: intended reasoning](docs/demo_inquiry_honest_measure.md) (contains the solution)
 - [Third demo inquiry, the Bible: intended reasoning and sources](docs/demo_inquiry_road_from_egypt.md) (contains the solution)
@@ -32,6 +33,7 @@ Command-line options (after `--`):
 | `--artifact=res://path/to/artifact.json` | Put a single artifact in the specimen cabinet (available whatever its file says), for checking its art and faces. Not saved unless `--save=` is also given. |
 | `--arrival-seconds=N` | A visitor's whole arrival, from their profile appearing at the window to their knock (default 7.5: a pass of up to 3.5 seconds, then 4 seconds). |
 | `--fast-arrivals` | The same, 2 seconds, for playtesting. |
+| `--mute-audio` | Start with all sound muted (Build 021). Visible cues are unaffected. |
 | `--reduced-motion` | No animated transitions: the twilight passes at once into lamplight, and turning in the room is instant. |
 
 Authored, public-safe demonstration content lives under `content/`. `content/library.json` lists the books, maps, photographs and objects, visitors, inquiries and events in the office. Every person, place, book and record in it is synthetic, except the Bible: the complete 1901 American Standard Version (see [The Bible text](#the-bible-text)). The history of the Herods is an invented handbook whose statements follow Josephus, with its sources listed in the developer notes.
@@ -98,6 +100,21 @@ The ordinary slot is `user://save_slot_1.json`. On Linux that is `~/.local/share
 Saves record the day, which deliveries have happened (so nothing arrives twice), what is on the desk and what is put away, which letters are unread, each inquiry's findings, the inquiry research is going to, which visitors are expected, at the door or seated, who you asked to come another time, whose contact details you have, and the view that was open (including an answered door). A visitor's walk past the window is not saved: after a restart it simply happens again, once. Saves from Build 003 and Build 004 load with everything they held: an open inquiry's visitor is at home with their contact known, so you can telephone them. Saves from Build 005 load too: a visitor who was seated is still in the chair, and one waiting at the door is met in the doorway when you answer it. Saves from Build 006 load with everything they held, and the Bible is on the shelf, unread, opening at Genesis 1; nothing is marked read or collected for you. Saves also record which Bible chapters you have read (a passage can be added only from a chapter you have opened), the passages in each inquiry's findings, and where the Bible was open. Since Build 008 they also record which faces of photographs and objects you have looked at, the faces in each inquiry's findings, and for each object the face last shown and how each face was enlarged. Saves from Build 007 load with everything they held; the photograph and the new handbook simply appear (in the cabinet and on the shelf), not looked at, and the parcel comes by the morning post on day 5 (at once, if the save is already past it). Since Build 009 they also record the last pair compared (each side's source, its place in it, and how a photograph or object was enlarged there) and, while the comparison is open, where closing it returns; a restart reopens it. Saves from Build 008 load with everything they held and nothing compared. Since Build 011 they also record which way you face (your chair or one of the three walls); a restart puts you there, inside whatever was open. Since Build 012 that can be the working board; a book or object opened from the desk is open over the board. Saves from Build 011 load with the desk exactly as it was (what lies there, where, in what order); one that was reading from the desk reopens over the board. Since the Build 012 correction a comparison holds only what lies on the desk, without a new save version: a save that was comparing from a wall, the notebook, the map or the former reading stand reopens what the comparison would have returned to, and a side that showed something not on the desk offers the choice again; findings and everything read are kept. Saves from Build 010 load facing the wall where their open view belongs (reading at the shelf: the left wall), or the chair; nothing is found, read or moved for you. The first new save writes the new format and keeps the older file as the backup. A build never overwrites a save from a newer version.
 
 If the save cannot be read, the office restores the backup and says so. If neither file can be used, or the save comes from a newer version or different content, nothing is changed: you choose **Play without saving** (the files stay exactly as they are) or **Start over** (the old files are moved aside, not deleted). If any old file cannot be moved aside, Start over saves nothing, puts back what it moved, and tells you where every file is; you can try again or play without saving. The bottom bar reports when saving is off or a save failed.
+
+### Listening to the audio system (Build 021)
+
+A short human acceptance path (about ten minutes, with headphones or speakers). The sounds are placeholder test signals, not the game's sound; judge the behaviour, not the material. Nothing is saved.
+
+1. Run `godot --headless --path . --import` once after pulling (new audio files), then `godot --path . res://scenes/audio/audio_workshop.tscn`.
+2. **Contexts and crossfades.** Press *office_day*: a steady chord and soft room tone fade in. Press *Day → late → night*: every 6 s the chord crossfades to another without a gap or click, while the room tone carries on unchanged. Listen across a loop point (6 s): no click.
+3. **Silence.** Press *silence*: both fade out to nothing. Press *study_quiet*: room tone alone.
+4. **Special event and return.** From *elsewhere* (different chord and breathier ambience) press *Begin special event*: a chime, a new pulse replaces the music and the ambience stops. *Return from special event*: back to *elsewhere*. The caption log shows the event.
+5. **Effects and overlap.** Press each effect (page turn, drawer, door, paper, ring, knock). *Page turn ×5 at once*: heard once. *Everything at once*: no distortion pile-up; the ring is heard and the music dips while it rings and the event sounds, then comes back.
+6. **Levels and mute.** Move each slider and toggle each mute: Music, Ambience and SFX change independently; Master changes everything.
+7. **Suspend/resume.** *Suspend*: all sound holds; press an effect (nothing, but a ring or event still appears in the captions); *Resume*: the music continues from where it was.
+8. **Ordinary play.** `godot --path . -- --no-save --fast-arrivals`: the office is quiet as before; when a visitor knocks the knock sounds once and the door shows it, as before. With `-- --no-save --fast-arrivals --mute-audio` the door still shows the knock, silently.
+
+The headless tests run on Godot's dummy audio driver: they verify state and commands, not audible fidelity. Listening on the target machine (BigMac) and on real devices remains human acceptance.
 
 ### Playtesting the day and the night (Build 013)
 

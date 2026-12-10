@@ -117,12 +117,22 @@ extends Control
 ##                                          profile appearing at the window to the
 ##                                          knock (default 7.5: pass, then 4 s)
 ##   --fast-arrivals                        the same, 2 seconds (for playtesting)
+##   --mute-audio                           start with all sound muted (Build 021)
 
 ## Emitted when the player inspects a map location. This is not a findings answer.
 signal location_selected(map_id: StringName, pin_id: StringName)
 
 const DEFAULT_LIBRARY_PATH := "res://content/library.json"
 const DEFAULT_SAVE_PATH := "user://save_slot_1.json"
+const AUDIO_CATALOG_PATH := "res://content/audio/audio.json"
+const AUDIO_KNOCK := &"sfx_knock"
+## The office's audio context for each look of the room (authored in the catalog;
+## silent for now). The twilight passage keeps the context it is passing into.
+const AUDIO_CONTEXT_FOR_LOOK := {
+	OfficeLight.DAYLIGHT: &"office_day",
+	OfficeLight.LATE_AFTERNOON: &"office_late_afternoon",
+	OfficeLight.LAMPLIGHT: &"office_night",
+}
 const BOOK_OBJECT_SCENE := preload("res://scenes/objects/book_object.tscn")
 const SCRIPTURE_READER_SCRIPT := preload("res://scenes/workspace/scripture_reader.gd")
 const INSPECTION_VIEW_SCRIPT := preload("res://scenes/workspace/inspection_view.gd")
@@ -190,7 +200,9 @@ var inspection_view: InspectionView
 var _inspection_from: StringName = VIEW_NONE
 ## Where the open notebook returns to (VIEW_NONE or VIEW_VISITOR).
 var _notebook_from: StringName = VIEW_NONE
-var _knock_player: AudioStreamPlayer
+## The office's sound (Build 021): its context follows the light; the knock is its
+## one production cue so far.
+var audio: AudioDirector
 var _pending_notice: Callable
 var _notice_actions: Array[Callable] = [Callable(), Callable()]
 ## Old save files that "Start over" has moved to a set-aside path in this session.
@@ -392,11 +404,9 @@ func _ready() -> void:
 	_dismiss_button.pressed.connect(_dismiss_diagnostics)
 	for i in _save_notice_buttons.size():
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
-	_knock_player = AudioStreamPlayer.new()
-	_knock_player.name = "KnockSound"
-	_knock_player.stream = KnockSound.stream()
-	_knock_player.volume_db = -4.0
-	add_child(_knock_player)
+	audio = AudioDirector.new(_load_audio_catalog())
+	audio.name = "AudioDirector"
+	add_child(audio)
 
 	_library = _load_library()
 	var clean_start := _start_session(_library)
@@ -2116,9 +2126,8 @@ func _on_scripture_closed() -> void:
 ## A visitor knocked: the door shows it until answered, with a brief pulse and sound.
 func _on_knocked(_case_id: StringName) -> void:
 	_refresh_inquiry_ui()
-	door.knock()
-	if _knock_player.is_inside_tree():
-		_knock_player.play()
+	door.knock()  # the visible equivalent, whether or not anything is heard
+	audio.play_cue(AUDIO_KNOCK)
 
 
 ## What a visitor says on the threshold: their authored greeting on a first visit, or
@@ -2434,6 +2443,15 @@ func _on_notebook_closed() -> void:
 
 # --- Days -------------------------------------------------------------------------
 
+## The office's audio catalog. One that cannot be used leaves the office silent (its
+## problems are printed); it never stops the game.
+func _load_audio_catalog() -> AudioCatalog.Result:
+	var catalog := AudioCatalog.load_file(AUDIO_CATALOG_PATH, SynthSounds.names())
+	for problem in catalog.errors + catalog.warnings:
+		push_warning(problem)
+	return catalog if catalog.is_ok() else AudioCatalog.empty()
+
+
 ## The light of the room and the sky in the window follow the session: lamplight at
 ## night, a late-afternoon cast once nobody is left to come, daylight otherwise. A
 ## twilight passage under way finishes by itself.
@@ -2447,6 +2465,8 @@ func _render_light() -> void:
 		look = OfficeLight.LATE_AFTERNOON
 	office_light.show_look(look, facing() == OfficeRoom.BOARD)
 	office_window.set_light(look)
+	if audio:
+		audio.set_context(AUDIO_CONTEXT_FOR_LOOK.get(look, AUDIO_CONTEXT_FOR_LOOK[OfficeLight.DAYLIGHT]))
 
 
 ## The light the room shows now (an OfficeLight look).

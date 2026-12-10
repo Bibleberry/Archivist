@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "_comment": "The game's audio cues and contexts (Build 021). Every sound referenced here is an engineering placeholder (see assets/audio/README.md); the production office contexts are authored as silence until the music is decided. Schema: docs/audio.md.",
+  "cues": [
+    {"id": "sfx_knock", "kind": "sfx", "source": "synth:knock", "volume_db": -4.0, "cooldown": 0.5, "max_voices": 1, "priority": 5},
+    {"id": "sfx_page_turn", "kind": "sfx", "source": "res://assets/audio/placeholder/page_turn.wav", "volume_db": -8.0, "cooldown": 0.12, "max_voices": 2, "priority": 1},
+    {"id": "sfx_drawer", "kind": "sfx", "source": "res://assets/audio/placeholder/drawer.wav", "volume_db": -6.0, "cooldown": 0.3, "max_voices": 1, "priority": 2},
+    {"id": "sfx_door", "kind": "sfx", "source": "res://assets/audio/placeholder/door.wav", "volume_db": -5.0, "cooldown": 0.5, "max_voices": 1, "priority": 3},
+    {"id": "sfx_paper", "kind": "sfx", "source": "res://assets/audio/placeholder/paper.wav", "volume_db": -8.0, "cooldown": 0.1, "max_voices": 3, "priority": 1},
+    {"id": "sfx_telephone_ring", "kind": "sfx", "source": "res://assets/audio/placeholder/telephone_ring.wav", "volume_db": -9.0, "cooldown": 3.0, "max_voices": 1, "priority": 6, "duck_db": -6.0, "caption": "The telephone is ringing."},
+    {"id": "event_demo_marker", "kind": "event", "source": "res://assets/audio/placeholder/event_chime.wav", "volume_db": -6.0, "cooldown": 5.0, "max_voices": 1, "priority": 9, "duck_db": -12.0, "caption": "Something significant has happened."},
+    {"id": "music_test_title", "kind": "music", "source": "res://assets/audio/placeholder/music_test_title.wav", "volume_db": -10.0},
+    {"id": "music_test_day", "kind": "music", "source": "res://assets/audio/placeholder/music_test_day.wav", "volume_db": -12.0},
+    {"id": "music_test_late", "kind": "music", "source": "res://assets/audio/placeholder/music_test_late.wav", "volume_db": -12.0},
+    {"id": "music_test_night", "kind": "music", "source": "res://assets/audio/placeholder/music_test_night.wav", "volume_db": -12.0},
+    {"id": "music_test_elsewhere", "kind": "music", "source": "res://assets/audio/placeholder/music_test_elsewhere.wav", "volume_db": -12.0},
+    {"id": "music_test_event", "kind": "music", "source": "res://assets/audio/placeholder/music_test_event.wav", "volume_db": -10.0},
+    {"id": "ambience_test_room", "kind": "ambience", "source": "res://assets/audio/placeholder/ambience_test_room.wav", "volume_db": -14.0},
+    {"id": "ambience_test_outdoors", "kind": "ambience", "source": "res://assets/audio/placeholder/ambience_test_outdoors.wav", "volume_db": -12.0}
+  ],
+  "contexts": [
+    {"id": "office_day", "music": "", "ambience": "", "fade": 3.0, "description": "The office in daytime. Authored silence until the music is decided."},
+    {"id": "office_late_afternoon", "music": "", "ambience": "", "fade": 4.0, "description": "Daytime with nobody left to come. Authored silence."},
+    {"id": "office_night", "music": "", "ambience": "", "fade": 4.0, "description": "The office at night, by lamplight. Authored silence."},
+    {"id": "workshop_silence", "music": "", "ambience": "", "fade": 3.0, "description": "Workshop: an intentional quiet interval."},
+    {"id": "workshop_title", "music": "music_test_title", "ambience": "", "fade": 2.0, "description": "Workshop stand-in for the title screen (Build 017)."},
+    {"id": "workshop_office_day", "music": "music_test_day", "ambience": "ambience_test_room", "fade": 3.0, "description": "Workshop: the office in daytime."},
+    {"id": "workshop_office_late", "music": "music_test_late", "ambience": "ambience_test_room", "fade": 4.0, "description": "Workshop: late afternoon."},
+    {"id": "workshop_office_night", "music": "music_test_night", "ambience": "ambience_test_room", "fade": 4.0, "description": "Workshop: night."},
+    {"id": "workshop_study_quiet", "music": "", "ambience": "ambience_test_room", "fade": 5.0, "description": "Workshop: long quiet study, room tone only."},
+    {"id": "workshop_elsewhere", "music": "music_test_elsewhere", "ambience": "ambience_test_outdoors", "fade": 2.5, "description": "Workshop stand-in for another place (travel, Build 016)."},
+    {"id": "workshop_special_event", "music": "music_test_event", "ambience": "", "fade": 1.0, "description": "Workshop: a special-event overlay, returned from afterwards."}
+  ]
+}

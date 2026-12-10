@@ -21,6 +21,8 @@ Godot 4.7.2 (stable), typed GDScript. The project opens and runs at the reposito
 - Object and plate artwork: the SVG sources in `assets/artifacts/source/` and `assets/illustrations/source/` are rendered to the committed images by `godot --headless --path . --script res://tools/render_artwork.gd` (then `--import`). Only needed after editing a source; see the `README.md` in each asset folder for rights.
 - Headless checks: `godot --headless --path . --script res://tests/run_tests.gd` (exit code 0 on success). The tests write only under `user://test_runs/`, delete it afterwards, and fail if the ordinary save slot changed.
 
+- Production laboratories live in `labs/` as separate Godot projects that the game never imports (`labs/.gdignore`). [Lab 001, The Painted World](labs/painted_world/README.md): `godot --path labs/painted_world`.
+
 Command-line options (after `--`):
 
 | Option | Effect |

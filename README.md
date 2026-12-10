@@ -7,6 +7,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Technical architecture](docs/architecture.md)
 - [Content schema](docs/schema.md)
 - [Collaboration and continuity](docs/continuity.md)
+- [Chapters and story occurrences (Build 015 workshop prototype)](docs/story_workshop.md)
 - [Demo inquiry: intended reasoning](docs/demo_inquiry.md) (contains the solution)
 - [Second demo inquiry: intended reasoning](docs/demo_inquiry_honest_measure.md) (contains the solution)
 - [Third demo inquiry, the Bible: intended reasoning and sources](docs/demo_inquiry_road_from_egypt.md) (contains the solution)
@@ -20,6 +21,8 @@ Godot 4.7.2 (stable), typed GDScript. The project opens and runs at the reposito
 - First run after cloning: `godot --headless --path . --import` (imports the map and object artwork and registers script classes).
 - Object and plate artwork: the SVG sources in `assets/artifacts/source/` and `assets/illustrations/source/` are rendered to the committed images by `godot --headless --path . --script res://tools/render_artwork.gd` (then `--import`). Only needed after editing a source; see the `README.md` in each asset folder for rights.
 - Headless checks: `godot --headless --path . --script res://tests/run_tests.gd` (exit code 0 on success). The tests write only under `user://test_runs/`, delete it afterwards, and fail if the ordinary save slot changed.
+
+- Chapter and story event workshop (Build 015, standalone): `godot --path . res://scenes/story_demo/story_workshop.tscn` (own save under `user://story_workshop/`; see [docs/story_workshop.md](docs/story_workshop.md)).
 
 Command-line options (after `--`):
 

@@ -99,6 +99,8 @@ func _run() -> void:
 	await desk_comparison.run()
 	var day_night := DayNightTests.new(self)
 	await day_night.run()
+	var title := TitleTests.new(self)
+	await title.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)

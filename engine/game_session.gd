@@ -337,10 +337,19 @@ func move_on_desk(resource_id: StringName, at: Vector2) -> bool:
 
 ## Re-aligns every pile from its base (positions are the stacking rule's, so a record
 ## whose stacked positions drifted, or were written by hand, is made exact).
+## A stacked place within the save's rounding (4 decimals) of its rule place is kept as
+## stored, so loading a save changes nothing; one that drifted further is aligned again.
 func _settle_piles() -> void:
 	for entry in workspace.desk:
-		if entry.on_desk and entry.under == &"" and _above(entry) != null:
-			_relevel(entry)
+		if not (entry.on_desk and entry.under == &"" and _above(entry) != null):
+			continue
+		var pile := _pile_entries(entry.resource_id)
+		for level in range(1, pile.size()):
+			var exact := DeskStacking.level_position(entry.resource_id, entry.position, level, pile[level].resource_id, content)
+			var drift := (pile[level].position - exact).abs()
+			if maxf(drift.x, drift.y) > 0.001:
+				pile[level].position = exact
+
 
 ## The top of the pile that a resource dropped at `at` would snap onto, or &"" when it
 ## would lie free there (see DeskStacking). The resource itself, and anything resting on
@@ -440,6 +449,8 @@ func raise_in_pile(resource_id: StringName) -> bool:
 	var pile := _pile_entries(resource_id)
 	if pile.back().resource_id == resource_id:
 		return true
+	if not can_raise(resource_id):
+		return false
 	var entry := workspace.desk_entry(resource_id)
 	_detach(entry)
 	workspace.desk.erase(entry)
@@ -447,6 +458,16 @@ func raise_in_pile(resource_id: StringName) -> bool:
 	_rest_on(entry, remaining.back().resource_id)
 	changed.emit()
 	return true
+
+
+## Whether "To the top" may put this member on top of its pile: it must be allowed to
+## rest on the current top (a book never goes onto a letter or photograph).
+func can_raise(resource_id: StringName) -> bool:
+	if not is_piled(resource_id):
+		return false
+	var top: StringName = pile_of(resource_id).back()
+	return top == resource_id or DeskStacking.may_rest_on(DeskStacking.kind_of(resource_id, content),
+		DeskStacking.kind_of(top, content))
 
 
 ## Moves a whole pile (the one this resource is in) so that its base lies at `at`; its

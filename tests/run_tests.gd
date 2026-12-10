@@ -96,6 +96,8 @@ func _run() -> void:
 	await working.run()
 	var desk_comparison := DeskComparisonTests.new(self)
 	await desk_comparison.run()
+	var archive014 := WorkingArchiveTests.new(self)
+	await archive014.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)

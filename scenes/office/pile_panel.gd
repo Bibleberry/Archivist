@@ -97,7 +97,7 @@ func show_pile(session: GameSession, members: Array[StringName], title_of: Calla
 		var open := _button(row, "Open", 110.0, "Open %s" % title)
 		open.pressed.connect(open_requested.emit.bind(resource_id))
 		var raise := _button(row, "To the top", 150.0, "Put %s on top of the pile" % title)
-		raise.disabled = i == members.size() - 1
+		raise.disabled = i == members.size() - 1 or not session.can_raise(resource_id)
 		raise.pressed.connect(raise_requested.emit.bind(resource_id))
 		var off := _button(row, "Take off", 140.0, "Take %s off the pile, beside it" % title)
 		off.pressed.connect(take_off_requested.emit.bind(resource_id))

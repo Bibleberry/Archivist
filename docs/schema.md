@@ -376,6 +376,25 @@ The referenced letter must exist in a real package. Both case success and delive
 }
 ```
 
+### 8.x Deliveries (Build 014)
+
+An event may declare `deliveries`: the packages its unlocks arrive in, by the drop box on the office door. Delivering or opening a package is not reading, finding or collecting anything.
+
+```json
+"deliveries": [
+  {"id": "delivery_demo_token_parcel", "kind": "parcel",
+   "label": "A small parcel in brown paper, tied with string",
+   "contents": ["artifact_demo_wooden_token"]}
+]
+```
+
+- `id`: `delivery_` prefix, unique in the library.
+- `kind`: `letter` (exactly one item, a correspondence book; nothing to open) or `parcel` (one or more items, hidden until opened).
+- `label`: non-empty, shown on the drop box close-up.
+- `contents`: book or artifact IDs from the same event's `effects.unlock_items`, not available by default, in no other package.
+
+A packaged thing is in the drop box from the event until the player takes it out, to its home (tray, cabinet or shelf) or to the desk, once. Unlocks not in any package arrive as before. Content with no `deliveries` behaves exactly as in earlier builds.
+
 ## 9. Workshop: Automated and Editorial Validation
 
 Introduce validation alongside the implemented content surface, not as a separate upfront software project.

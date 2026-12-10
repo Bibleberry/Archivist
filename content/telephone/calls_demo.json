@@ -1,0 +1,395 @@
+{
+  "schema_version": 1,
+  "id": "calls_demo_prototype",
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "note": "Build 019 telephone prototype. Every party, number and line is invented for the demonstration; nothing here bears on any inquiry's solution."
+  },
+  "parties": [
+    {
+      "id": "party_demo_record_office",
+      "name": "Mr Sutton",
+      "role": "Clerk at the county record office",
+      "unidentified": "A man's voice",
+      "via": "The county record office",
+      "number": "Market Town 40"
+    },
+    {
+      "id": "party_demo_school_house",
+      "name": "Mrs Pell",
+      "role": "Caretaker at the school house",
+      "unidentified": "A woman's voice",
+      "via": "The school house by the lake",
+      "number": "Lakeside 47"
+    },
+    {
+      "id": "party_demo_edith",
+      "character_id": "char_demo_edith_carrow",
+      "unidentified": "A woman's voice, rather faint"
+    },
+    {
+      "id": "party_demo_exchange",
+      "name": "The operator",
+      "role": "The telephone exchange",
+      "unidentified": "The operator",
+      "known_from_start": true
+    }
+  ],
+  "calls": [
+    {
+      "id": "call_demo_record_office",
+      "direction": "incoming",
+      "party": "party_demo_record_office",
+      "phase": "day",
+      "rings": 8,
+      "beats": [
+        {
+          "id": "connect",
+          "speaker": "operator",
+          "text": "Your call. Go ahead, caller."
+        },
+        {
+          "id": "ask",
+          "speaker": "party",
+          "text": "Hello? Is that the professor's office, up at the college?"
+        },
+        {
+          "id": "reply",
+          "speaker": "you",
+          "choices": [
+            {
+              "text": "Speaking. Who is calling, please?",
+              "next": "name"
+            },
+            {
+              "text": "It is. How can I help?",
+              "next": "name"
+            }
+          ]
+        },
+        {
+          "id": "name",
+          "speaker": "party",
+          "text": "Sutton here, at the county record office. You won't know me; I keep the ledgers in the basement.",
+          "reveal": true
+        },
+        {
+          "id": "news",
+          "speaker": "party",
+          "text": "The ferry toll books for the eighteen-eighties have come back from the binder this morning. I was told you might want to hear of it."
+        },
+        {
+          "id": "question",
+          "speaker": "you",
+          "choices": [
+            {
+              "text": "Can they be consulted?",
+              "next": "consult"
+            },
+            {
+              "text": "Thank you, that's all I need.",
+              "next": "close"
+            }
+          ]
+        },
+        {
+          "id": "consult",
+          "speaker": "party",
+          "text": "In the reading room, any weekday before four. Or ring Market Town 40 and I'll read an entry out to you, if it's only one or two.",
+          "effects": [
+            {
+              "type": "note",
+              "id": "note_demo_record_office",
+              "text": "County record office (Market Town 40, Mr Sutton): ferry toll books for the 1880s back from the binder. Reading room weekdays before four; he will read out an entry by telephone."
+            },
+            {
+              "type": "offer_outgoing",
+              "call": "call_demo_ring_record_office"
+            }
+          ]
+        },
+        {
+          "id": "close",
+          "speaker": "party",
+          "text": "Very good. I'll let you get on. Good day to you.",
+          "end": "completed",
+          "effects": [
+            {
+              "type": "offer_outgoing",
+              "call": "call_demo_ring_record_office"
+            }
+          ]
+        }
+      ],
+      "on_missed": {
+        "note": "The telephone rang for some time this morning and stopped before it was answered. The exchange may know who it was.",
+        "offer_outgoing": "call_demo_ask_exchange"
+      }
+    },
+    {
+      "id": "call_demo_ask_exchange",
+      "direction": "outgoing",
+      "party": "party_demo_exchange",
+      "label": "Ask the exchange who rang this morning",
+      "beats": [
+        {
+          "id": "number",
+          "speaker": "operator",
+          "text": "Number, please?"
+        },
+        {
+          "id": "ask",
+          "speaker": "you",
+          "text": "The telephone rang here a little while ago and I missed it. Can you tell me who it was?"
+        },
+        {
+          "id": "look",
+          "speaker": "operator",
+          "text": "One moment, please. … That was Market Town 40, the county record office. Shall I put you through?"
+        },
+        {
+          "id": "choice",
+          "speaker": "you",
+          "choices": [
+            {
+              "text": "Not just now, thank you.",
+              "next": "done"
+            },
+            {
+              "text": "Yes, please.",
+              "next": "through"
+            }
+          ]
+        },
+        {
+          "id": "through",
+          "speaker": "operator",
+          "text": "Trying them for you. … I'm sorry, Market Town 40 is engaged. You might try them again in a little while.",
+          "end": "completed",
+          "effects": [
+            {
+              "type": "note",
+              "id": "note_demo_exchange_trace",
+              "text": "The missed call this morning was from Market Town 40, the county record office."
+            },
+            {
+              "type": "offer_outgoing",
+              "call": "call_demo_ring_record_office"
+            }
+          ]
+        },
+        {
+          "id": "done",
+          "speaker": "operator",
+          "text": "Very good. Market Town 40, should you want them.",
+          "end": "completed",
+          "effects": [
+            {
+              "type": "note",
+              "id": "note_demo_exchange_trace",
+              "text": "The missed call this morning was from Market Town 40, the county record office."
+            },
+            {
+              "type": "offer_outgoing",
+              "call": "call_demo_ring_record_office"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "call_demo_ring_record_office",
+      "direction": "outgoing",
+      "party": "party_demo_record_office",
+      "label": "Telephone the county record office",
+      "beats": [
+        {
+          "id": "number",
+          "speaker": "operator",
+          "text": "Number, please?"
+        },
+        {
+          "id": "ask",
+          "speaker": "you",
+          "text": "Market Town 40, please."
+        },
+        {
+          "id": "ringing",
+          "speaker": "operator",
+          "text": "Trying to connect you.",
+          "ringback": true
+        },
+        {
+          "id": "answer",
+          "speaker": "party",
+          "text": "Record office, Sutton speaking.",
+          "reveal": true
+        },
+        {
+          "id": "you",
+          "speaker": "you",
+          "text": "This is the professor's office at the college. I heard the toll books are back."
+        },
+        {
+          "id": "facts",
+          "speaker": "party",
+          "text": "They are. The reading room is open weekdays before four; if it's only an entry or two, ring me and I'll read it out.",
+          "end": "completed",
+          "effects": [
+            {
+              "type": "note",
+              "id": "note_demo_record_office",
+              "text": "County record office (Market Town 40, Mr Sutton): ferry toll books for the 1880s back from the binder. Reading room weekdays before four; he will read out an entry by telephone."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "call_demo_ring_school_house",
+      "direction": "outgoing",
+      "party": "party_demo_school_house",
+      "label": "Telephone the school house by the lake",
+      "requires_contact": "char_demo_edith_carrow",
+      "beats": [
+        {
+          "id": "number",
+          "speaker": "operator",
+          "text": "Number, please?"
+        },
+        {
+          "id": "ask",
+          "speaker": "you",
+          "text": "Lakeside 47, please."
+        },
+        {
+          "id": "ringing",
+          "speaker": "operator",
+          "text": "Trying to connect you.",
+          "ringback": true
+        },
+        {
+          "id": "answer",
+          "speaker": "party",
+          "text": "School house. Miss Carrow is with the children just now; can I take a message?"
+        },
+        {
+          "id": "who",
+          "speaker": "you",
+          "text": "Who am I speaking to?"
+        },
+        {
+          "id": "name",
+          "speaker": "party",
+          "text": "Mrs Pell. I do the stoves and the floors.",
+          "reveal": true
+        },
+        {
+          "id": "message",
+          "speaker": "you",
+          "choices": [
+            {
+              "text": "Ask Miss Carrow to come up to the office about Kell's Crossing.",
+              "next": "arrange"
+            },
+            {
+              "text": "No message, thank you. I'll ring another time.",
+              "next": "no_message"
+            }
+          ]
+        },
+        {
+          "id": "arrange",
+          "speaker": "party",
+          "text": "I'll tell her the minute the bell goes.",
+          "end": "completed",
+          "effects": [
+            {
+              "type": "request_visit",
+              "id": "visit_demo_school_house",
+              "case": "case_demo_kells_crossing"
+            }
+          ]
+        },
+        {
+          "id": "no_message",
+          "speaker": "party",
+          "text": "Right you are. Good day.",
+          "end": "completed"
+        }
+      ]
+    },
+    {
+      "id": "call_demo_late_call",
+      "direction": "incoming",
+      "party": "party_demo_edith",
+      "phase": "night",
+      "rings": 6,
+      "beats": [
+        {
+          "id": "connect",
+          "speaker": "operator",
+          "text": "Caller on the line for you. Go ahead, please."
+        },
+        {
+          "id": "faint",
+          "speaker": "party",
+          "text": "Hello? I'm so sorry to ring at this hour. Is that the office?"
+        },
+        {
+          "id": "reply",
+          "speaker": "you",
+          "text": "It is. Who's speaking?"
+        },
+        {
+          "id": "name",
+          "speaker": "party",
+          "text": "It's Edith Carrow, from the school by the lake. I saw your lamp from the road and hoped you were still working.",
+          "reveal": true
+        },
+        {
+          "id": "ask",
+          "speaker": "party",
+          "text": "I've been thinking about my question all evening. Might I come up in the morning, before lessons?"
+        },
+        {
+          "id": "choice",
+          "speaker": "you",
+          "choices": [
+            {
+              "text": "Yes, come in the morning.",
+              "next": "yes"
+            },
+            {
+              "text": "Not yet. I'll telephone when I'm ready.",
+              "next": "not_yet"
+            }
+          ]
+        },
+        {
+          "id": "yes",
+          "speaker": "party",
+          "text": "Thank you. I'll be there first thing. Good night.",
+          "end": "completed",
+          "effects": [
+            {
+              "type": "request_visit",
+              "id": "visit_demo_late_call",
+              "case": "case_demo_kells_crossing"
+            }
+          ]
+        },
+        {
+          "id": "not_yet",
+          "speaker": "party",
+          "text": "Of course. I'll wait to hear from you. Good night.",
+          "end": "completed"
+        }
+      ],
+      "on_missed": {
+        "note": "The telephone rang late tonight and stopped before it was answered. Anyone who left word can still be telephoned from the directory."
+      }
+    }
+  ]
+}

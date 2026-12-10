@@ -164,6 +164,10 @@ static var ordinary_slot_allowed := true
 @export var save_path := DEFAULT_SAVE_PATH
 
 var session: GameSession
+## Build 019 (telephone prototype): () -> bool, true while something drawn over the
+## office (a telephone conversation) holds the player. Counts as a modal view: nothing
+## beneath opens, turns or arrives meanwhile. Unset in the ordinary game.
+var overlay_open: Callable
 var autosaver: Autosaver
 ## Null when this session is not saved.
 var save_store: SaveStore
@@ -475,11 +479,19 @@ func selected_location() -> Dictionary:
 
 
 func is_modal_open() -> bool:
-	return reader.is_open() or scripture_reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
+	return (overlay_open.is_valid() and overlay_open.call()) or reader.is_open() or scripture_reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
 		or cabinet_view.is_open() or inspection_view.is_open() or comparison_view.is_open() \
 		or drawers_view.is_open() or drawer_view.is_open() \
 		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible
+
+
+## Build 019 (telephone prototype): whether a ringing call must wait. A call rings over
+## any reader, close-up or the board, but not during a consultation, at the doorway,
+## during a fade, or over a notice the player must read (docs/telephone.md).
+func is_call_presentation_blocked() -> bool:
+	return session == null or visitor_view.is_open() or doorway_view.is_open() or is_transitioning() \
+		or _diagnostics.visible or _save_notice.visible
 
 
 ## A fade between the doorway, the seated visitor and the empty chair is under way.

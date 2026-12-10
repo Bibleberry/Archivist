@@ -20,8 +20,15 @@ extends OfficeSheet
 ## inquiries"; everyone else who left word follows under "Other contacts" (questions
 ## not yet heard, resolved inquiries). Within each group the order is the order they
 ## left word in (GameSession.contacts_by_priority).
+##
+## Telephone conversations (Build 019 prototype): when a host supplies `extras`, the
+## directory also lists the calls that can be placed ("Place a call", each with the
+## number to ask the operator for) and the notes taken on the telephone pad. Placing a
+## call is a request (`call_requested`); the conversation itself is the call layer's.
+## Without `extras` the directory is exactly as before.
 
 signal return_requested(case_id: StringName)
+signal call_requested(call_id: StringName)
 
 const EMPTY_TEXT := "No one has left word of how to reach them yet. Visitors leave their details when you take on their inquiries, or when you ask them to come another time."
 const ACTIVE_HEADING := "Open inquiries"
@@ -30,6 +37,9 @@ const OTHERS_HEADING := "Other contacts"
 var _request_buttons: Dictionary[StringName, Button] = {}
 var _portraits: Dictionary[StringName, CharacterPortrait] = {}
 var _confirmation: Label
+## () -> Dictionary {"calls": [{id, label, detail}], "notes": PackedStringArray}; optional.
+var extras: Callable
+var _call_buttons: Dictionary[StringName, Button] = {}
 
 
 func show_directory(session: GameSession, confirmation := "") -> void:
@@ -81,7 +91,41 @@ func show_directory(session: GameSession, confirmation := "") -> void:
 			if button and first == null:
 				first = button
 		body.add_child(HSeparator.new())
-	_focus_default(first)
+	var placed := _show_extras()
+	_focus_default(first if first else placed)
+
+
+## The calls that can be placed, and the telephone pad (Build 019). Returns the first
+## call button, if any.
+func _show_extras() -> Button:
+	_call_buttons.clear()
+	if not extras.is_valid():
+		return null
+	var data: Dictionary = extras.call()
+	var first: Button = null
+	var placeable: Array = data.get("calls", [])
+	if not placeable.is_empty():
+		_label(body, "Place a call", 22, Color(0.2, 0.3, 0.24))
+		for entry: Dictionary in placeable:
+			var button := _button(body, str(entry["label"]), "%s. %s" % [entry["label"], entry.get("detail", "")], 0)
+			button.size_flags_horizontal = Control.SIZE_FILL
+			button.pressed.connect(call_requested.emit.bind(StringName(entry["id"])))
+			_call_buttons[StringName(entry["id"])] = button
+			if not str(entry.get("detail", "")).is_empty():
+				_label(body, str(entry["detail"]), 19, MUTED_INK)
+			if first == null:
+				first = button
+		body.add_child(HSeparator.new())
+	var notes: PackedStringArray = data.get("notes", PackedStringArray())
+	if not notes.is_empty():
+		_label(body, "Telephone pad", 22, Color(0.2, 0.3, 0.24))
+		for note in notes:
+			_label(body, "• " + note, 20, Color(0.3, 0.3, 0.36))
+	return first
+
+
+func call_button(call_id: StringName) -> Button:
+	return _call_buttons.get(call_id) if is_open() else null
 
 
 func request_button(case_id: StringName) -> Button:

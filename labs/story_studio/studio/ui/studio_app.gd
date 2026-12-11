@@ -555,9 +555,14 @@ func _validate_now() -> void:
 	_fill_diagnostics()
 	_write_recovery()
 	_update_title()
-	_status("Validated in %d ms: %d errors, %d warnings, %d pending, %d remarks; %d progressions explored%s." % [
-		Time.get_ticks_msec() - started, report.count("error"), report.count("warning"), report.count("pending"),
-		report.count("info"), report.explorer.explored, "" if report.explorer.complete else " (stopped at the limit)"])
+	_status("Validated in %d ms: %s, %s, %d pending, %s; %d progressions explored%s." % [
+		Time.get_ticks_msec() - started, _count(report.count("error"), "error"), _count(report.count("warning"), "warning"),
+		report.count("pending"), _count(report.count("info"), "remark"), report.explorer.explored,
+		"" if report.explorer.complete else " (stopped at the limit)"])
+
+
+static func _count(n: int, noun: String) -> String:
+	return "%d %s%s" % [n, noun, "" if n == 1 else "s"]
 
 
 func _fill_diagnostics() -> void:

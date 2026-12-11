@@ -16,6 +16,12 @@ extends Node
 ## real saves. It must be a user:// path; anything else is ignored with a warning.
 
 const OFFICE_SCENE := "res://scenes/office/historian_office.tscn"
+## Build 029: the content the title's slots play: the integrated campaign (office,
+## town, telephone, letters, conversations, interludes, chapters). It continues the
+## classic demonstration library (`succeeds`), so slots saved with it open here.
+## Developer launches (--library= and the rest) and the office scene run directly
+## still default to HistorianOffice.DEFAULT_LIBRARY_PATH.
+static var game_library_path := "res://content/campaign/library.json"
 const BYPASS_OPTIONS: PackedStringArray = ["--save=", "--no-save", "--library=", "--book=", "--artifact="]
 
 ## Where the slots and the menu's slots.json live. Tests point this at an isolated folder.
@@ -58,7 +64,7 @@ func _ready() -> void:
 	if bypasses_title(arguments):
 		_open_office(0)
 		return
-	library = LibraryLoader.load_file(HistorianOffice.DEFAULT_LIBRARY_PATH)
+	library = LibraryLoader.load_file(game_library_path)
 	show_title()
 
 
@@ -93,6 +99,7 @@ func _open_office(slot: int) -> void:
 	office = load(OFFICE_SCENE).instantiate()
 	if slot != 0:
 		office.save_path = catalog.path_for(slot)
+		office.library_path = game_library_path
 		office.title_return_enabled = true
 		office.preloaded_library = library
 		office.title_requested.connect(_on_title_requested, CONNECT_DEFERRED | CONNECT_ONE_SHOT)

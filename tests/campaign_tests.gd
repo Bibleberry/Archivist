@@ -57,6 +57,8 @@ func run() -> void:
 	_test_missed_call_and_callback()
 	_test_place_conversation()
 	_test_older_save_migrates()
+	_test_classic_saves_continue()
+	_test_playtest_scenarios()
 
 
 ## Plays a visitor case to resolution with its first solution.
@@ -380,3 +382,77 @@ func _test_older_save_migrates() -> void:
 		var restored := GameSession.new(_library, decoded.progress, decoded.workspace)
 		t._check(restored.story.current_chapter().id == ONE and restored.progress.town != null,
 			"after migration the story begins and the town is known as authored")
+
+
+func _test_classic_saves_continue() -> void:
+	# The game's title plays the campaign; it declares that it continues the classic
+	# demonstration library, so a player's earlier slots open in it (any accepted save
+	# version: here the Build 013 playtest fixture, save version 11 era).
+	t._check(_library.succeeds == [&"library_demo_office"] and ArchivistApp.game_library_path == CAMPAIGN,
+		"the title plays the campaign, which continues the classic library")
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/playtest_build013.json"))
+	var decoded := SaveCodec.decode(raw, _library)
+	t._check(decoded.is_ok() and decoded.migrated_from_library == &"library_demo_office" and decoded.migrated_from > 0,
+		"a classic save opens in the campaign, migrated deliberately: %s" % "; ".join(decoded.errors))
+	if decoded.is_ok():
+		var session := GameSession.new(_library, decoded.progress, decoded.workspace)
+		var encoded := SaveCodec.encode(session)
+		t._check(encoded["library_id"] == "library_campaign_demo" and session.story != null and session.progress.town != null
+			and session.progress.day == decoded.progress.day,
+			"it is written back as a campaign save, its progress kept, the story and town begun")
+	var classic := LibraryLoader.load_file("res://content/library.json")
+	var tried := 0
+	var refused: PackedStringArray = []
+	for file in DirAccess.get_files_at("res://tests/fixtures"):
+		if not (file.begins_with("save_build") or file.begins_with("playtest_build")) or not file.ends_with(".json"):
+			continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + file))
+		if not data is Dictionary or not SaveCodec.decode((data as Dictionary).duplicate(true), classic).is_ok():
+			continue  # a fixture the classic library itself refuses (by design) is not a carried-over save
+		tried += 1
+		var carried := SaveCodec.decode(data, _library)
+		if not carried.is_ok():
+			refused.append("%s: %s" % [file, "; ".join(carried.errors)])
+	t._check(tried >= 20 and refused.is_empty(),
+		"every accepted historical save fixture (%d) opens in the campaign: %s" % [tried, " | ".join(refused)])
+	var other: Dictionary = (raw as Dictionary).duplicate(true)
+	other["library_id"] = "library_somebody_else"
+	t._check(SaveCodec.decode(other, _library).status == SaveCodec.Status.OTHER_CONTENT,
+		"a save of unrelated content is still refused")
+	var bad := LibraryLoader.parse_dictionary({"schema_version": 1, "id": "library_x", "succeeds": ["library_x", 3], "books": [], "maps": []}, "inline")
+	t._check(bad.errors.size() >= 2, "succeeds must name other libraries")
+
+
+func _test_playtest_scenarios() -> void:
+	# The prepared moments (tools/make_playtest_campaign.gd) are built by the rules and
+	# survive a save round trip; each opens on what it promises.
+	var expected := {
+		"first_morning": [&"", ONE],
+		"telephone": [&"occurrence_campaign_carrow_rings", ONE],
+		"evening_knock": [&"occurrence_campaign_lamplighter", ONE],
+		"second_chapter": [&"", TWO],
+		"evening_interlude": [&"occurrence_campaign_lamplighter", TWO],
+		"town": [&"", TWO],
+	}
+	t._check(expected.keys() == CampaignPlaytest.SCENARIOS.keys(), "every prepared moment is checked")
+	for scenario: String in CampaignPlaytest.SCENARIOS:
+		var problems: PackedStringArray = []
+		var built := CampaignPlaytest.build(scenario, _library, problems)
+		t._check(built != null, "%s is prepared through the rules: %s" % [scenario, "; ".join(problems)])
+		if built == null:
+			continue
+		var session := _round_trip(built)
+		var next := session.next_occurrence(false) if session != null else null
+		t._check(session != null and (next.id if next else &"") == expected[scenario][0]
+			and session.story.current_chapter().id == expected[scenario][1],
+			"%s opens on what it promises (next: %s)" % [scenario, next.id if next else &"nothing"])
+		t._check(CampaignPlaytest.path_for(scenario).begins_with("user://playtest_campaign/")
+			and not CampaignPlaytest.path_for(scenario).contains("save_slot"), "%s is written outside the title's slots" % scenario)
+	var session := _round_trip(CampaignPlaytest.build("evening_interlude", _library, PackedStringArray()))
+	session.present_occurrence(&"occurrence_campaign_lamplighter")
+	session.story.hold(&"occurrence_campaign_lamplighter")
+	var road := session.next_occurrence(false)
+	t._check(road != null and road.id == EVENING_ROAD, "with the knock put off, the interlude comes next")
+	var town := _round_trip(CampaignPlaytest.build("town", _library, PackedStringArray()))
+	t._check(town.location_id() == &"loc_demo_record_office" and town.progress.town.has_source(&"dir_campaign_river_plan"),
+		"the town moment is at the record office with the river plan in hand")

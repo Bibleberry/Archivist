@@ -37,6 +37,10 @@ class Result:
 	var library_id: StringName
 	## Content release recorded in saves (schema §1). Empty when not declared.
 	var content_version: String
+	## Build 029: earlier library ids this content continues (manifest `succeeds`). A
+	## save written for one of them opens as a save of this library (SaveCodec), so a
+	## player's slots carry over when the game's content grows into a new release.
+	var succeeds: Array[StringName] = []
 	var books: Array[BookData] = []
 	var maps: Array[MapData] = []
 	## Photographs, illustrations and objects, in manifest order (cabinet order).
@@ -313,6 +317,15 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	ContentChecks.check_optional(data, "content_version", TYPE_STRING, errors)
 	if data.get("content_version") is String:
 		result.content_version = data["content_version"]
+	var succeeds: Variant = data.get("succeeds", [])
+	if not succeeds is Array:
+		errors.append("succeeds must be a list of library ids.")
+	else:
+		for raw: Variant in succeeds:
+			if ContentChecks.is_stable_id(raw, "library") and StringName(raw) != result.library_id:
+				result.succeeds.append(StringName(raw))
+			else:
+				errors.append("succeeds: %s is not another library's id." % ContentChecks.describe(raw))
 	var book_entries := _entries(data, "books", "book", errors)
 	var map_entries := _entries(data, "maps", "map", errors)
 	var artifact_entries := _entries(data, "artifacts", "artifact", errors, true)

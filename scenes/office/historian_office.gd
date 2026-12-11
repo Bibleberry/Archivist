@@ -1621,7 +1621,7 @@ func _load_library() -> LibraryLoader.Result:
 	if not single_artifact.is_empty():
 		return LibraryLoader.single_artifact(single_artifact)
 	var path := _command_line_value("--library=", library_path)
-	if preloaded_library != null and path == DEFAULT_LIBRARY_PATH:
+	if preloaded_library != null and path == library_path:
 		return preloaded_library
 	return LibraryLoader.load_file(path)
 

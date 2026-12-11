@@ -23,14 +23,14 @@ var topic: StringName = &""
 
 func _ready() -> void:
 	name = "OccurrenceBanner"
-	set_anchors_preset(Control.PRESET_TOP_WIDE)
-	offset_bottom = 132
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	offset_bottom = 182
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top"]:
-		margin.add_theme_constant_override("margin_" + side, 16 if side != "top" else 10)
+		margin.add_theme_constant_override("margin_" + side, 124 if side != "top" else 60)  # clear of the top row and the left column
 	add_child(margin)
 	_panel = PanelContainer.new()
 	_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -91,7 +91,7 @@ func show_notice(p_topic: StringName, heading: String, text: String, primary: St
 	_secondary.text = secondary
 	_secondary.visible = not secondary.is_empty()
 	_secondary.accessibility_name = "%s: %s" % [secondary, heading]
-	_panel.custom_minimum_size.x = minf(760.0, maxf(get_viewport_rect().size.x - 32.0, 280.0))
+	_panel.custom_minimum_size.x = minf(760.0, maxf(get_viewport_rect().size.x - 248.0, 280.0))
 	show()
 	_primary.grab_focus.call_deferred()
 

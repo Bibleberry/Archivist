@@ -40,8 +40,10 @@ func _folder(name: String) -> String:
 	return path
 
 
+## Slots are read as the title reads them: against the game's library (Build 029: the
+## integrated campaign, which continues the classic library's saves).
 func _validate() -> Callable:
-	return SaveCodec.decode.bind(LibraryLoader.load_file(t.LIBRARY))
+	return SaveCodec.decode.bind(LibraryLoader.load_file(ArchivistApp.game_library_path))
 
 
 func _snapshot(folder: String) -> Dictionary:

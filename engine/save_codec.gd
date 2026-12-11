@@ -183,6 +183,9 @@ class Decoded:
 	var relocated := ""
 	## The save_version the file was written with, when it was migrated (else 0).
 	var migrated_from := 0
+	## Build 029: the earlier library the save was written for, when the content
+	## declares it continues that library (`succeeds`); else empty.
+	var migrated_from_library: StringName = &""
 	## Parts repaired while reading (Build 029: conversations, interludes and the
 	## journal drop what no longer fits the content, with a notice, rather than refuse
 	## the whole save). Empty when nothing was repaired.
@@ -330,7 +333,9 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 	if not library_id is String:
 		errors.append("library_id must be a string.")
 		return decoded
-	if StringName(library_id) != content.library_id:
+	if StringName(library_id) != content.library_id and content.succeeds.has(StringName(library_id)):
+		decoded.migrated_from_library = StringName(library_id)
+	elif StringName(library_id) != content.library_id:
 		decoded.status = Status.OTHER_CONTENT
 		errors.append("the save belongs to content \"%s\", not \"%s\"." % [library_id, content.library_id])
 		return decoded

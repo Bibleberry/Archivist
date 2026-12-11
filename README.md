@@ -9,6 +9,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Collaboration and continuity](docs/continuity.md)
 - [Chapters and story occurrences (Build 015 workshop prototype)](docs/story_workshop.md)
 - [Illustrated interludes](docs/interludes.md) (Build 018)
+- [The filing cabinet of completed inquiries](docs/filing_cabinet.md) (Build 028)
 - [The sound of Archivist](docs/audio.md) (Build 021)
 - [The intern's journal](docs/journal.md) (Build 024)
 - [The Correspondent laboratory](labs/correspondent/README.md) (Build 026, standalone prototype)
@@ -196,6 +197,10 @@ A standalone demonstration, separate from the office and its saves ([details](do
 7. **Broken content, keyboard and narrow window.** **Broken example** lists what is wrong with an invalid encounter. Escape steps away from a conversation; 1–3 take actions. Run with `--resolution 800x360` (before `res://…`): everything should be readable and pressable.
 
 Automated checks are in `tests/town_encounter_tests.gd` (run with the other headless checks).
+
+### Trying the filing cabinet (Build 028)
+
+A standalone, read-only demonstration of completed inquiries, separate from the office and its saves ([details, contract and walk-through](docs/filing_cabinet.md)). Run `godot --headless --path . --import` once after pulling, then `godot --path . res://scenes/filing_cabinet/filing_cabinet_demo.tscn` (add `--resolution 800x360` before `res://…` for narrow landscape). Press a drawer, a folder, then a cited source; its way back (or Escape) returns to the same dossier. It reads the synthetic sample in `content/filing_cabinet_sample/` and writes nothing. Automated checks are in `tests/filing_cabinet_tests.gd`.
 
 ### Playtesting the day and the night (Build 013)
 

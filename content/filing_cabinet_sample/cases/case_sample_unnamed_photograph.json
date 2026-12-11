@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "case_sample_unnamed_photograph",
+  "title": "A Photograph Without a Name",
+  "visitor_id": "char_sample_agnes_twyford",
+  "delivery_method": "visitor",
+  "availability": {
+    "min_day": 1
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "task_summary": "Where was the mounted photograph in the cabinet taken, judging by the card itself?",
+  "opening_dialogue": "Years ago I lent the professor a photograph for a lesson, and I have forgotten where it was taken. I am too proud to guess. Would you look at it properly and tell me what the card itself says?",
+  "doorway_dialogue": "Good morning. I have a question for the professor, if he has a moment.",
+  "waiting_dialogue": "You sent for me, so here I am. Show me what you found.",
+  "validation": {
+    "type": "identification",
+    "solutions": [
+      {
+        "required_evidence": [
+          "view_demo_mounted_photograph_front",
+          "view_demo_mounted_photograph_back"
+        ],
+        "establish_connections": [
+          "connection_sample_photograph_identified_from_card"
+        ]
+      }
+    ]
+  },
+  "hints": [
+    {
+      "tier": 1,
+      "text": "A card mount has two sides."
+    }
+  ],
+  "on_success": {
+    "dialogue": "Of course: it is written there plainly, and I never turned it over. Thank you for looking properly, as I asked.",
+    "unlock_items": [],
+    "unlock_cases": [],
+    "set_flags": {}
+  },
+  "on_failure": {
+    "dialogue": "I am not sure that is it yet. Shall we keep looking?"
+  }
+}

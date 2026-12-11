@@ -109,6 +109,8 @@ func _run() -> void:
 	await interludes.run()
 	var town := TownEncounterTests.new(self)
 	await town.run()
+	var filing_cabinet := FilingCabinetTests.new(self)
+	await filing_cabinet.run()
 	var journal := JournalTests.new(self)
 	await journal.run()
 	var audio := AudioTests.new(self)

@@ -1,0 +1,8 @@
+{
+	"note": "The supplied replacement art for the swap exercise: a brass lamp (both states, in both views' seated layer) and a green-walled day plate. Same dimensions as what they replace, so no code or coordinates change.",
+	"replace": {
+		"seated/layer/lamp/off": "art/alternates/lamp_off_brass.png",
+		"seated/layer/lamp/on": "art/alternates/lamp_on_brass.png",
+		"seated/plate/day": "art/alternates/seated_plate_day_green.png"
+	}
+}

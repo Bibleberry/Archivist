@@ -1,0 +1,107 @@
+{
+	"contract": 1,
+	"note": "Production Laboratory 001. Placeholder room; every coordinate is a canvas pixel (origin top-left, y down) of the 1920x1080 reference canvas. See README.md, 'Asset contract'.",
+	"canvas": [1920, 1080],
+	"safe_rect": [240, 30, 1440, 990],
+	"conditions": ["day", "twilight", "night"],
+	"lighting": {
+		"composite_tint": {"day": [1.0, 1.0, 1.0], "twilight": [0.86, 0.68, 0.6], "night": [0.36, 0.4, 0.56]},
+		"prop_tint": {"day": [1.0, 1.0, 1.0], "twilight": [0.93, 0.82, 0.76], "night": [0.6, 0.6, 0.7]},
+		"lamp_warmth": [1.0, 0.9, 0.74],
+		"evidence_floor": 0.88,
+		"character_tint": {"day": [1.0, 1.0, 1.0], "twilight": [0.95, 0.82, 0.74], "night": [0.62, 0.62, 0.74]},
+		"crossfade_seconds": 0.6
+	},
+	"objects": {
+		"door": {"name": "Door", "states": ["closed", "open"], "action": "toggle"},
+		"desk": {"name": "Desk drawer", "states": ["closed", "open"], "action": "toggle"},
+		"lamp": {"name": "Desk lamp", "states": ["off", "on"], "action": "toggle", "light_source": true},
+		"book": {"name": "Book", "states": ["closed", "open"], "action": "toggle_and_read"},
+		"letter": {"name": "Letter", "states": ["lying"], "action": "read", "evidence": true},
+		"inkwell": {"name": "Inkwell", "states": ["full"], "action": "inspect"},
+		"visitor_chair": {"name": "Visitor's chair", "states": ["standing"], "action": "none"}
+	},
+	"characters": {
+		"visitor": {
+			"name": "Visitor",
+			"poses": {
+				"standing": {"file": "art/characters/visitor_standing.png", "size": [240, 600], "pivot": [120, 596]},
+				"seated": {"file": "art/characters/visitor_seated.png", "size": [260, 470], "pivot": [130, 338]}
+			},
+			"portrait": {"file": "art/characters/visitor_portrait.png", "size": [600, 800]},
+			"route": ["outside", "doorway", "threshold", "chair"],
+			"rest_pose": {"chair": "seated"}
+		}
+	},
+	"views": {
+		"seated": {
+			"name": "Seated at the desk",
+			"plates": {
+				"day": "art/views/seated/plate_day.png",
+				"twilight": "art/views/seated/plate_twilight.png",
+				"night": "art/views/seated/plate_night.png",
+				"night+lamp_off": "art/views/seated/plate_night_lamp_off.png"
+			},
+			"masks": [
+				{"id": "window_light", "file": "art/views/seated/mask_window.png", "size": [480, 270], "position": [0, 0], "scale": 4, "blend": "add", "strength": {"day": 0.22, "twilight": 0.12, "night": 0.0}},
+				{"id": "lamp_pool", "file": "art/views/seated/mask_lamp.png", "size": [900, 560], "position": [20, 500], "scale": 1, "blend": "add", "strength": {"day": 0.05, "twilight": 0.3, "night": 0.55}, "requires": "lamp:on"}
+			],
+			"layers": [
+				{"id": "door_leaf", "object": "door", "z": 10, "hit": "alpha", "light": "room", "variants": {
+					"closed": {"file": "art/props/door_leaf_closed.png", "size": [240, 510], "position": [1310, 190]},
+					"open": {"file": "art/props/door_leaf_open.png", "size": [60, 510], "position": [1490, 190]}}},
+				{"id": "door_frame_cut", "role": "occluder", "z": 20, "cutout": "art/views/seated/cut_doorframe.png", "size": [360, 570], "position": [1250, 130], "light": "room", "occludes": ["outside", "doorway"]},
+				{"id": "chair_back", "object": "visitor_chair", "z": 30, "file": "art/props/chair_back.png", "size": [300, 360], "position": [830, 420], "hit": "none", "light": "room"},
+				{"id": "chair_arms", "role": "occluder", "object": "visitor_chair", "z": 34, "file": "art/props/chair_arms.png", "size": [300, 70], "position": [830, 640], "light": "room", "occludes": ["chair"]},
+				{"id": "desk", "role": "occluder", "z": 40, "file": "art/props/desk.png", "size": [1600, 330], "position": [160, 750], "hit": "none", "light": "room", "occludes": ["chair"]},
+				{"id": "drawer", "object": "desk", "z": 41, "hit": "alpha", "light": "room", "variants": {
+					"closed": {"file": "art/props/drawer_closed.png", "size": [420, 120], "position": [1080, 896]},
+					"open": {"file": "art/props/drawer_open.png", "size": [420, 120], "position": [1080, 900]}}},
+				{"id": "book", "object": "book", "z": 42, "hit": "alpha", "light": "evidence", "variants": {
+					"closed": {"file": "art/props/book_closed.png", "size": [240, 150], "position": [700, 748]},
+					"open": {"file": "art/props/book_open.png", "size": [360, 200], "position": [640, 715]}}},
+				{"id": "letter", "object": "letter", "z": 44, "file": "art/props/letter.png", "size": [260, 170], "position": [860, 738], "hit": "alpha", "light": "evidence"},
+				{"id": "inkwell", "object": "inkwell", "z": 45, "file": "art/props/inkwell.png", "size": [70, 80], "position": [1250, 790], "hit": "alpha", "light": "room"},
+				{"id": "lamp", "object": "lamp", "z": 46, "hit": "alpha", "light": "room", "variants": {
+					"off": {"file": "art/props/lamp_off.png", "size": [200, 280], "position": [370, 520]},
+					"on": {"file": "art/props/lamp_on.png", "size": [200, 280], "position": [370, 520], "light": "self_lit"}}}
+			],
+			"slots": {
+				"outside": {"anchor": [1430, 690], "scale": 0.62, "z": 8},
+				"doorway": {"anchor": [1430, 700], "scale": 0.8, "z": 12},
+				"threshold": {"anchor": [1420, 712], "scale": 0.84, "z": 25},
+				"chair": {"anchor": [980, 690], "scale": 1.0, "z": 32}
+			}
+		},
+		"door": {
+			"name": "Standing, facing the door",
+			"plates": {
+				"day": "art/views/door/plate_day.png",
+				"twilight": "art/views/door/plate_twilight.png",
+				"night": "art/views/door/plate_night.png",
+				"night+lamp_off": "art/views/door/plate_night_lamp_off.png"
+			},
+			"masks": [
+				{"id": "lamp_pool", "file": "art/views/door/mask_lamp.png", "size": [720, 400], "position": [-220, 780], "scale": 1, "blend": "add", "strength": {"day": 0.04, "twilight": 0.25, "night": 0.5}, "requires": "lamp:on"}
+			],
+			"layers": [
+				{"id": "door_leaf", "object": "door", "z": 10, "hit": "alpha", "light": "room", "variants": {
+					"closed": {"file": "art/props/door_leaf_closed_large.png", "size": [440, 766], "position": [700, 100]},
+					"open": {"file": "art/props/door_leaf_open_large.png", "size": [90, 766], "position": [1050, 100]}}},
+				{"id": "door_frame_cut", "role": "occluder", "z": 20, "cutout": "art/views/door/cut_doorframe.png", "size": [600, 840], "position": [640, 40], "light": "room", "occludes": ["outside", "doorway"]},
+				{"id": "chair_side", "object": "visitor_chair", "z": 30, "file": "art/props/chair_side.png", "size": [260, 340], "position": [1480, 640], "hit": "none", "light": "room"},
+				{"id": "desk_corner", "role": "occluder", "z": 40, "file": "art/props/desk_corner.png", "size": [520, 260], "position": [0, 820], "hit": "none", "light": "room"},
+				{"id": "lamp", "object": "lamp", "z": 46, "hit": "alpha", "light": "room", "variants": {
+					"off": {"file": "art/props/lamp_side_off.png", "size": [150, 210], "position": [250, 650]},
+					"on": {"file": "art/props/lamp_side_on.png", "size": [150, 210], "position": [250, 650], "light": "self_lit"}}}
+			],
+			"slots": {
+				"outside": {"anchor": [920, 840], "scale": 0.95, "z": 8},
+				"doorway": {"anchor": [920, 864], "scale": 1.2, "z": 12},
+				"threshold": {"anchor": [960, 900], "scale": 1.3, "z": 25},
+				"chair": null
+			},
+			"slot_notes": {"chair": "The visitor's chair is at the right edge of this view; a seated figure would need a side-on seated pose, which is not supplied. Off-picture by design."}
+		}
+	}
+}

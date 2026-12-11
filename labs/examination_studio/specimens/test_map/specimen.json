@@ -1,0 +1,259 @@
+{
+	"format": "archivist.examination_specimen",
+	"version": 1,
+	"id": "test_map",
+	"title": "Test map",
+	"kind": "map",
+	"test_material": true,
+	"description": "A printed map of an invented coast, with an index on the back. Synthetic test material.",
+	"physical_size_mm": [
+		420,
+		308
+	],
+	"provenance": {
+		"made_by": "Drawn procedurally for Archivist Lab 002 by tools/make_specimens.gd",
+		"method": "SVG primitives and StrokeFont; the coast and rivers are seeded random walks.",
+		"rights": "Original synthetic test material made for the Archivist repository; distributed under the project's own terms.",
+		"sources": "specimens/test_map/source/*.svg"
+	},
+	"faces": [
+		{
+			"id": "front",
+			"label": "Map",
+			"alpha": false,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "TEST MAP / THE NORTH QUAY COAST · LAB 002",
+					"region": [
+						0.08,
+						0.0909,
+						0.3467,
+						0.1091
+					],
+					"note": "Title panel."
+				},
+				{
+					"text": "NORTH QUAY",
+					"region": [
+						0.4533,
+						0.2547,
+						0.1452,
+						0.036
+					]
+				},
+				{
+					"text": "MILLBRIDGE",
+					"region": [
+						0.3525,
+						0.4125,
+						0.1216,
+						0.0295
+					]
+				},
+				{
+					"text": "OREN CROSS",
+					"region": [
+						0.2125,
+						0.6762,
+						0.1188,
+						0.0295
+					]
+				},
+				{
+					"text": "SALTWICK",
+					"region": [
+						0.4816,
+						0.758,
+						0.0992,
+						0.0295
+					]
+				},
+				{
+					"text": "BRACKEN",
+					"region": [
+						0.1607,
+						0.2645,
+						0.0341,
+						0.0164
+					],
+					"note": "Very small.",
+					"reveal": "close"
+				},
+				{
+					"text": "LOW FORD",
+					"region": [
+						0.434,
+						0.5736,
+						0.0369,
+						0.0164
+					],
+					"note": "Very small.",
+					"reveal": "close"
+				},
+				{
+					"text": "WEST ROW",
+					"region": [
+						0.1207,
+						0.8645,
+						0.0369,
+						0.0164
+					],
+					"note": "Very small.",
+					"reveal": "close"
+				},
+				{
+					"text": "THE WELL",
+					"region": [
+						0.5073,
+						0.5009,
+						0.0369,
+						0.0164
+					],
+					"note": "Very small.",
+					"reveal": "close"
+				},
+				{
+					"text": "KILN END",
+					"region": [
+						0.2807,
+						0.5464,
+						0.0369,
+						0.0164
+					],
+					"note": "Very small.",
+					"reveal": "close"
+				},
+				{
+					"text": "0 1 2 3 4 5 LEAGUES",
+					"region": [
+						0.0667,
+						0.8864,
+						0.36,
+						0.0455
+					],
+					"note": "Scale bar, finely divided."
+				}
+			],
+			"image": "front.png",
+			"thumbnail": "front_thumb.png",
+			"pixel_size": [
+				3000,
+				2200
+			]
+		},
+		{
+			"id": "back",
+			"label": "Index",
+			"alpha": false,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "INDEX OF PLACES",
+					"region": [
+						0.0973,
+						0.1145,
+						0.3796,
+						0.0618
+					]
+				},
+				{
+					"text": "BRACKEN  A2",
+					"region": [
+						0.1139,
+						0.2226,
+						0.182,
+						0.0402
+					]
+				},
+				{
+					"text": "KILN END  C2",
+					"region": [
+						0.1139,
+						0.279,
+						0.1941,
+						0.0402
+					]
+				},
+				{
+					"text": "LOW FORD  C3",
+					"region": [
+						0.1139,
+						0.3354,
+						0.1941,
+						0.0402
+					]
+				},
+				{
+					"text": "MILLBRIDGE  B3",
+					"region": [
+						0.1139,
+						0.3917,
+						0.2305,
+						0.0402
+					]
+				},
+				{
+					"text": "NORTH QUAY  B4",
+					"region": [
+						0.1139,
+						0.4481,
+						0.2265,
+						0.0402
+					]
+				},
+				{
+					"text": "OREN CROSS  C2",
+					"region": [
+						0.1139,
+						0.5045,
+						0.2265,
+						0.0402
+					]
+				},
+				{
+					"text": "SALTWICK  D4",
+					"region": [
+						0.1139,
+						0.5608,
+						0.1982,
+						0.0402
+					]
+				},
+				{
+					"text": "THE WELL  C4",
+					"region": [
+						0.1139,
+						0.6172,
+						0.1941,
+						0.0402
+					]
+				},
+				{
+					"text": "WEST ROW  D1",
+					"region": [
+						0.1139,
+						0.6735,
+						0.1941,
+						0.0402
+					]
+				},
+				{
+					"text": "PRINTED FOR TESTING ONLY",
+					"region": [
+						0.5967,
+						0.8919,
+						0.2091,
+						0.0216
+					]
+				}
+			],
+			"image": "back.png",
+			"thumbnail": "back_thumb.png",
+			"pixel_size": [
+				2400,
+				1760
+			]
+		}
+	]
+}

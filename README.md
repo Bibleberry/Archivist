@@ -8,6 +8,9 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Content schema](docs/schema.md)
 - [Collaboration and continuity](docs/continuity.md)
 - [Town map and discovered directions (Build 020 prototype)](docs/town_map.md)
+- [Illustrated interludes](docs/interludes.md) (Build 018)
+- [The sound of Archivist](docs/audio.md) (Build 021)
+- [The intern's journal](docs/journal.md) (Build 024)
 - [Demo inquiry: intended reasoning](docs/demo_inquiry.md) (contains the solution)
 - [Second demo inquiry: intended reasoning](docs/demo_inquiry_honest_measure.md) (contains the solution)
 - [Third demo inquiry, the Bible: intended reasoning and sources](docs/demo_inquiry_road_from_egypt.md) (contains the solution)
@@ -21,6 +24,9 @@ Godot 4.7.2 (stable), typed GDScript. The project opens and runs at the reposito
 - First run after cloning: `godot --headless --path . --import` (imports the map and object artwork and registers script classes).
 - Object and plate artwork: the SVG sources in `assets/artifacts/source/` and `assets/illustrations/source/` are rendered to the committed images by `godot --headless --path . --script res://tools/render_artwork.gd` (then `--import`). Only needed after editing a source; see the `README.md` in each asset folder for rights.
 - Headless checks: `godot --headless --path . --script res://tests/run_tests.gd` (exit code 0 on success). The tests write only under `user://test_runs/`, delete it afterwards, and fail if the ordinary save slot changed.
+- Authoring documents (Production Laboratory 003, the Bookmaker): `godot --path . res://tools/bookmaker/bookmaker.tscn`, a local editor for books and letters in the existing schema, with the game's reader as preview. See [tools/bookmaker/README.md](tools/bookmaker/README.md). It is not part of the game and is left out of its export.
+
+- Production laboratories live in `labs/` as separate Godot projects that the game never imports (`labs/.gdignore`). [Lab 001, The Painted World](labs/painted_world/README.md): `godot --path labs/painted_world`.
 
 Command-line options (after `--`):
 
@@ -124,6 +130,50 @@ The options after `--` are `--town-save=user://name.json` (another slot), `--tow
 8. **Save and restart.** Everything is as it was, and nothing has to be found again. Close the game and launch it again with the same `--town-save=`: the same holds.
 9. Tick **Host fact: places shut for the day are open**. The closed place can now be visited. Go there, then **Return to the office**.
 10. Zoom, pan and resize the window. The markers stay on their spots.
+
+### Trying the audio workshop (Build 021)
+
+A standalone Audio Workshop demonstrating the underlying audio system with neutral engineering fixtures (not the game's soundtrack), separate from ordinary saves ([details](docs/audio.md), [asset manifest & replacement guide](assets/audio/README.md)). About five to ten minutes of listening on real audio hardware:
+
+1. Run `godot --headless --path . --import` once after pulling. Then launch the workshop: `godot --path . res://scenes/audio/audio_workshop.tscn`. (It writes no save file; demo sliders are temporary—Build 022 owns persistent settings.)
+2. **Contexts & day-to-night transition.** The workshop opens in **Office — Daytime** (gentle neutral music signal + room tone). Switch between **Title / Startup**, **Office — Late Afternoon**, and **Alternate Place (Off-site)** to listen to smooth crossfades. Press **Day -> Night Transition**: music should crossfade cleanly into **authored silence** while soft night room ambience continues. Press **Authored Silence (Full Quiet)** or **Fade to Silence** to verify intentional total silence.
+3. **Special event & return.** From Daytime or Night, press **Enter Special Event** (switches to the special-event overlay), then **Return from Special Event**: the exact prior context should return smoothly.
+4. **One-shot SFX, ducking & overlap handling.** Trigger **Visitor Knock (ducks)** and **Telephone Ring (ducks)**: confirm music/ambience dip briefly, recover cleanly, and the **Accessible visual cue** banner updates. Try **Book Page Turn**, **Paper Handling**, **Office Door Latch**, and **Desk Drawer Slide**. Press **Overlap & Cooldown Burst Test**: confirm rapid repeated triggers are capped without clipping or runaway players (total fixed players stays `12`).
+5. **Independent buses & Audio Off.** Move the **Master**, **Music**, **Ambience**, and **SFX** sliders and toggle **Mute** independently; press **Reset Mix Defaults**. Toggle **Audio Off (No-Audio Mode)** and trigger **Telephone Ring**: output stays silent while the accessible visual cue still updates.
+6. **Suspend/resume, reload guard & validation.** Toggle **Simulate Suspend** / **Resume Audio** (or switch focus away and back): playback pauses cleanly and resumes without re-triggering cues. Press **Simulate Reload (No Surprise Replay)**: confirm the knock is suppressed. Press **Validate Manifest & Missing-Asset Fixture**: confirm production manifest reports OK and the broken fixture lists its diagnostics.
+7. **Ordinary gameplay proof (existing knock intact).** Launch the office with an isolated test slot: `godot --path . -- --no-save --fast-arrivals`. Wait at the desk for a visitor to pass the window and knock: confirm the existing synthesized knock still plays (now routed through the `SFX` bus) alongside the visible "Knock, knock!" door cue.
+
+Automated headless checks (deterministic state, bus routing, missing-asset validation, overlap/cooldowns, reload guard, no-audio mode, office knock routing, and workshop controls) are in `tests/audio_tests.gd` (run with `tests/run_tests.gd`). Headless dummy-driver tests cannot prove audible fidelity; listening on BigMac / real devices remains human acceptance.
+
+### Trying the intern's journal (Build 024)
+
+A standalone demonstration over the demonstration library, separate from the office and its saves ([details](docs/journal.md)). About ten minutes; it gives no answers.
+
+1. Run `godot --headless --path . --import` once after pulling. Then `godot --path . res://scenes/journal/journal_demo.tscn`. It saves only to `user://journal_demo/demo_save.json` (with a backup beside it); add `-- --journal-save=user://journal_demo/another.json` for a fresh slot. **Reset demonstration** starts over (the old files are kept as `*.reset.json`). One inquiry has already been received.
+2. **A note about nothing in particular.** **Open journal**, **New note**, give it a heading, write a few lines (try an accent or another alphabet), **Keep changes**. **Close journal**: the desk is as you left it.
+3. **A note about the inquiry.** Choose a page on the left and read it; press **Note this in the journal**. The new note already cites the page and is filed under the inquiry. Write something, then **Attach a reference…**: only what you have read or met is listed (the Bible lists only chapters you opened; pick one and narrow the verses). Attach two or three. Keep.
+4. **Revisit.** On the note, press **Open** beside a reference; **◂ Back to the journal** (or Escape) returns to the same note and place. Try **Order** (index A–Z), the filter and search.
+5. **Edit and delete.** **Edit**, change a word, **Discard changes…**: it asks first. **Set aside** a note; it is under **Set aside (1)**, where **Restore** brings it back and **Delete for good…** asks before removing it.
+6. **Relaunch while writing.** Start typing a note and close the window mid-sentence. Run the same command: the journal reopens in the editor with every word, the caret where you stopped.
+7. **Days.** **Close for the evening**, then **Turn to day 2**; write another note. Both are there, dated, after **Reload from save**. The top line shows the findings count: notes never change it.
+8. **Long text, narrow window, touch.** Paste a very long text (it stops at 20 000 characters and says so). Run with `--resolution 800x360` (before `res://…`): the list and the note show one at a time (**◂ Notes**), and everything is large enough to press by touch. Keyboard: Ctrl+N new, Ctrl+Enter keep, Escape steps back without losing typing.
+
+Automated checks are in `tests/journal_tests.gd` (run with the other headless checks). Typing with a phone keyboard or an input method still needs a device.
+
+### Trying the illustrated interludes (Build 018)
+
+A standalone demonstration, separate from the office and its saves ([details](docs/interludes.md)). About ten minutes; nothing in it belongs to the story.
+
+1. Run `godot --headless --path . --import` once after pulling. Then `godot --path . res://scenes/interlude/interlude_demo.tscn`. It saves only to `user://interlude_demo/demo_save.json`; add `-- --interlude-save=user://interlude_demo/another.json` for a fresh slot, `-- --reduced-motion` to check reduced motion. **Reset demonstration** starts over.
+2. **Set a context.** Pick the second document, scroll the reading pane part way, write a short note and put it down.
+3. **A recollection.** Press **Recall the evening road**. Read at your own pace: Next, a click or tap on the picture, or Right/Space/Enter; Back or Left returns. On the long third page Next says **More** and scrolls first.
+4. **Restart midway.** On the second or third page, close the window (or press nothing and run the command again). It should reopen on the same page; Back still reaches what you read.
+5. **Return.** Finish: the same document, scroll position and note should be in front of you, and a margin note at the end of the reading shows the consequence. Recall it again (Skip is now offered, and asks first): the margin note is not repeated.
+6. **An unexpected event, at a boundary.** Press **Write a note…**, then **A knock at night**: the bottom line says it is waiting. Put the note down: the knock begins. It offers no Back. Finish it: a sealed letter appears in the document list. Repeat it: still one letter. Make it day: the knock is refused.
+7. **Broken content.** **Try a broken sequence** lists what is wrong with it; nothing starts.
+8. **Narrow window, touch, keyboard.** Run with `--resolution 800x360` (before `res://…`): the text sits beside the picture and everything is pressable. Try it by touch and with the keyboard alone (Tab, Enter, arrows, Escape).
+
+Automated checks for all of this are in `tests/interlude_tests.gd` (run with the other headless checks).
 
 ### Playtesting the day and the night (Build 013)
 

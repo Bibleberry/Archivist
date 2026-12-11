@@ -8,6 +8,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Content schema](docs/schema.md)
 - [Collaboration and continuity](docs/continuity.md)
 - [Illustrated interludes](docs/interludes.md) (Build 018)
+- [The filing cabinet of completed inquiries](docs/filing_cabinet.md) (Build 028)
 - [Demo inquiry: intended reasoning](docs/demo_inquiry.md) (contains the solution)
 - [Second demo inquiry: intended reasoning](docs/demo_inquiry_honest_measure.md) (contains the solution)
 - [Third demo inquiry, the Bible: intended reasoning and sources](docs/demo_inquiry_road_from_egypt.md) (contains the solution)
@@ -114,6 +115,10 @@ A standalone demonstration, separate from the office and its saves ([details](do
 8. **Narrow window, touch, keyboard.** Run with `--resolution 800x360` (before `res://…`): the text sits beside the picture and everything is pressable. Try it by touch and with the keyboard alone (Tab, Enter, arrows, Escape).
 
 Automated checks for all of this are in `tests/interlude_tests.gd` (run with the other headless checks).
+
+### Trying the filing cabinet (Build 028)
+
+A standalone, read-only demonstration of completed inquiries, separate from the office and its saves ([details, contract and walk-through](docs/filing_cabinet.md)). Run `godot --headless --path . --import` once after pulling, then `godot --path . res://scenes/filing_cabinet/filing_cabinet_demo.tscn` (add `--resolution 800x360` before `res://…` for narrow landscape). Press a drawer, a folder, then a cited source; its way back (or Escape) returns to the same dossier. It reads the synthetic sample in `content/filing_cabinet_sample/` and writes nothing. Automated checks are in `tests/filing_cabinet_tests.gd`.
 
 ### Playtesting the day and the night (Build 013)
 

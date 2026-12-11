@@ -1,0 +1,65 @@
+{
+	"format": "archivist_archive_records",
+	"records": [
+		{
+			"case_id": "case_sample_ferry_tally",
+			"content_version": "sample-1",
+			"evidence": [
+				"page_demo_survey_lake",
+				"page_demo_marks_ferry"
+			],
+			"location": {
+				"map_id": "map_demo_valley",
+				"pin_id": "loc_demo_lake_harbour"
+			},
+			"resolved_day": 1,
+			"resolved_phase": "day",
+			"solution_index": 0
+		},
+		{
+			"case_id": "case_sample_northeast_tetrarch",
+			"content_version": "sample-1",
+			"evidence": [
+				"page_demo_herods_foreword",
+				"page_demo_herods_herod_the_great",
+				"page_demo_herods_division",
+				"page_demo_herods_philip",
+				"page_demo_herods_antipas",
+				"page_demo_maps_preface",
+				"page_demo_maps_scale",
+				"page_demo_maps_names",
+				"asv_luke_3_1-2",
+				"asv_mark_8_27",
+				"asv_matthew_16_13-16"
+			],
+			"location": {
+				"map_id": "map_demo_herodian_palestine",
+				"pin_id": "loc_demo_caesarea_philippi"
+			},
+			"resolved_day": 2,
+			"resolved_phase": "day",
+			"solution_index": 0
+		},
+		{
+			"case_id": "case_sample_unnamed_photograph",
+			"content_version": "sample-1",
+			"evidence": [
+				"view_demo_mounted_photograph_front",
+				"view_demo_mounted_photograph_back",
+				"page_sample_withdrawn_receipt",
+				"page_demo_handling_margins"
+			],
+			"location": {},
+			"resolved_day": 3,
+			"resolved_phase": "day",
+			"solution_index": 0
+		}
+	],
+	"synthetic_notes": [
+		"Written by tools/make_filing_cabinet_sample.gd from a play-through of the synthetic sample library.",
+		"case_sample_moving_names and case_sample_binders_rule have no record, like any save made before Build 028.",
+		"The findings of case_sample_binders_rule were removed from sample_save.json, standing in for a save that kept none.",
+		"page_sample_withdrawn_receipt was added to the record of case_sample_unnamed_photograph, standing in for a page withdrawn by a later content revision."
+	],
+	"version": 1
+}

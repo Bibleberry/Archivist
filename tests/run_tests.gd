@@ -101,6 +101,8 @@ func _run() -> void:
 	await day_night.run()
 	var interludes := InterludeTests.new(self)
 	await interludes.run()
+	var journal := JournalTests.new(self)
+	await journal.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)

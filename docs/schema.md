@@ -477,3 +477,7 @@ As implemented (`engine/desk_loader.gd`; any other field is an error):
 ## 12. Illustrated Interludes (`content/interludes/`, Build 018)
 
 Authored picture-and-text sequences shown outside ordinary play. The schema, validation rules and host contract are in [Illustrated Interludes](interludes.md). Interludes carry no effects or predicates: whatever requests one owns its consequences.
+
+## 13. The Town Plan (`content/town/`, Build 020 prototype)
+
+The town travel map is separate from the scholarly maps of §5: it records where destinations are, not evidence. Its format (places with acceptance regions, direction sources and their deduce or transfer policy, artwork kept apart, and the mock host's bindings), its validation and its contract for travel are in [town_map.md](town_map.md). It is an isolated prototype and is not loaded through `library.json`.

@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "case_sample_moving_names",
+  "title": "The Moving Names",
+  "visitor_id": "char_sample_walter_brede",
+  "delivery_method": "visitor",
+  "availability": {
+    "min_day": 1
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "task_summary": "Why does an old map call the market town by another name, and where is the place it means?",
+  "opening_dialogue": "My grandfather's road map calls the market town by a name nobody uses now. Is it the same place, and how can a name move like that?",
+  "doorway_dialogue": "Good morning. I have a question for the professor, if he has a moment.",
+  "waiting_dialogue": "You sent for me, so here I am. Show me what you found.",
+  "validation": {
+    "type": "evidence_and_location",
+    "solutions": [
+      {
+        "required_evidence": [
+          "page_demo_maps_names",
+          "page_demo_survey_market"
+        ],
+        "location": {
+          "map_id": "map_demo_valley",
+          "pin_id": "loc_demo_market_town"
+        },
+        "establish_connections": [
+          "connection_sample_old_name_market_town"
+        ]
+      }
+    ]
+  },
+  "hints": [
+    {
+      "tier": 1,
+      "text": "Mapmakers write about names as well as roads."
+    }
+  ],
+  "on_success": {
+    "dialogue": "The same town under an older name. Names move, the place stays. I shall tell the lads in the yard.",
+    "unlock_items": [],
+    "unlock_cases": [],
+    "set_flags": {}
+  },
+  "on_failure": {
+    "dialogue": "I am not sure that is it yet. Shall we keep looking?"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "call_demo_carrow_followup",
+  "title": "A call from the lake road",
+  "direction": "incoming",
+  "character_id": "char_demo_edith_carrow",
+  "initial_caller_known": false,
+  "unknown_label": "Voice on the line",
+  "time_window": "any",
+  "ring_summary": "The telephone is ringing.",
+  "completion_outcome": "carrow_followup_noted",
+  "completion_note": "Miss Carrow will bring her parish ledger note when she next visits.",
+  "decline_outcome": "carrow_call_missed",
+  "recoverable_via_outgoing": true,
+  "reoffer_hint": "You can still reach the schoolhouse at Lakeside 47.",
+  "beats": [
+    {
+      "id": "beat_operator",
+      "speaker": "operator",
+      "speaker_label": "Exchange Operator",
+      "text": "Northfold exchange. Connecting a call from the lake road — one moment, please.",
+      "reveals_caller": false
+    },
+    {
+      "id": "beat_greeting",
+      "speaker": "caller",
+      "text": "Good day — this is Edith Carrow, speaking from the schoolhouse by the lake. I hope I am not calling you away from your reading.",
+      "reveals_caller": true
+    },
+    {
+      "id": "beat_question",
+      "speaker": "caller",
+      "text": "I found a loose parish note tucked inside my school ledger about the old ford at Kells Crossing. Should I bring it up to the office after lessons?",
+      "choices": [
+        {
+          "id": "ask_to_bring",
+          "label": "Ask her to bring the note to the office",
+          "next_beat_id": "beat_bring",
+          "outcome_id": "carrow_visit_arranged",
+          "requests_appointment_case_id": "case_demo_kells_crossing"
+        },
+        {
+          "id": "ask_to_post",
+          "label": "Ask her to send it by the morning post instead",
+          "next_beat_id": "beat_post",
+          "outcome_id": "carrow_post_arranged"
+        }
+      ]
+    },
+    {
+      "id": "beat_bring",
+      "speaker": "caller",
+      "text": "Very well. I shall walk up as soon as the afternoon bell rings — thank you for taking the trouble.",
+      "ends_call": true
+    },
+    {
+      "id": "beat_post",
+      "speaker": "caller",
+      "text": "I shall seal it in an envelope this evening so it reaches your correspondence tray by morning.",
+      "ends_call": true
+    }
+  ]
+}

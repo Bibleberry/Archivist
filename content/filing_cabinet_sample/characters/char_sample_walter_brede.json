@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "char_sample_walter_brede",
+  "name": "Walter Brede",
+  "role": "Carter on the river road",
+  "portraits": {
+    "neutral": null
+  },
+  "appearance": {
+    "skin": "#a87452",
+    "hair": "#6e5a44",
+    "hair_style": "short",
+    "headwear": "flat_cap",
+    "hat": "#4a4036",
+    "coat": "#5c4a30",
+    "collar": "#d6ccb6",
+    "build": "broad",
+    "facial_hair": "moustache"
+  },
+  "bio": "Walter Brede: carter on the river road. A synthetic person written for the filing cabinet demonstration.",
+  "contact": {
+    "via": "The carriers' yard, Market Town",
+    "number": "Market 4",
+    "instructions": "Messages are chalked on the board in the yard; Walter reads it each evening."
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

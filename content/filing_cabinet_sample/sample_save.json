@@ -1,0 +1,202 @@
+{
+	"content_version": "sample-1",
+	"library_id": "library_sample_filing_cabinet",
+	"progress": {
+		"applied_events": [],
+		"available_resources": [
+			"artifact_demo_mounted_photograph",
+			"book_asv_1901",
+			"book_demo_handling_old_books",
+			"book_demo_herodian_handbook",
+			"book_demo_reading_old_maps",
+			"book_demo_valley_marks",
+			"book_demo_valley_survey_notebook",
+			"map_demo_herodian_palestine",
+			"map_demo_valley"
+		],
+		"day": 4,
+		"deferred_cases": [],
+		"demonstrated_connections": [
+			"connection_sample_binders_rule_found",
+			"connection_sample_ferry_tally_kept_at_harbour",
+			"connection_sample_philip_tetrarch_north_east",
+			"connection_sample_old_name_market_town",
+			"connection_sample_photograph_identified_from_card"
+		],
+		"encountered_evidence": [
+			"page_demo_handling_margins",
+			"page_demo_handling_opening",
+			"page_demo_herods_antipas",
+			"page_demo_herods_division",
+			"page_demo_herods_foreword",
+			"page_demo_herods_herod_the_great",
+			"page_demo_herods_philip",
+			"page_demo_maps_names",
+			"page_demo_maps_preface",
+			"page_demo_maps_scale",
+			"page_demo_marks_ferry",
+			"page_demo_survey_first_day",
+			"page_demo_survey_lake",
+			"page_demo_survey_market",
+			"view_demo_mounted_photograph_back",
+			"view_demo_mounted_photograph_front"
+		],
+		"encountered_locations": {
+			"map_demo_herodian_palestine": [
+				"loc_demo_caesarea_philippi"
+			],
+			"map_demo_valley": [
+				"loc_demo_lake_harbour",
+				"loc_demo_market_town"
+			]
+		},
+		"encountered_resources": [
+			"artifact_demo_mounted_photograph",
+			"book_asv_1901",
+			"book_demo_handling_old_books",
+			"book_demo_herodian_handbook",
+			"book_demo_reading_old_maps",
+			"book_demo_valley_marks",
+			"book_demo_valley_survey_notebook",
+			"map_demo_herodian_palestine",
+			"map_demo_valley"
+		],
+		"encountered_scripture": [
+			"asv_luke_3_1-38",
+			"asv_mark_8_1-38",
+			"asv_matthew_16_1-28"
+		],
+		"explicitly_unlocked_cases": [],
+		"hints_revealed": {},
+		"known_contacts": [
+			"char_sample_ruth_pellow",
+			"char_sample_silas_morrow",
+			"char_sample_agnes_twyford",
+			"char_sample_walter_brede",
+			"char_sample_edna_quill",
+			"char_sample_clara_fenn"
+		],
+		"opened_drawers": [],
+		"phase": "day",
+		"received_cases": [
+			"case_sample_ferry_tally",
+			"case_sample_northeast_tetrarch",
+			"case_sample_unnamed_photograph",
+			"case_sample_moving_names",
+			"case_sample_binders_rule",
+			"case_sample_post_office_clock"
+		],
+		"resolved_cases": [
+			"case_sample_binders_rule",
+			"case_sample_ferry_tally",
+			"case_sample_northeast_tetrarch",
+			"case_sample_moving_names",
+			"case_sample_unnamed_photograph"
+		],
+		"story_flags": {},
+		"unlocked_drawers": [],
+		"visits": []
+	},
+	"save_version": 11,
+	"workspace": {
+		"comparison": {
+			"back": {
+				"from": "",
+				"id": "",
+				"kind": ""
+			},
+			"panes": [
+				null,
+				null
+			]
+		},
+		"desk": [
+			{
+				"on_desk": true,
+				"resource_id": "book_demo_handling_old_books",
+				"x": 0.02,
+				"y": 0.45
+			}
+		],
+		"facing": "",
+		"findings": {
+			"case_sample_ferry_tally": {
+				"evidence": [
+					"page_demo_survey_lake",
+					"page_demo_marks_ferry"
+				],
+				"location": {
+					"map_id": "map_demo_valley",
+					"pin_id": "loc_demo_lake_harbour"
+				}
+			},
+			"case_sample_moving_names": {
+				"evidence": [
+					"page_demo_maps_names",
+					"page_demo_survey_market"
+				],
+				"location": {
+					"map_id": "map_demo_valley",
+					"pin_id": "loc_demo_market_town"
+				}
+			},
+			"case_sample_northeast_tetrarch": {
+				"evidence": [
+					"page_demo_herods_foreword",
+					"page_demo_herods_herod_the_great",
+					"page_demo_herods_division",
+					"page_demo_herods_philip",
+					"page_demo_herods_antipas",
+					"page_demo_maps_preface",
+					"page_demo_maps_scale",
+					"page_demo_maps_names",
+					"asv_luke_3_1-2",
+					"asv_mark_8_27",
+					"asv_matthew_16_13-16"
+				],
+				"location": {
+					"map_id": "map_demo_herodian_palestine",
+					"pin_id": "loc_demo_caesarea_philippi"
+				}
+			},
+			"case_sample_post_office_clock": {
+				"evidence": [
+					"page_demo_survey_first_day"
+				],
+				"location": null
+			},
+			"case_sample_unnamed_photograph": {
+				"evidence": [
+					"view_demo_mounted_photograph_front",
+					"view_demo_mounted_photograph_back",
+					"page_demo_handling_margins"
+				],
+				"location": null
+			}
+		},
+		"inspections": {
+			"artifact_demo_mounted_photograph": {
+				"frames": {},
+				"view": "view_demo_mounted_photograph_back"
+			}
+		},
+		"map_selections": {
+			"map_demo_herodian_palestine": "loc_demo_caesarea_philippi",
+			"map_demo_valley": "loc_demo_market_town"
+		},
+		"open_view": {
+			"from": "",
+			"id": "",
+			"kind": ""
+		},
+		"reading_positions": {
+			"book_asv_1901": "asv_matthew_16_13",
+			"book_demo_handling_old_books": "page_demo_handling_margins",
+			"book_demo_herodian_handbook": "page_demo_herods_antipas",
+			"book_demo_reading_old_maps": "page_demo_maps_names",
+			"book_demo_valley_marks": "page_demo_marks_ferry",
+			"book_demo_valley_survey_notebook": "page_demo_survey_first_day"
+		},
+		"selected_case": "case_sample_post_office_clock"
+	}
+}

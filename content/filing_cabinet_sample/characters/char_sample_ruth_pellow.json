@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "char_sample_ruth_pellow",
+  "name": "Ruth Pellow",
+  "role": "Keeper of the lake harbour boathouse",
+  "portraits": {
+    "neutral": null
+  },
+  "appearance": {
+    "skin": "#d9ad8a",
+    "hair": "#5b4636",
+    "hair_style": "bun",
+    "headwear": "none",
+    "coat": "#3f5a6b",
+    "collar": "#e8e0cf",
+    "build": "medium"
+  },
+  "bio": "Ruth Pellow: keeper of the lake harbour boathouse. A synthetic person written for the filing cabinet demonstration.",
+  "contact": {
+    "via": "Lake Harbour boathouse",
+    "number": "Harbour 2",
+    "instructions": "The boy at the boathouse runs messages up to the cottage."
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

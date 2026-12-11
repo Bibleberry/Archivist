@@ -1,0 +1,4 @@
+{"schema_version": 1, "id": "townart_test_broken", "aspect": {"x": 3, "y": 2}, "image": "res://assets/maps/no_such_plan.png",
+ "streets": [{"id": "street_one", "label": "One", "points": [[0.1, 0.5], [1.4, 0.5]]},
+             {"id": "street_one", "label": "Again", "points": [[0.1, 0.6], [0.9, 0.6]]}],
+ "landmarks": [{"id": "lmk_nameless", "at": {"x": 0.5, "y": 0.4}}]}

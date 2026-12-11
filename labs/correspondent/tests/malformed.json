@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "recipients": [
+    {"id": "rcp_ok", "name": "Ok", "address": "Somewhere", "media": ["letter"], "known_when": {"all_flags": []}},
+    {"id": "rcp_ok", "name": "Duplicate", "address": "Elsewhere", "media": ["pigeon"], "known_when": {}},
+    {"id": "bad id", "name": "", "address": "", "media": [], "known_when": {"all_flags": [3]}}
+  ],
+  "requests": [
+    {"id": "req_unknown_recipient", "recipient": "rcp_missing", "medium": "letter", "intention": "x", "summary": "x", "eligible_when": {"all_flags": []},
+     "reply": {"after_checkpoints": 1, "sender": "x", "kind": "document", "document": {"id": "doc_a", "title": "a", "body": "a"}, "on_open": {"set_flags": []}, "host_acknowledgement": ""}},
+    {"id": "req_wrong_medium", "recipient": "rcp_ok", "medium": "telegram", "intention": "x", "summary": "x", "eligible_when": {"all_flags": []},
+     "reply": {"after_checkpoints": 0, "sender": "x", "kind": "prophecy", "document": {"id": "doc_a", "title": "", "body": ""}, "on_open": {"set_flags": "flag"}, "host_acknowledgement": 5}},
+    {"id": "req_no_reply", "recipient": "rcp_ok", "medium": "letter", "intention": "", "summary": "x", "eligible_when": {"all_flags": []}},
+    "not an object"
+  ]
+}

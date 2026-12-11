@@ -7,10 +7,12 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Technical architecture](docs/architecture.md)
 - [Content schema](docs/schema.md)
 - [Collaboration and continuity](docs/continuity.md)
+- [Chapters and story occurrences (Build 015 workshop prototype)](docs/story_workshop.md)
 - [Town map and discovered directions (Build 020 prototype)](docs/town_map.md)
 - [Illustrated interludes](docs/interludes.md) (Build 018)
 - [The sound of Archivist](docs/audio.md) (Build 021)
 - [The intern's journal](docs/journal.md) (Build 024)
+- [The Correspondent laboratory](labs/correspondent/README.md) (Build 026, standalone prototype)
 - [Demo inquiry: intended reasoning](docs/demo_inquiry.md) (contains the solution)
 - [Second demo inquiry: intended reasoning](docs/demo_inquiry_honest_measure.md) (contains the solution)
 - [Third demo inquiry, the Bible: intended reasoning and sources](docs/demo_inquiry_road_from_egypt.md) (contains the solution)
@@ -28,6 +30,8 @@ Godot 4.7.2 (stable), typed GDScript. The project opens and runs at the reposito
 
 - Production laboratories live in `labs/` as separate Godot projects that the game never imports (`labs/.gdignore`). [Lab 001, The Painted World](labs/painted_world/README.md): `godot --path labs/painted_world`.
 
+- Chapter and story event workshop (Build 015, standalone): `godot --path . res://scenes/story_demo/story_workshop.tscn` (own save under `user://story_workshop/`; see [docs/story_workshop.md](docs/story_workshop.md)).
+
 Command-line options (after `--`):
 
 | Option | Effect |
@@ -39,7 +43,8 @@ Command-line options (after `--`):
 | `--artifact=res://path/to/artifact.json` | Put a single artifact in the specimen cabinet (available whatever its file says), for checking its art and faces. Not saved unless `--save=` is also given. |
 | `--arrival-seconds=N` | A visitor's whole arrival, from their profile appearing at the window to their knock (default 7.5: a pass of up to 3.5 seconds, then 4 seconds). |
 | `--fast-arrivals` | The same, 2 seconds, for playtesting. |
-| `--reduced-motion` | No animated transitions: the twilight passes at once into lamplight, and turning in the room is instant. |
+| `--reduced-motion` | No animated transitions: the twilight passes at once into lamplight, and turning in the room is instant. Overrides the Reduce motion option for this run without changing it. |
+| `--preferences=user://name.cfg` | Use this preferences file instead of the ordinary one (see [Options](#options-build-022)). |
 
 Authored, public-safe demonstration content lives under `content/`. `content/library.json` lists the books, maps, photographs and objects, visitors, inquiries and events in the office. Every person, place, book and record in it is synthetic, except the Bible: the complete 1901 American Standard Version (see [The Bible text](#the-bible-text)). The history of the Herods is an invented handbook whose statements follow Josephus, with its sources listed in the developer notes.
 
@@ -91,6 +96,35 @@ Everything works with a mouse or a touch screen. Keyboard focus and Escape are e
 - **A return consultation.** They knock and are met at the door as before; nothing is judged at the door or on the telephone. Seated, the visitor sees your findings for their inquiry, read-only. **Present findings** shows them (a wrong or empty answer leaves the inquiry open and your findings unchanged; you can call again later); **Open notebook** lets you check first and comes back; **Not yet** sees them out.
 - **More than one inquiry.** Each received inquiry keeps its own findings, place and hints. Pages you add and places you choose go to the inquiry named in the reader ("Findings for: …") and on the map ("For: …"); **Switch inquiry** there, or **Work on this inquiry** in the notebook, changes it. The same page can be added to more than one inquiry. Presenting findings to a visitor always presents that visitor's inquiry.
 - **Research notebook (green, below the calendar).** Lists received inquiries with each visitor's portrait, what was asked, where each visitor is, and, separately under **Not yet heard**, people you asked to come another time (how to reach them, nothing about their question), and which inquiry research is going to. Your findings show the book, page heading and the opening of each page's text, plus the chosen place; **Remove** and **Clear place** edit them. **Ask for a hint** reveals one authored hint at a time. Nothing in the notebook shows which pages or place are correct.
+
+### Options (Build 022)
+
+Press **Options** at the top left of the seated view, or **F10** at any time (also over an open book), for sound, motion, reading text and the window. Changes apply at once and are saved a moment later. **Back** or Escape returns to exactly what was open. They are the player's preferences on this computer, not part of a game: every save slot uses them and no save is changed. They are kept in `preferences.cfg` beside the saves (see [Saving](#saving)).
+
+- **Sound.** A level and a mute for all sound, music, ambience and sound effects, and **Play the knock** to hear them (the screen also says when it played, or that it played silently). The office's only sound is the knock at the door, which follows the sound effects level. Nothing plays music or ambience yet, so those levels are stored for later and can be heard in the options workshop.
+- **Motion.** **Reduce motion**: the evening falls at once and turning in the room is instant. Started with `--reduced-motion`, it is on for that run and cannot be changed there, and the saved choice is kept.
+- **Reading text.** Smaller, Standard, Larger or Largest: books, letters and the Bible open at that size, and an open one changes at once. A− and A+ still adjust the book in front of you.
+- **Display** (desktop). In a window or full screen (borderless, so other windows stay a switch away; choose **In a window** to come back). If the window was set on the command line (`--resolution`, `--fullscreen`, …), it is left alone for that run.
+- **Restore defaults…** asks first, then resets every option. Your games are untouched.
+
+If the preferences file cannot be read, or comes from a newer version, the defaults are used and the options screen says so. The file is kept as it is until you change something, and then it is moved aside as `preferences.unreadable.cfg` (or `.unsupported.cfg`). If saving fails, the screen says so, and your choice still applies until you quit.
+
+**Options workshop.** `godot --path . res://scenes/options/options_workshop.tscn` opens an isolated demonstration that reads no save. It adds a demo bus layout for itself only (Music, Ambience, SFX), plays a synthesized arpeggio, soft noise and the knock, and shows each bus's level as a bar with a word for what is sounding. It also has the office's evening light and a sliding card for reduced motion, and a book reader for text size. It uses the same preferences file as the game.
+
+### Acceptance check: the player's preferences (Build 022)
+
+About ten minutes. It uses an isolated preferences file and no save slot, so neither your progress nor your own options are touched (to start again, delete `accept022.cfg` from the save folder):
+
+1. `godot --headless --path . --import` once after pulling (new scripts).
+2. **Hear and see.** `godot --path . res://scenes/options/options_workshop.tscn -- --preferences=user://accept022.cfg`. Play the music and the ambience and press Knock. Open **Options (F10)** and move each slider, then mute each one: you should hear each change, and the bar for that bus should follow it.
+3. **Motion.** Press **Evening**, then **Turn**: both are animated. Turn on **Reduce motion** and press them again: both happen at once.
+4. **Text.** Try every reading size: the book on the right changes at once, without clipping. Repeat with `--resolution 800x360` before `--`. In that run the window option is disabled, with the reason given.
+5. **Window.** Choose **Full screen**, then **In a window**. Alt-Tab while in full screen: you should be able to leave and return.
+6. **While playing.** `godot --path . -- --no-save --preferences=user://accept022.cfg`. Open a book, press F10 and change the reading size, the knock level and reduced motion. **Back**: the book is still open at the same page and at the new size. Wait for the knock.
+7. **Persistence.** Quit, then run the same command again. The options are as you left them, and they are the same in the workshop.
+8. **Overrides.** Add `--reduced-motion` after `--`: the option is shown on and cannot be changed, with the reason. Run without it again: your own choice is back.
+9. **Defaults and a bad file.** **Restore defaults…** → **Keep my options** changes nothing; **Restore** resets everything. Quit, replace `accept022.cfg` with nonsense, and run again: you get the defaults and a note when the options open. Change something: the nonsense is kept as `accept022.unreadable.cfg`.
+10. **Keyboard and touch.** Tab through the options (focus never leaves them), use the arrow keys on a slider, then Escape. Do steps 3 and 4 again by touch if you can.
 
 ### Saving
 
@@ -174,6 +208,20 @@ A standalone demonstration, separate from the office and its saves ([details](do
 8. **Narrow window, touch, keyboard.** Run with `--resolution 800x360` (before `res://…`): the text sits beside the picture and everything is pressable. Try it by touch and with the keyboard alone (Tab, Enter, arrows, Escape).
 
 Automated checks for all of this are in `tests/interlude_tests.gd` (run with the other headless checks).
+
+### Trying encounters in town (Build 025)
+
+A standalone demonstration, separate from the office and its saves ([details](docs/encounters.md)). About ten minutes; the people are fictional placeholders and nothing in it belongs to the story.
+
+1. Run `godot --headless --path . --import` once after pulling. Then `godot --path . res://scenes/encounter/encounter_demo.tscn`. It saves only to `user://encounter_demo/demo_save.json`; add `-- --encounter-save=user://encounter_demo/another.json` for a fresh slot. **Reset** starts over.
+2. **A visitor at the door.** In the study, pick a document and scroll part way. Press **A knock at the door**, read on (Continue, Enter or Space), then **Ask him to call another time**: you are back on the same document and scroll, and nothing counts as finished. Press **He calls again**: he is at the door again, with **Earlier** showing only what was already said. Invite him in (or press 1) and talk to the end. A further knock does not replay it.
+3. **A boundary.** Press **Write a note…**, then knock: it waits until the note is put down.
+4. **Someone away from home.** Go to the **River** and **Walk along the path**. She is described, not named, until she gives her name; if you wish her good afternoon at once, she stays unnamed. Midway, press **Reload** (or close the window and run the command again): the conversation resumes on the same line.
+5. **Something heard.** At the **Market**, stop at the apple stall and follow the conversation. **Things heard** lists what she said, and the way to the mill as *heard of, not located*.
+6. **An acquaintance.** At the market, **Pass the draper's shop**: Miss Hurst (the same person who may bring the office an inquiry) now has an extra action about the mill because you heard of it. Try again: not today. **Next day**, pass again: a short second greeting, not the first conversation repeated. **People met** lists each person apart from their meetings.
+7. **Broken content, keyboard and narrow window.** **Broken example** lists what is wrong with an invalid encounter. Escape steps away from a conversation; 1–3 take actions. Run with `--resolution 800x360` (before `res://…`): everything should be readable and pressable.
+
+Automated checks are in `tests/town_encounter_tests.gd` (run with the other headless checks).
 
 ### Playtesting the day and the night (Build 013)
 

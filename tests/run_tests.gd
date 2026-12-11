@@ -40,6 +40,7 @@ func _initialize() -> void:
 	# Arrivals advance only when a test says so (ArrivalDirector.advance), so timing
 	# never depends on how fast the machine runs the frames.
 	ArrivalDirector.automatic_default = false
+	OfficeLight.reduced_motion_default = true
 	# Fades show the result at once; the fade itself is checked by the encounter tests.
 	HistorianOffice.transition_seconds = 0.0
 	# Turning in the room shows the new perspective at once (the slide is presentation).
@@ -98,6 +99,14 @@ func _run() -> void:
 	await desk_comparison.run()
 	var archive014 := WorkingArchiveTests.new(self)
 	await archive014.run()
+	var day_night := DayNightTests.new(self)
+	await day_night.run()
+	var interludes := InterludeTests.new(self)
+	await interludes.run()
+	var journal := JournalTests.new(self)
+	await journal.run()
+	var audio := AudioTests.new(self)
+	await audio.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)
@@ -196,7 +205,7 @@ func _test_touch_emulation_setting() -> void:
 func _test_library_loads() -> void:
 	var library := LibraryLoader.load_file(LIBRARY)
 	_check(library.is_ok(), "demo library loads without errors: %s" % "; ".join(library.errors))
-	_check(library.books.size() == 10, "library lists ten books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks, the Bible and the notice kept in a desk drawer")
+	_check(library.books.size() == 11, "library lists eleven books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks, the Bible, the notice kept in a desk drawer and the note delivered at night")
 	var ids := {}
 	var titles := {}
 	for book in library.books:
@@ -208,7 +217,7 @@ func _test_library_loads() -> void:
 			_check(book.page_count() >= 2, "%s has readable pages" % book.id)
 	for original in [BOOK_A, BOOK_B, BOOK_C]:
 		_check(library.book(original).page_count() >= 3, "%s keeps at least three pages" % original)
-	_check(ids.size() == 10 and titles.size() == 10, "the library's books have distinct IDs and titles")
+	_check(ids.size() == 11 and titles.size() == 11, "the library's books have distinct IDs and titles")
 	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null
 		and library.book(BOOK_D) != null and library.book(LETTER) != null,
 		"books are indexed by their stable IDs, including the original demonstration book")
@@ -528,7 +537,7 @@ func _test_shelf_and_multiple_books() -> void:
 	var a := office.book_object_for(BOOK_A)
 	var b := office.book_object_for(BOOK_B)
 	var c := office.book_object_for(BOOK_C)
-	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE, &"book_demo_office_notice"], "office loads the library's books in manifest order")
+	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE, &"book_demo_office_notice", &"book_demo_night_note"], "office loads the library's books in manifest order")
 	_check(office.available_book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, HANDBOOK, MARKS, BIBLE],
 		"the seven books available from the start (the Bible among them) are presented in order; the letter is not")
 	_check(a.visible and not b.visible and not c.visible and not office.book_object_for(BOOK_D).visible,
@@ -1027,7 +1036,7 @@ func fetch_post(office: HistorianOffice) -> void:
 	await _frames(1)
 
 
-## An encoded save less what Build 014 added (save version 11): parcels opened, things
+## An encoded save less what Build 014 added (save version 12): parcels opened, things
 ## taken out of the drop box, and what each desk entry rests on (checked to rest on
 ## nothing). For comparing an older save, re-encoded, with the original. Returns a copy.
 func without_build014(encoded: Dictionary) -> Dictionary:
@@ -1059,11 +1068,19 @@ func call_back(office: HistorianOffice, case_id: StringName) -> void:
 
 
 ## Ends the day through the calendar with clicks (in window coordinates when
-## `window`), and closes the result unless `close` is false.
+## `window`): closes the office for the evening (Build 013), unless it is already
+## night, then begins the next day; closes the result unless `close` is false.
 func advance_calendar(office: HistorianOffice, window := false, close := true) -> void:
 	if office.facing() == OfficeRoom.BOARD:
 		await back_to_chair(office)
 	var at := func(control: Control) -> Vector2: return _to_window(_centre(control)) if window else _centre(control)
+	if not office.session.is_night():
+		_click(at.call(office.calendar))
+		await _frames(2)
+		_click(at.call(office.calendar_view.advance_button()))
+		await _frames(1)
+		_click(at.call(office.calendar_view.close_button()))
+		await _frames(1)
 	_click(at.call(office.calendar))
 	await _frames(2)
 	_click(at.call(office.calendar_view.advance_button()))

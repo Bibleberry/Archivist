@@ -4,7 +4,7 @@ extends RefCounted
 ## by the door. The rules (DeskStacking's kinds and geometry, snapping, piles taken
 ## apart, reordered and moved, deterministically; the drop box's packages, parcels
 ## opened, things taken out once to their home or the desk; nothing read or collected
-## by either); content and save checks (packages in events, save version 11, the pure
+## by either); content and save checks (packages in events, save version 12, the pure
 ## migration of version 10 saves, impossible piles and post refused); and the office:
 ## a pile made by dragging on the board, the same pile in the seated view, the pile's
 ## list by click, touch and keyboard, the drop box by the door, and a restart keeping
@@ -307,7 +307,7 @@ func _test_post_content_checks() -> void:
 
 
 func _test_post_saves() -> void:
-	t._check(SaveCodec.SAVE_VERSION == 11, "Build 014 writes save version 11")
+	t._check(SaveCodec.SAVE_VERSION == 12, "Build 014 writes save version 12")
 	# A version 10 save made before the parcel came: it is delivered to the box later.
 	var session := GameSession.new(_library)
 	for day in [1, 2]:
@@ -316,10 +316,12 @@ func _test_post_saves() -> void:
 	session.retrieve_to_desk(HANDLING)
 	var v10 := _as_version10(SaveCodec.encode(session))
 	var original := JSON.stringify(v10)
-	var migrated := SaveCodec.migrate_v10(v10, _library)
-	t._check(JSON.stringify(v10) == original and JSON.stringify(SaveCodec.migrate_v10(v10, _library)) == JSON.stringify(migrated),
+	var after_v10 := SaveCodec.migrate_v10(v10)
+	var migrated := SaveCodec.migrate_v11(after_v10, _library)
+	t._check(JSON.stringify(v10) == original and JSON.stringify(SaveCodec.migrate_v11(SaveCodec.migrate_v10(v10), _library)) == JSON.stringify(migrated),
 		"migration from version 10 is pure and deterministic")
-	t._check(migrated["save_version"] == 11 and migrated["progress"]["opened_parcels"] == [] and migrated["progress"]["unpacked_resources"] == [String(LETTER)]
+	t._check(migrated["save_version"] == 12 and migrated["progress"]["phase"] == "day"
+		and migrated["progress"]["opened_parcels"] == [] and migrated["progress"]["unpacked_resources"] == [String(LETTER)]
 		and (migrated["workspace"]["desk"] as Array).all(func(e: Dictionary) -> bool: return e["on"] == ""),
 		"the letter that came before is taken out already; nothing rests on anything")
 	var decoded := SaveCodec.decode(v10, _library)
@@ -357,7 +359,7 @@ func _test_post_saves() -> void:
 func _test_playtest_fixture() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYTEST014))
 	var decoded := SaveCodec.decode(raw, _library) if raw is Dictionary else null
-	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the Build 014 playtest save is a valid version 11 save")
+	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the Build 014 playtest save is a valid version 12 save")
 	if decoded == null or not decoded.is_ok():
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)
@@ -367,6 +369,16 @@ func _test_playtest_fixture() -> void:
 		"the letter and the wrapped parcel wait in the drop box")
 	t._check(session.is_piled(HANDLING) and session.pile_of(HANDLING).size() == 3 and session.desk_resources().size() >= 5,
 		"the desk has a pile of three and some things lying free")
+	var pre_merge: Dictionary = raw.duplicate(true)
+	pre_merge["save_version"] = 11
+	pre_merge["progress"].erase("phase")
+	var upgraded := SaveCodec.decode(pre_merge, _library)
+	t._check(upgraded.is_ok() and upgraded.migrated_from == 11 and upgraded.progress.phase == ProgressState.PHASE_DAY
+		and upgraded.progress.opened_parcels == decoded.progress.opened_parcels
+		and upgraded.progress.unpacked_resources == decoded.progress.unpacked_resources
+		and upgraded.workspace.desk.map(func(entry: WorkspaceState.DeskEntry) -> String: return String(entry.under))
+			== decoded.workspace.desk.map(func(entry: WorkspaceState.DeskEntry) -> String: return String(entry.under)),
+		"a pre-merge Build 014 version 11 save gains daytime without losing its pile or post state")
 
 
 # --- Office --------------------------------------------------------------------------------
@@ -574,6 +586,7 @@ func _round_trip(session: GameSession) -> GameSession:
 ## What Build 012 would have written for this state (no piles, no record of the post).
 func _as_version10(encoded: Dictionary) -> Dictionary:
 	var data: Dictionary = t.without_build014(encoded)
+	data["progress"].erase("phase")
 	data["save_version"] = 10
 	return JSON.parse_string(JSON.stringify(data))
 

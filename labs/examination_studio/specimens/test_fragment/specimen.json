@@ -1,0 +1,89 @@
+{
+	"format": "archivist.examination_specimen",
+	"version": 1,
+	"id": "test_fragment",
+	"title": "Test fragment",
+	"kind": "fragment",
+	"test_material": true,
+	"description": "A broken piece of fired clay, marked on both sides. Synthetic test material.",
+	"physical_size_mm": [
+		118,
+		92
+	],
+	"provenance": {
+		"made_by": "Drawn procedurally for Archivist Lab 002 by tools/make_specimens.gd",
+		"method": "SVG primitives and StrokeFont; the back is the front's outline mirrored, as the reverse of one piece.",
+		"rights": "Original synthetic test material made for the Archivist repository; distributed under the project's own terms.",
+		"sources": "specimens/test_fragment/source/*.svg"
+	},
+	"faces": [
+		{
+			"id": "front",
+			"label": "Front",
+			"alpha": true,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "LOT 3 · OIL",
+					"region": [
+						0.1479,
+						0.2227,
+						0.6615,
+						0.1255
+					]
+				},
+				{
+					"text": "FORTY MEASURE[S]",
+					"region": [
+						0.1479,
+						0.3955,
+						0.7121,
+						0.1255
+					],
+					"note": "The last letter is broken away."
+				},
+				{
+					"text": "SEALED BY K. [ … ]",
+					"region": [
+						0.1479,
+						0.5682,
+						0.7121,
+						0.1255
+					],
+					"note": "Broken off at the right edge; the rest of the line is lost."
+				}
+			],
+			"image": "front.png",
+			"thumbnail": "front_thumb.png",
+			"pixel_size": [
+				2800,
+				2200
+			],
+			"relief": "front_relief.png"
+		},
+		{
+			"id": "back",
+			"label": "Back",
+			"alpha": true,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "17",
+					"region": [
+						0.6829,
+						0.2691,
+						0.1186,
+						0.0982
+					],
+					"note": "Scratched, upper right."
+				}
+			],
+			"image": "back.png",
+			"thumbnail": "back_thumb.png",
+			"pixel_size": [
+				2800,
+				2200
+			]
+		}
+	]
+}

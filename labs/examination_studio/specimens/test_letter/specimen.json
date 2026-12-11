@@ -1,0 +1,188 @@
+{
+	"format": "archivist.examination_specimen",
+	"version": 1,
+	"id": "test_letter",
+	"title": "Test letter",
+	"kind": "document",
+	"test_material": true,
+	"description": "A folded letter in ink, with its address on the outside. Synthetic test material.",
+	"physical_size_mm": [
+		200,
+		266
+	],
+	"provenance": {
+		"made_by": "Drawn procedurally for Archivist Lab 002 by tools/make_specimens.gd",
+		"method": "SVG primitives and StrokeFont as a slanted ink hand; paper fibres and foxing are seeded strokes.",
+		"rights": "Original synthetic test material made for the Archivist repository; distributed under the project's own terms.",
+		"sources": "specimens/test_letter/source/*.svg"
+	},
+	"faces": [
+		{
+			"id": "page",
+			"label": "Letter",
+			"alpha": false,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "12 MARCH, YEAR 14.",
+					"region": [
+						0.4917,
+						0.0994,
+						0.4387,
+						0.0318
+					]
+				},
+				{
+					"text": "DEAR R.,",
+					"region": [
+						0.0834,
+						0.1744,
+						0.2096,
+						0.0318
+					]
+				},
+				{
+					"text": "THE CRATES CAME BY THE LATE BOAT.",
+					"region": [
+						0.0834,
+						0.2494,
+						0.7822,
+						0.0318
+					]
+				},
+				{
+					"text": "TWO WERE OPENED ON THE QUAY BEFORE",
+					"region": [
+						0.0834,
+						0.3144,
+						0.8063,
+						0.0318
+					]
+				},
+				{
+					"text": "I ARRIVED, AND ONE SEAL IS MISSING.",
+					"region": [
+						0.0834,
+						0.3794,
+						0.8305,
+						0.0318
+					]
+				},
+				{
+					"text": "I HAVE KEPT THE OTHER SEAL FOR YOU",
+					"region": [
+						0.0834,
+						0.4444,
+						0.8003,
+						0.0318
+					]
+				},
+				{
+					"text": "TO SEE. DO NOT WRITE TO THE OFFICE",
+					"region": [
+						0.0834,
+						0.5094,
+						0.8003,
+						0.0318
+					]
+				},
+				{
+					"text": "UNTIL WE HAVE SPOKEN.",
+					"region": [
+						0.0834,
+						0.5744,
+						0.511,
+						0.0318
+					]
+				},
+				{
+					"text": "YOURS IN HASTE,",
+					"region": [
+						0.4917,
+						0.6494,
+						0.3723,
+						0.0318
+					]
+				},
+				{
+					"text": "T.",
+					"region": [
+						0.4917,
+						0.7144,
+						0.071,
+						0.0318
+					]
+				},
+				{
+					"text": "SEE THE BACK",
+					"region": [
+						0.0333,
+						0.6563,
+						0.0417,
+						0.1625
+					],
+					"note": "Small, written up the left margin.",
+					"reveal": "close"
+				}
+			],
+			"image": "page.png",
+			"thumbnail": "page_thumb.png",
+			"pixel_size": [
+				2400,
+				3200
+			]
+		},
+		{
+			"id": "outside",
+			"label": "Outside",
+			"alpha": false,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "R. HALVERN",
+					"region": [
+						0.3037,
+						0.3952,
+						0.4307,
+						0.052
+					],
+					"note": "Address, three lines."
+				},
+				{
+					"text": "4 TANNERS ROW",
+					"region": [
+						0.3037,
+						0.464,
+						0.542,
+						0.052
+					]
+				},
+				{
+					"text": "NORTH QUAY",
+					"region": [
+						0.3037,
+						0.5327,
+						0.4307,
+						0.052
+					]
+				},
+				{
+					"text": "LAB POST / 14 MAR",
+					"region": [
+						0.6417,
+						0.075,
+						0.2167,
+						0.1625
+					],
+					"note": "Postmark, upper right."
+				}
+			],
+			"image": "outside.png",
+			"thumbnail": "outside_thumb.png",
+			"pixel_size": [
+				2400,
+				3200
+			]
+		}
+	]
+}

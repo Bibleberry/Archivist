@@ -4,8 +4,9 @@ extends RefCounted
 ##
 ## An event is a predicate plus effects, nothing else. There is exactly one
 ## scheduling mechanism in this build: the predicate is checked at deterministic
-## progression checkpoints (see GameSession). Any other field, such as a delay,
-## repeat, time of day or random chance, is reported as
+## progression checkpoints (see GameSession). The predicate's optional `phase`
+## ("day" or "night", Build 013) restricts it to one phase of the day. Any other
+## field, such as a delay, repeat, clock time, random chance or delivery channel, is reported as
 ## unsupported rather than silently ignored. The predicate is required, because an
 ## event has no other route to happening. References to other content are checked
 ## by LibraryLoader. `deliveries` (Build 014) only says how what the event unlocks

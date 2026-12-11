@@ -81,7 +81,7 @@ func _test_storage_metadata() -> void:
 			"%s (%s) is kept in %s" % [book.id, book.type, expected])
 	t._check(_library.book(HANDLING).starts_on_desk() and not _library.book(DAYBOOK).starts_on_desk()
 		and not _library.book(LETTER).starts_on_desk(), "only the authored starting book begins on the desk")
-	t._check(_library.books_in_storage(TRAY) == [CARROW_LETTER, LETTER]
+	t._check(_library.books_in_storage(TRAY) == [CARROW_LETTER, LETTER, &"book_demo_night_note"]
 		and _library.books_in_storage(SHELF) == [HANDLING, MAPS_BOOK, SURVEY, DAYBOOK, HANDBOOK, MARKS, BIBLE], "storage lists its resources in manifest order")
 
 	var base: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/books/book_demo_professor_letter.json"))
@@ -602,7 +602,7 @@ func _test_tray_in_office(window_size: Vector2i) -> void:
 	t.root.add_child(office)
 	await t._frames(3)
 	var screen := office.get_global_rect()
-	for i in 2:
+	for i in 4:  # two days, each through its evening (Build 013)
 		office.open_calendar()
 		await t._frames(1)
 		office.calendar_view.advance_button().pressed.emit()
@@ -758,9 +758,10 @@ func _test_arrivals_wait_for_the_desk() -> void:
 		"the announced visitor waits; nothing interrupts the player")
 
 	# No starvation: a visitor expected while another waits at the door still arrives.
-	office.open_calendar()
-	office.calendar_view.advance_button().pressed.emit()
-	office.calendar_view.close()
+	# (Straight to the next day, as the session allows: through the evening, Edith
+	# would be asked back for the morning; that is tested in day_night_tests.gd.)
+	session.advance_day(session.progress.day)
+	office._render_room()
 	await t._frames(1)
 	t._check(arrivals.advance(1000.0) == HENRY and _ids(session.visitors_at_door()) == [EDITH, HENRY]
 		and office.door.visitor_count == 2, "the next visitor arrives while the first still waits")

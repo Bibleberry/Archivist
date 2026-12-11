@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 10 and reads versions 1 to 10.
+## Save-format policy: this build writes version 12 and reads versions 1 to 12.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 10 save. Nothing is
-## written while loading; the next autosave writes version 10, and the older file
+## functions; the result is then validated like any version 12 save. Nothing is
+## written while loading; the next autosave writes version 12, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -65,7 +65,9 @@ extends RefCounted
 ##   visitor seated the player stays in the chair, and such a view (Build 011 showed
 ##   the seated visitor instead on restart) becomes the visitor's consultation. Every
 ##   other facing and view is kept: a wall stays a wall, the chair stays the chair.
-## - `migrate_v10()` (Build 012, before piles and the drop box): nothing lay in a pile
+## - `migrate_v10()` (Build 012, before day and night): adds `progress.phase` "day";
+##   every earlier build played in daytime, changing nothing else.
+## - `migrate_v11()` (Build 013, before piles and the drop box): nothing lay in a pile
 ##   (each desk entry gains `"on": ""`, resting on nothing, at its own position); every
 ##   package that had already come by post (its event applied) was put straight into its
 ##   home then, so it counts as delivered, opened and taken out (`opened_parcels`,
@@ -75,7 +77,7 @@ extends RefCounted
 ##
 ## Every save, of whatever version, is then settled by `settle_comparison()` (the Build
 ## 012 acceptance correction, which changes what a comparison may hold but not the
-## format, so the version stays 10): a comparison is done at the working board with what
+## format): a comparison is done at the working board with what
 ## lies on the desk. A pane showing an available source not on the desk (in its storage,
 ## or the wall map) is emptied, to offer the choice again; a comparison returning to a
 ## view away from the desk (at a wall, from the notebook or the map) or opened from the
@@ -114,13 +116,13 @@ extends RefCounted
 ## well formed (GameSession.pile_problem), opened parcels are arrived parcels, and a
 ## resource is recorded as taken out of the drop box only if it arrived in a package.
 
-const SAVE_VERSION := 11
+const SAVE_VERSION := 12
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
 	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
-	"unlocked_drawers", "opened_drawers", "opened_parcels", "unpacked_resources",
+	"unlocked_drawers", "opened_drawers", "opened_parcels", "unpacked_resources", "phase",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections", "comparison",
@@ -226,6 +228,7 @@ static func encode(session: GameSession) -> Dictionary:
 			"opened_drawers": _strings(progress.opened_drawers),
 			"opened_parcels": _strings(progress.opened_parcels),
 			"unpacked_resources": _strings(progress.unpacked_resources),
+			"phase": String(progress.phase),
 		},
 		"workspace": {
 			"reading_positions": pages,
@@ -294,7 +297,9 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 	if int(root["save_version"]) == 9:
 		root = migrate_v9(root)
 	if int(root["save_version"]) == 10:
-		root = migrate_v10(root, content)
+		root = migrate_v10(root)
+	if int(root["save_version"]) == 11:
+		root = migrate_v11(root, content)
 	root = settle_comparison(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
@@ -519,41 +524,57 @@ static func migrate_v9(root: Dictionary) -> Dictionary:
 	return data
 
 
-## Converts a version 10 save (Build 012) to version 11. Pure and deterministic: the
-## input is not modified. Build 012 had no piles, so every desk entry rests on nothing
-## (`"on": ""`). It had no drop box: what an applied event brought went straight to its
-## home, so every package of an applied event counts as opened and its contents as taken
-## out (in content order); nothing is delivered twice. Records that are not objects are
-## left for validation.
-static func migrate_v10(root: Dictionary, content: LibraryLoader.Result) -> Dictionary:
+## Converts a version 10 save (Build 012, before day and night) to version 11. Pure and
+## deterministic: sets `save_version` 11 and adds `progress.phase` "day" (every earlier
+## build played in daytime), changing nothing else. A progress record that is not an
+## object is left for validation to reject.
+static func migrate_v10(root: Dictionary) -> Dictionary:
 	var data := root.duplicate(true)
 	data["save_version"] = 11
 	var progress: Variant = data.get("progress")
+	if progress is Dictionary and not (progress as Dictionary).has("phase"):
+		progress["phase"] = String(ProgressState.PHASE_DAY)
+	return data
+
+
+## Converts a version 11 save (Build 013 or the pre-merge Build 014 schema) to version
+## 12. Pure and deterministic: pre-014 saves gain empty pile links and post records
+## inferred from applied events; pre-013 Build 014 saves keep their existing pile/post
+## state and gain the daytime phase.
+static func migrate_v11(root: Dictionary, content: LibraryLoader.Result) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 12
+	var progress: Variant = data.get("progress")
+	var has_post_state := progress is Dictionary \
+		and ((progress as Dictionary).has("opened_parcels") or (progress as Dictionary).has("unpacked_resources"))
 	if progress is Dictionary:
-		var opened: Array = []
-		var unpacked: Array = []
-		var applied: Variant = progress.get("applied_events")
-		if applied is Array:
-			for event_id: Variant in applied:
-				var event := content.event(StringName(event_id)) if event_id is String else null
-				if event == null:
-					continue
-				for delivery in event.deliveries:
-					if delivery.is_parcel():
-						opened.append(String(delivery.id))
-					for item in delivery.contents:
-						unpacked.append(String(item))
-		progress["opened_parcels"] = opened
-		progress["unpacked_resources"] = unpacked
+		if not progress.has("phase"):
+			progress["phase"] = String(ProgressState.PHASE_DAY)
+		if not has_post_state:
+			var opened: Array = []
+			var unpacked: Array = []
+			var applied: Variant = progress.get("applied_events")
+			if applied is Array:
+				for event_id: Variant in applied:
+					var event := content.event(StringName(event_id)) if event_id is String else null
+					if event == null:
+						continue
+					for delivery in event.deliveries:
+						if delivery.is_parcel():
+							opened.append(String(delivery.id))
+						for item in delivery.contents:
+							unpacked.append(String(item))
+			progress["opened_parcels"] = opened
+			progress["unpacked_resources"] = unpacked
 	var workspace: Variant = data.get("workspace")
-	if workspace is Dictionary and workspace.get("desk") is Array:
+	if not has_post_state and workspace is Dictionary and workspace.get("desk") is Array:
 		for entry: Variant in workspace["desk"]:
-			if entry is Dictionary:
+			if entry is Dictionary and not entry.has("on"):
 				entry["on"] = ""
 	return data
 
 
-## Settles a version 10 save (written, or migrated) under the Build 012 acceptance
+## Settles a version 12 save (written, or migrated) under the Build 012 acceptance
 ## correction: the comparison is done at the working board with what lies on the desk.
 ## Pure and deterministic: the input is not modified, and a save that already meets the
 ## rule comes back equal.
@@ -760,6 +781,16 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 	_decode_deferred(data.get("deferred_cases"), content, progress, errors)
 	_decode_contacts(data.get("known_contacts"), content, progress, errors)
 	_decode_visits(data.get("visits"), content, progress, errors)
+	var phase: Variant = data["phase"]
+	if not (phase is String and ProgressState.PHASES.has(StringName(phase))):
+		errors.append("progress.phase must be \"day\" or \"night\" (found %s)." % ContentChecks.describe(phase))
+	else:
+		progress.phase = StringName(phase)
+		if progress.phase == ProgressState.PHASE_NIGHT:
+			for case_id: StringName in progress.visits:
+				if progress.visits[case_id] != ProgressState.VISIT_ARRIVING:
+					errors.append("the visitor for \"%s\" cannot be %s at night; visitors are received in daytime." \
+						% [case_id, "seated" if progress.visits[case_id] == ProgressState.VISIT_SEATED else "at the door"])
 	return progress
 
 

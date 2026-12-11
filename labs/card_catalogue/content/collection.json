@@ -1,0 +1,602 @@
+{
+	"id": "collection_demo",
+	"note": "Synthetic, public-safe demonstration collection for the card-catalogue laboratory. Every title, author, place, shelf and drawer is invented.",
+	"shelves": {
+		"shelf_a": "Bookshelf, bay A (top)",
+		"shelf_b": "Bookshelf, bay B",
+		"shelf_c": "Bookshelf, bay C",
+		"shelf_d": "Bookshelf, bay D (bottom)"
+	},
+	"drawers": {
+		"drawer_left_1": "Left pedestal, first drawer",
+		"drawer_right_1": "Right pedestal, first drawer"
+	},
+	"resources": [
+		{
+			"id": "bk_coastal_grammar",
+			"type": "reference_book",
+			"title": "A Grammar of Coastal Inscriptions",
+			"authors": [
+				"Halloran, Edith"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on a grammar of coastal inscriptions (never catalogued)."
+		},
+		{
+			"id": "bk_lamp_typology",
+			"type": "reference_book",
+			"title": "Lamps of the Lowland Towns: A Typology",
+			"authors": [
+				"Varga, Tomas"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on lamps of the lowland towns: a typology (never catalogued)."
+		},
+		{
+			"id": "bk_lamp_typology_2",
+			"type": "reference_book",
+			"title": "Lamps of the Lowland Towns: A Typology",
+			"authors": [
+				"Varga, Tomas"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on lamps of the lowland towns: a typology (never catalogued)."
+		},
+		{
+			"id": "bk_weights",
+			"type": "reference_book",
+			"title": "On Weights, Measures and Their Marks",
+			"authors": [
+				"Ostrander, Philippa"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on on weights, measures and their marks (never catalogued)."
+		},
+		{
+			"id": "bk_road_survey",
+			"type": "reference_book",
+			"title": "The Eastern Road Survey, 1903–1905",
+			"authors": [
+				"Pell, Ambrose",
+				"Quist, Nora"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on the eastern road survey, 1903–1905 (never catalogued)."
+		},
+		{
+			"id": "bk_seal_handbook",
+			"type": "reference_book",
+			"title": "Seal Impressions: A Handbook for the Field",
+			"authors": [
+				"Ibbotson, Ruth"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on seal impressions: a handbook for the field (never catalogued)."
+		},
+		{
+			"id": "bk_ohara_letters",
+			"type": "reference_book",
+			"title": "O'Hara on Ancient Correspondence",
+			"authors": [
+				"O'Hara, Desmond"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on o'hara on ancient correspondence (never catalogued)."
+		},
+		{
+			"id": "bk_well_cisterns",
+			"type": "reference_book",
+			"title": "Wells & Cisterns of the Hill Country",
+			"authors": [
+				"Abernethy, Lionel"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on wells & cisterns of the hill country (never catalogued)."
+		},
+		{
+			"id": "bk_anon_travels",
+			"type": "reference_book",
+			"title": "Travels Among the Ruined Gates",
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on travels among the ruined gates (never catalogued)."
+		},
+		{
+			"id": "bk_anon_glossary",
+			"type": "reference_book",
+			"title": "A Glossary of Market Terms",
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on a glossary of market terms (never catalogued)."
+		},
+		{
+			"id": "bk_pottery_1",
+			"type": "reference_book",
+			"title": "Pottery and the Dating of Strata",
+			"authors": [
+				"Marchetti, Ilse"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on pottery and the dating of strata (never catalogued)."
+		},
+		{
+			"id": "bk_pottery_2",
+			"type": "reference_book",
+			"title": "Pottery and the Dating of Strata",
+			"authors": [
+				"Ferrante, Joseph"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on pottery and the dating of strata (never catalogued)."
+		},
+		{
+			"id": "bk_bronze",
+			"type": "reference_book",
+			"title": "Bronze in the Valley Settlements",
+			"authors": [
+				"Zellweger, Anton"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on bronze in the valley settlements (never catalogued)."
+		},
+		{
+			"id": "bk_epigraphy",
+			"type": "reference_book",
+			"title": "Elementary Epigraphy",
+			"authors": [
+				"Halloran, Edith"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on elementary epigraphy (never catalogued)."
+		},
+		{
+			"id": "bk_epigraphy_adv",
+			"type": "reference_book",
+			"title": "Epigraphy, Advanced: Worn and Recut Letters",
+			"authors": [
+				"Halloran, Edith"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on epigraphy, advanced: worn and recut letters (never catalogued)."
+		},
+		{
+			"id": "bk_harbours",
+			"type": "reference_book",
+			"title": "Harbours of the Inner Sea",
+			"authors": [
+				"Nakamura, Saul"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on harbours of the inner sea (never catalogued)."
+		},
+		{
+			"id": "bk_grain",
+			"type": "reference_book",
+			"title": "Grain, Granaries and the Provincial Tax",
+			"authors": [
+				"Ostrander, Philippa"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on grain, granaries and the provincial tax (never catalogued)."
+		},
+		{
+			"id": "bk_scribes",
+			"type": "reference_book",
+			"title": "Scribes and Their Tools",
+			"authors": [
+				"Ueland, Margit"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on scribes and their tools (never catalogued)."
+		},
+		{
+			"id": "bk_terraces",
+			"type": "reference_book",
+			"title": "Terraced Fields: A Survey",
+			"authors": [
+				"Yardley, Constance"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on terraced fields: a survey (never catalogued)."
+		},
+		{
+			"id": "bk_dyes",
+			"type": "reference_book",
+			"title": "Purple Dyes and the Shell Middens",
+			"authors": [
+				"Kwiatek, Lev"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on purple dyes and the shell middens (never catalogued)."
+		},
+		{
+			"id": "bk_calendars",
+			"type": "reference_book",
+			"title": "Calendars of the Old Towns",
+			"authors": [
+				"Esterhazy, Clio"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on calendars of the old towns (never catalogued)."
+		},
+		{
+			"id": "bk_gazetteer",
+			"type": "reference_book",
+			"title": "A Gazetteer of Abandoned Places",
+			"authors": [
+				"Rourke, Bernard"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on a gazetteer of abandoned places (never catalogued)."
+		},
+		{
+			"id": "bk_numbers",
+			"type": "reference_book",
+			"title": "1001 Numerals: Signs for Counting",
+			"authors": [
+				"Delacroix-Hume, Ada"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on 1001 numerals: signs for counting (never catalogued)."
+		},
+		{
+			"id": "bk_tents",
+			"type": "reference_book",
+			"title": "Tents, Booths and Temporary Dwellings",
+			"authors": [
+				"Ueland, Margit"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on tents, booths and temporary dwellings (never catalogued)."
+		},
+		{
+			"id": "bk_mosaic",
+			"type": "reference_book",
+			"title": "Mosaic Floors, a Catalogue of Patterns",
+			"authors": [
+				"Gunnarsdottir, Freya"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on mosaic floors, a catalogue of patterns (never catalogued)."
+		},
+		{
+			"id": "bk_shepherds",
+			"type": "reference_book",
+			"title": "The Shepherds' Year",
+			"authors": [
+				"Abernethy, Lionel"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on the shepherds' year (never catalogued)."
+		},
+		{
+			"id": "bk_coins",
+			"type": "reference_book",
+			"title": "Coins of the Small Mints",
+			"authors": [
+				"Ferrante, Joseph"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on coins of the small mints (never catalogued)."
+		},
+		{
+			"id": "bk_inks",
+			"type": "reference_book",
+			"title": "Inks, Gums and Writing Surfaces",
+			"authors": [
+				"Ueland, Margit"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on inks, gums and writing surfaces (never catalogued)."
+		},
+		{
+			"id": "bk_parcel_atlas",
+			"type": "reference_book",
+			"title": "An Atlas of River Crossings",
+			"authors": [
+				"Quist, Nora"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on an atlas of river crossings (never catalogued)."
+		},
+		{
+			"id": "bk_parcel_gems",
+			"type": "reference_book",
+			"title": "Engraved Gems: A Short Account",
+			"authors": [
+				"Ibbotson, Ruth"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on engraved gems: a short account (never catalogued)."
+		},
+		{
+			"id": "bk_later_bridges",
+			"type": "reference_book",
+			"title": "Stone Bridges of the Plains",
+			"authors": [
+				"Pell, Ambrose"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on stone bridges of the plains (never catalogued)."
+		},
+		{
+			"id": "bk_hidden_shelfmark",
+			"type": "reference_book",
+			"title": "The Professor's Private Commonplace Book",
+			"authors": [
+				"Professor (the office)"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on the professor's private commonplace book (never catalogued)."
+		},
+		{
+			"id": "jn_field_1907",
+			"type": "field_journal",
+			"title": "Field Journal, Season of 1907",
+			"authors": [
+				"Pell, Ambrose"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on field journal, season of 1907 (never catalogued)."
+		},
+		{
+			"id": "jn_field_1909",
+			"type": "field_journal",
+			"title": "Field Journal, Season of 1909",
+			"authors": [
+				"Pell, Ambrose"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on field journal, season of 1909 (never catalogued)."
+		},
+		{
+			"id": "mc_museum_small",
+			"type": "museum_catalog",
+			"title": "Catalogue of the Small Antiquities Room",
+			"authors": [
+				"Esterhazy, Clio"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on catalogue of the small antiquities room (never catalogued)."
+		},
+		{
+			"id": "lt_quist_1",
+			"type": "letter",
+			"title": "Letter from Nora Quist, about a crossing",
+			"authors": [
+				"Quist, Nora"
+			],
+			"storage": "correspondence",
+			"private_text": "Inside: notes on letter from nora quist, about a crossing (never catalogued)."
+		},
+		{
+			"id": "lt_unsigned",
+			"type": "letter",
+			"title": "An unsigned note about the market weights",
+			"storage": "correspondence",
+			"private_text": "Inside: notes on an unsigned note about the market weights (never catalogued)."
+		},
+		{
+			"id": "lt_varga",
+			"type": "letter",
+			"title": "Letter from Tomas Varga, with a sketch",
+			"authors": [
+				"Varga, Tomas"
+			],
+			"storage": "correspondence",
+			"private_text": "Inside: notes on letter from tomas varga, with a sketch (never catalogued)."
+		},
+		{
+			"id": "cl_gazette",
+			"type": "newspaper_clipping",
+			"title": "“Gates Found Under Market Square” (clipping)",
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on “gates found under market square” (clipping) (never catalogued)."
+		},
+		{
+			"id": "ob_weight_disc",
+			"type": "object",
+			"title": "Stone weight, disc-shaped",
+			"storage": "specimen_cabinet",
+			"private_text": "Inside: notes on stone weight, disc-shaped (never catalogued)."
+		},
+		{
+			"id": "ob_lamp",
+			"type": "object",
+			"title": "Clay lamp with a leaf pattern",
+			"storage": "specimen_cabinet",
+			"private_text": "Inside: notes on clay lamp with a leaf pattern (never catalogued)."
+		},
+		{
+			"id": "ob_seal",
+			"type": "object",
+			"title": "Seal impression on a jar handle",
+			"storage": "specimen_cabinet",
+			"private_text": "Inside: notes on seal impression on a jar handle (never catalogued)."
+		},
+		{
+			"id": "ph_gate",
+			"type": "photograph",
+			"title": "Photograph: the north gate, looking east",
+			"authors": [
+				"Yardley, Constance"
+			],
+			"storage": "specimen_cabinet",
+			"private_text": "Inside: notes on photograph: the north gate, looking east (never catalogued)."
+		},
+		{
+			"id": "dr_left_ledger",
+			"type": "reference_book",
+			"title": "Ledger of Purchases, 1898–1911",
+			"authors": [
+				"Professor (the office)"
+			],
+			"storage": "desk_drawer",
+			"drawer": "drawer_left_1",
+			"private_text": "Inside: notes on ledger of purchases, 1898–1911 (never catalogued)."
+		},
+		{
+			"id": "dr_left_letters",
+			"type": "letter",
+			"title": "Bundle of Letters from the Harbour Office",
+			"storage": "desk_drawer",
+			"drawer": "drawer_left_1",
+			"private_text": "Inside: notes on bundle of letters from the harbour office (never catalogued)."
+		},
+		{
+			"id": "dr_locked_diary",
+			"type": "field_journal",
+			"title": "Locked Drawer Diary",
+			"authors": [
+				"Professor (the office)"
+			],
+			"storage": "desk_drawer",
+			"drawer": "drawer_right_1",
+			"private_text": "SECRET-DRAWER-PHRASE: must never be catalogued while the drawer is locked."
+		},
+		{
+			"id": "bk_wind",
+			"type": "reference_book",
+			"title": "Wind and Weather in the Desert Margins",
+			"authors": [
+				"Nakamura, Saul"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on wind and weather in the desert margins (never catalogued)."
+		},
+		{
+			"id": "bk_cart",
+			"type": "reference_book",
+			"title": "Carts, Yokes and Draught Animals",
+			"authors": [
+				"Rourke, Bernard"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on carts, yokes and draught animals (never catalogued)."
+		},
+		{
+			"id": "bk_bead",
+			"type": "reference_book",
+			"title": "Beads: Glass, Stone and Shell",
+			"authors": [
+				"Gunnarsdottir, Freya"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on beads: glass, stone and shell (never catalogued)."
+		},
+		{
+			"id": "bk_ivory",
+			"type": "reference_book",
+			"title": "Carved Bone and Ivory",
+			"authors": [
+				"Zellweger, Anton"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on carved bone and ivory (never catalogued)."
+		},
+		{
+			"id": "bk_olive",
+			"type": "reference_book",
+			"title": "The Olive Press",
+			"authors": [
+				"Marchetti, Ilse"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on the olive press (never catalogued)."
+		},
+		{
+			"id": "bk_cairns",
+			"type": "reference_book",
+			"title": "Cairns and Boundary Stones",
+			"authors": [
+				"Yardley, Constance"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on cairns and boundary stones (never catalogued)."
+		},
+		{
+			"id": "bk_reading_room",
+			"type": "reference_book",
+			"title": "Rules of the Reading Room",
+			"authors": [
+				"Esterhazy, Clio"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_a",
+			"private_text": "Inside: notes on rules of the reading room (never catalogued)."
+		},
+		{
+			"id": "bk_eel",
+			"type": "reference_book",
+			"title": "Éels, Nets and the River Trade",
+			"authors": [
+				"Kwiatek, Lev"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_b",
+			"private_text": "Inside: notes on éels, nets and the river trade (never catalogued)."
+		},
+		{
+			"id": "bk_zinc",
+			"type": "reference_book",
+			"title": "Zinc and Tin: Notes on Alloys",
+			"authors": [
+				"Zellweger, Anton"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_c",
+			"private_text": "Inside: notes on zinc and tin: notes on alloys (never catalogued)."
+		},
+		{
+			"id": "bk_quarry",
+			"type": "reference_book",
+			"title": "Quarry Marks",
+			"authors": [
+				"Varga, Tomas"
+			],
+			"storage": "bookshelf",
+			"shelf": "shelf_d",
+			"private_text": "Inside: notes on quarry marks (never catalogued)."
+		}
+	]
+}

@@ -1,0 +1,31 @@
+; Production Laboratory 004 — Archivist Story Studio.
+; A standalone Godot project, separate from the Archivist game at the repository root:
+; it shares no autoloads, saves or content with it. labs/.gdignore keeps the game's own
+; project from importing or exporting anything under labs/. The studio reads the game's
+; content as data, and runs the game's own loaders and rules only in a separate game
+; process (bridge/), never by copying them.
+
+config_version=5
+
+[application]
+
+config/name="Archivist Lab 004 — Story Studio"
+config/description="Local campaign and investigation authoring for Archivist. Not part of the game."
+run/main_scene="res://studio.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=960
+window/stretch/mode="disabled"
+window/stretch/aspect="expand"
+
+[gui]
+
+common/snap_controls_to_pixels=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

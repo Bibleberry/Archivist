@@ -134,8 +134,8 @@ func _test_second_inquiry_reasoning() -> void:
 		== InquiryValidator.Outcome.INCORRECT, "the market town, where the weight used to be kept, is not the answer")
 	var everything: Array = []
 	for book in _library.books:
-		if book.drawer != &"":
-			continue  # kept in a desk drawer (Build 010): not found, so not accessible here
+		if book.drawer != &"" or book.id == &"book_demo_night_note":
+			continue  # kept in a desk drawer (Build 010), or delivered at night (Build 013): not accessible here
 		for page in book.pages:
 			everything.append(page.id)
 	var all_available := available.duplicate()
@@ -585,8 +585,9 @@ func _test_calendar_in_office() -> void:
 	t._check(calendar.text == "Day 1" and t._inside(calendar.get_global_rect(), office.get_global_rect()), "the calendar on the wall shows Day 1")
 	t._click(t._centre(calendar))
 	await t._frames(2)
-	t._check(view.is_open() and view.title() == "Day 1" and view.text().contains("Turn") == false and view.text().contains("Day 2")
-		and view.text().contains("Nothing is lost") and view.advance_button().text == "Turn to Day 2", "the calendar asks first, and says what waiting means")
+	t._check(view.is_open() and view.title() == "Day 1" and view.text().contains("Close the office for the evening") and view.text().contains("Day 2")
+		and view.text().contains("Nothing is lost") and view.advance_button().text == "Close for the evening",
+		"in daytime the calendar offers the evening first, and says what stopping means")
 	t._click(t._centre(view.close_button()))
 	t._check(not view.is_open() and office.session.progress.day == 1 and calendar.has_focus(), "\"Not yet\" changes nothing")
 
@@ -602,8 +603,20 @@ func _test_calendar_in_office() -> void:
 	t._check(not office.open_visitor() and not office.open_notebook() and not office.open_map() and not office.open_calendar(),
 		"nothing else opens while the calendar is open")
 
-	# One press, then a duplicate press where the advance button was: one day only.
+	# One press, then a duplicate press where the button was: the evening, only once.
 	var spot_of_advance: Vector2 = t._centre(view.advance_button())
+	t._click(spot_of_advance)
+	await t._frames(1)
+	t._click(spot_of_advance)
+	await t._frames(1)
+	t._check(office.session.progress.day == 1 and office.session.is_night() and view.is_open() and view.mode == CalendarView.Mode.RESULT
+		and view.title() == "Day 1, evening" and not view.advance_button().visible, "one confirmation begins the evening, once, on the same day")
+	view.close()
+	t._click(t._centre(calendar))
+	await t._frames(2)
+	t._check(view.is_night_confirm() and view.advance_button().text == "Turn to Day 2" and view.text().contains("the night does not end on its own"),
+		"at night the calendar offers the next day, with no hurry")
+	spot_of_advance = t._centre(view.advance_button())
 	t._click(spot_of_advance)
 	await t._frames(1)
 	t._click(spot_of_advance)
@@ -620,12 +633,15 @@ func _test_calendar_in_office() -> void:
 	# A touch tap advances exactly once too.
 	var advances: Array[int] = [0]
 	view.advance_requested.connect(func(_day: int) -> void: advances[0] += 1)
-	t._touch(t._centre(calendar), true)
-	t._touch(t._centre(calendar), false)
-	await t._frames(2)
-	t._touch(t._centre(view.advance_button()), true)
-	t._touch(t._centre(view.advance_button()), false)
-	await t._frames(1)
+	for i in 2:  # the evening of day 2, then day 3
+		t._touch(t._centre(calendar), true)
+		t._touch(t._centre(calendar), false)
+		await t._frames(2)
+		t._touch(t._centre(view.advance_button()), true)
+		t._touch(t._centre(view.advance_button()), false)
+		await t._frames(1)
+		if i == 0:
+			view.close()
 	t._check(advances[0] == 1 and office.session.progress.day == 3, "a touch tap confirms exactly once")
 	t._check(view.text().contains("letter from the professor") and view.text().contains("drop box by the door") and not office.is_on_desk(LETTER)
 		and office.session.in_drop_box(LETTER) and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE).is_empty(),
@@ -990,7 +1006,7 @@ func _test_two_inquiry_loop_at_size(window_size: Vector2i) -> void:
 	var screen := office.get_global_rect()
 	t._check(t._inside(office.calendar.get_global_rect(), screen) and office.calendar.size.y >= 44.0 * office.get_global_transform().get_scale().y,
 		"the calendar is on screen and large enough to tap at %s" % window_size)
-	for i in 2:
+	for i in 4:  # two days, each through its evening (Build 013)
 		t._touch(t._to_window(t._centre(office.calendar)), true)
 		t._touch(t._to_window(t._centre(office.calendar)), false)
 		await t._frames(2)
@@ -1144,6 +1160,8 @@ func _event(id: String, availability: Dictionary, effects: Dictionary) -> Dictio
 func _fill_resources(library: LibraryLoader.Result) -> void:
 	library.library_id = &"library_test_fixture"
 	for book in _library.books:
+		if book.id == &"book_demo_night_note":
+			continue  # delivered only by the night event (Build 013), which fixtures leave out
 		library.books.append(book)
 		library._index_book(book)
 	library.maps.append_array(_library.maps)
@@ -1170,16 +1188,10 @@ func _fixture(cases: Array, events: Array) -> LibraryLoader.Result:
 	return library
 
 
-## Ends the day through the calendar, with clicks.
-## Ends the day with clicks; then (unless `fetch` is false) takes any post from the drop
-## box by the door to where it is kept (Build 014), as a player would.
+## Ends the day through the calendar, then begins the next day; unless `fetch` is false,
+## takes any post from the drop box to where it is kept (Build 014), as a player would.
 func _advance(office: HistorianOffice, fetch := true) -> void:
-	await t.back_to_chair(office)
-	t._click(t._centre(office.calendar))
-	await t._frames(2)
-	t._click(t._centre(office.calendar_view.advance_button()))
-	await t._frames(1)
-	t._click(t._centre(office.calendar_view.close_button()))
+	await t.advance_calendar(office)
 	await t._frames(1)
 	if fetch and office.session.has_post_waiting():
 		await t.fetch_post(office)

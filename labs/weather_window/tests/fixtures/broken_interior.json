@@ -1,0 +1,12 @@
+{
+	"id": "broken_interior",
+	"kind": "interior",
+	"window": {"rect": [760, 110, 340, 430], "mask": "res://assets/no_such_mask.png", "mullions": [1, 2]},
+	"plates": {"rain": "res://assets/no_such_plate.png", "hail": "res://assets/hail.png"},
+	"plate_suppresses": ["lightning"],
+	"layers": {"rain": 0.5, "sparkles": 1.0},
+	"hotspots": [
+		{"id": "tiny", "label": "Tiny", "rect": [10, 10, 20, 20]},
+		{"id": "tiny", "label": "Again", "rect": [100, 10, 60, 60]}
+	]
+}

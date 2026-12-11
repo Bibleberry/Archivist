@@ -1,0 +1,7 @@
+{
+	"note": "A deliberately wrong replacement, to show the validator's diagnostics: the lamp is the wrong size and one file does not exist.",
+	"replace": {
+		"seated/layer/lamp/off": "art/alternates/broken_lamp_wrong_size.png",
+		"seated/layer/letter": "art/alternates/no_such_letter.png"
+	}
+}

@@ -1,0 +1,54 @@
+{
+  "format": "archivist_story_studio",
+  "version": 1,
+  "campaign": {
+    "title": "Preservation  test ",
+    "slug": "keep_test",
+    "library_id": "library_studio_keep_test",
+    "content_version": "keep-1",
+    "horizon_days": 3,
+    "include_bible": false,
+    "future_campaign_field": true
+  },
+  "records": [
+    {
+      "kind": "event",
+      "id": "event_keep_text",
+      "notes": "  leading and trailing spaces  \n",
+      "data": {
+        "availability": {
+          "min_day": 1
+        },
+        "effects": {
+          "set_flags": {
+            "keep_text": true
+          }
+        },
+        "arrival_notice": "Line one\r\nLine two with CRLF\n\n  indented\ttab — dash, “quotes”, café, 日本語, emoji 🙂, \\backslash\\ and \"escaped\" quotes.  ",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      },
+      "future_record_field": "kept"
+    },
+    {
+      "kind": "timeline_marker",
+      "id": "marker_keep_opaque",
+      "data": {
+        "what": "a record kind this version does not know"
+      }
+    }
+  ],
+  "future_top_level": {
+    "from": "a later studio",
+    "list": [
+      1,
+      2.5,
+      "three"
+    ]
+  }
+}

@@ -103,6 +103,10 @@ func _run() -> void:
 	await interludes.run()
 	var filing_cabinet := FilingCabinetTests.new(self)
 	await filing_cabinet.run()
+	var journal := JournalTests.new(self)
+	await journal.run()
+	var audio := AudioTests.new(self)
+	await audio.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)

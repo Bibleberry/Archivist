@@ -10,6 +10,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Illustrated interludes](docs/interludes.md) (Build 018)
 - [The sound of Archivist](docs/audio.md) (Build 021)
 - [The intern's journal](docs/journal.md) (Build 024)
+- [The Correspondent laboratory](labs/correspondent/README.md) (Build 026, standalone prototype)
 - [Demo inquiry: intended reasoning](docs/demo_inquiry.md) (contains the solution)
 - [Second demo inquiry: intended reasoning](docs/demo_inquiry_honest_measure.md) (contains the solution)
 - [Third demo inquiry, the Bible: intended reasoning and sources](docs/demo_inquiry_road_from_egypt.md) (contains the solution)

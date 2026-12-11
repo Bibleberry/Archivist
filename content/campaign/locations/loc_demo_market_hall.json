@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "id": "loc_demo_market_hall",
+  "name": "The Old Market Hall",
+  "summary": "A covered hall on the market square, with a clock that is always slow.",
+  "availability": {
+    "required_flags": {
+      "travel_market_hall_known": true
+    }
+  },
+  "arrival_viewpoint": "vp_demo_market_hall_square",
+  "routes": [
+    "loc_office",
+    "loc_demo_record_office"
+  ],
+  "viewpoints": [
+    {
+      "id": "vp_demo_market_hall_square",
+      "name": "The square, facing the hall",
+      "description": "Arches open onto the square. A stone is set low in the front wall.",
+      "links": [
+        {
+          "to": "vp_demo_market_hall_inside",
+          "label": "Inside the hall",
+          "side": "back"
+        }
+      ],
+      "features": [
+        {
+          "id": "feat_demo_market_hall_stone",
+          "kind": "fixture",
+          "label": "Foundation stone",
+          "area": [
+            0.4,
+            0.5,
+            0.2,
+            0.18
+          ],
+          "passages": [
+            {
+              "heading": "Cut into the stone",
+              "body": "THIS HALL WAS RAISED BY THE TOWNSFOLK FOR THE SELLING OF GRAIN AND WOOL. — and below, smaller and much worn, a mason's mark like a three-legged stool.\n\n(The hall, its stone and its mark are invented for the demonstration.)"
+            }
+          ],
+          "discovery": {
+            "id": "disc_demo_hall_stone_notes",
+            "title": "Your copy of the foundation stone",
+            "note": "Filed with your correspondence in the office.",
+            "unlock_items": [
+              "book_demo_notes_hall_stone"
+            ]
+          }
+        },
+        {
+          "id": "feat_campaign_apple_stall",
+          "kind": "person",
+          "label": "The apple stall",
+          "person_name": "The woman at the apple stall",
+          "area": [
+            0.08,
+            0.46,
+            0.2,
+            0.36
+          ],
+          "encounter": "encounter_demo_apple_stall"
+        }
+      ]
+    },
+    {
+      "id": "vp_demo_market_hall_inside",
+      "name": "Inside the hall",
+      "description": "Empty stalls under a timber roof. Someone is sweeping.",
+      "links": [
+        {
+          "to": "vp_demo_market_hall_square",
+          "label": "Out to the square",
+          "side": "back"
+        }
+      ],
+      "features": [
+        {
+          "id": "feat_demo_market_hall_keeper",
+          "kind": "person",
+          "label": "The hall keeper",
+          "person_name": "Mr Tobias Wren, keeper of the hall",
+          "area": [
+            0.58,
+            0.26,
+            0.18,
+            0.46
+          ],
+          "availability": {
+            "min_day": 2
+          },
+          "passages": [
+            {
+              "heading": "Leaning on his broom",
+              "body": "\"Your professor? Comes in now and then to look at the stone. Forgets things, too. He told me once he'd lost the key to one of his desk drawers so often that he'd taped a spare to the underside of the middle drawer above it, so it couldn't go anywhere.\"\n\nHe laughs. \"I shouldn't tell you that. But you're working at his desk, so I expect he'd want you to know.\""
+            }
+          ],
+          "discovery": {
+            "id": "disc_demo_spare_drawer_key",
+            "title": "Where the professor keeps a spare drawer key",
+            "note": "One of the desk's drawers can now be opened.",
+            "set_flags": {
+              "knows_spare_drawer_key": true
+            }
+          }
+        },
+        {
+          "id": "feat_demo_market_hall_clock",
+          "kind": "fixture",
+          "label": "The slow clock",
+          "area": [
+            0.2,
+            0.24,
+            0.14,
+            0.22
+          ],
+          "passages": [
+            {
+              "body": "Its face says a quarter past. A card tucked into the case reads: \"Runs seven minutes slow. Please do not adjust. — Keeper.\""
+            }
+          ]
+        },
+        {
+          "id": "feat_campaign_mabel_sweeping",
+          "kind": "person",
+          "label": "Someone sweeping",
+          "person_name": "Someone sweeping between the stalls",
+          "area": [
+            0.78,
+            0.3,
+            0.14,
+            0.42
+          ],
+          "availability": {
+            "min_day": 3
+          },
+          "encounter": "encounter_demo_mabel_in_the_square"
+        }
+      ]
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "tags": [
+    "campaign",
+    "travel",
+    "placeholder"
+  ]
+}

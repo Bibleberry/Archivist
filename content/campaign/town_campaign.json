@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "id": "townmap_campaign_town",
+  "title": "The town: a plan (demonstration)",
+  "art": "res://content/town/town_art_demo.json",
+  "home": "loc_town_office",
+  "accept_radius_default": 0.045,
+  "places": [
+    {
+      "id": "loc_town_office",
+      "name": "Your office",
+      "known_from_start": true,
+      "position": {
+        "x": 0.3,
+        "y": 0.62
+      },
+      "destination": "home"
+    },
+    {
+      "id": "loc_town_record_office",
+      "name": "The record office",
+      "known_from_start": true,
+      "position": {
+        "x": 0.52,
+        "y": 0.44
+      },
+      "destination": "loc_demo_record_office"
+    },
+    {
+      "id": "loc_town_market_hall",
+      "name": "The Old Market Hall",
+      "known_from_start": false,
+      "heard_of_when": {
+        "required_flags": {
+          "travel_market_hall_known": true
+        }
+      },
+      "accept": {
+        "center": {
+          "x": 0.765,
+          "y": 0.27
+        },
+        "radius": 0.05
+      },
+      "destination": "loc_demo_market_hall"
+    },
+    {
+      "id": "loc_town_river_path",
+      "name": "The river path",
+      "known_from_start": false,
+      "accept": {
+        "center": {
+          "x": 0.78,
+          "y": 0.79
+        },
+        "radius": 0.05
+      },
+      "destination": "loc_campaign_river_path",
+      "availability": {
+        "phase": "day"
+      },
+      "closed_note": "Nobody walks the towpath after dark. It can wait until morning."
+    }
+  ],
+  "sources": [
+    {
+      "id": "dir_campaign_clerk_spoken",
+      "kind": "spoken",
+      "title": "What the record office clerk said",
+      "speaker": "The record office clerk",
+      "text": "The market hall? Go up Tanner Street from here, past the chapel, and keep on till the street meets the creek. Don't cross the footbridge. The hall is on your right just before it.",
+      "teaches": [
+        "loc_town_market_hall"
+      ],
+      "policy": "deduce",
+      "obtained_when": {
+        "required_flags": {
+          "travel_market_hall_known": true
+        }
+      }
+    },
+    {
+      "id": "dir_campaign_river_plan",
+      "kind": "map",
+      "title": "A walking plan from the professor's letter",
+      "text": "A small printed plan of the town, the same survey as your own copy, with the towpath at the end of the Lower Walk inked in by the professor.",
+      "teaches": [
+        "loc_town_river_path"
+      ],
+      "policy": "transfer",
+      "obtained_when": {
+        "chapter_reached": "chapter_campaign_two"
+      }
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "atlas_campaign_town",
+  "home": {
+    "id": "loc_office",
+    "name": "The office",
+    "routes": [
+      "loc_demo_record_office",
+      "loc_demo_market_hall",
+      "loc_campaign_river_path"
+    ]
+  },
+  "locations": [
+    {
+      "id": "loc_demo_record_office",
+      "path": "res://content/campaign/locations/loc_demo_record_office.json"
+    },
+    {
+      "id": "loc_demo_market_hall",
+      "path": "res://content/campaign/locations/loc_demo_market_hall.json"
+    },
+    {
+      "id": "loc_campaign_river_path",
+      "path": "res://content/campaign/locations/loc_campaign_river_path.json"
+    }
+  ],
+  "art": "res://content/campaign/locations/art_campaign_placeholder.json",
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  },
+  "tags": [
+    "campaign",
+    "travel",
+    "placeholder"
+  ]
+}

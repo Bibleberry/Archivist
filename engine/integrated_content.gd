@@ -185,7 +185,7 @@ static func _load_town(result: LibraryLoader.Result, entry: Variant, source: Str
 	for place in town.places:
 		if place.destination == TownMap.HOME_DESTINATION:
 			continue
-		if not ContentChecks.is_stable_id(place.destination, "loc") or not _is_place(result, place.destination):
+		if not ContentChecks.is_stable_id(String(place.destination), "loc") or not _is_place(result, place.destination):
 			problems.append("place %s leads to %s, which is not a place of the atlas." % [place.id, place.destination])
 	for source_item in town.sources:
 		if source_item.obtained_when == null:

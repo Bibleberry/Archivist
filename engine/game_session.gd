@@ -1271,6 +1271,9 @@ func receive_case(case_id: StringName) -> bool:
 	_end_visit(case_id)
 	if selected_case_id() == &"":
 		workspace.selected_case_id = case_id
+	# Build 029: an inquiry opened is a fact the story may answer (an open-inquiry
+	# condition); the visitor has gone, so nothing is presented over them.
+	_act()
 	changed.emit()
 	return true
 

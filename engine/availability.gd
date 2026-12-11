@@ -80,6 +80,25 @@ func holds_for(day: int, resolved: Array, flags: Dictionary, current_phase: Stri
 	return holds_with(f)
 
 
+## The classic fields only (day, phase, resolved cases, flags); story conditions
+## (open cases, chapters, days in a chapter, occurrences, places) are taken as able
+## to hold. For ProgressionCheck, which explores the classic progression and leaves
+## the story's own reachability to StoryValidator. Identical to holds_for for a
+## classic predicate.
+func may_hold_for(day: int, resolved: Array, flags: Dictionary, current_phase: StringName = &"") -> bool:
+	if day < min_day or (max_day > 0 and day > max_day):
+		return false
+	if phase != &"" and current_phase != &"" and current_phase != phase:
+		return false
+	for required in required_resolved_cases:
+		if not resolved.has(required):
+			return false
+	for flag: Variant in required_flags:
+		if not flags.has(flag) or flags[flag] != required_flags[flag]:
+			return false
+	return true
+
+
 func holds_with(f: StoryFacts) -> bool:
 	if f.day < min_day or (max_day > 0 and f.day > max_day):
 		return false

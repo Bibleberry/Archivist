@@ -59,5 +59,12 @@
       "text": "I shall seal it in an envelope this evening so it reaches your correspondence tray by morning.",
       "ends_call": true
     }
-  ]
+  ],
+  "outcome_effects": {
+    "carrow_post_arranged": {
+      "set_flags": {
+        "carrow_note_by_post": true
+      }
+    }
+  }
 }

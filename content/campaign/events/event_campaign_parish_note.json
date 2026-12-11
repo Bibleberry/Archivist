@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "event_campaign_parish_note",
+  "availability": {
+    "chapter_reached": "chapter_campaign_two",
+    "required_flags": {
+      "carrow_note_by_post": true
+    }
+  },
+  "effects": {
+    "unlock_items": [
+      "book_campaign_parish_note"
+    ],
+    "unlock_cases": [],
+    "set_flags": {}
+  },
+  "arrival_notice": "Miss Carrow's note came with the post, as she promised on the telephone.",
+  "deliveries": [
+    {
+      "id": "delivery_campaign_parish_note",
+      "kind": "letter",
+      "label": "An envelope addressed in a schoolteacher's hand",
+      "contents": [
+        "book_campaign_parish_note"
+      ]
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  },
+  "tags": [
+    "campaign",
+    "conditional"
+  ]
+}

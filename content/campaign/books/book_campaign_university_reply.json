@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "book_campaign_university_reply",
+  "type": "letter",
+  "title": "A Reply from the University Library",
+  "author": "The University Library (placeholder correspondence)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  },
+  "storage": "correspondence",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": [
+    "campaign",
+    "correspondence",
+    "placeholder"
+  ],
+  "pages": [
+    {
+      "id": "page_campaign_university_reply_1",
+      "page_number": 1,
+      "heading": "After some delay",
+      "body": "Dear Colleague,\n\nForgive the week it has taken to answer. Your question went round three departments before it reached a desk that could answer it, which is to say mine.\n\nThe short answer is that we hold nothing that bears on it. The long answer is enclosed: a list of the places that might, which I have copied out so that the week was not wasted.\n\n(An invented reply for the demonstration campaign; it holds no clue.)",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_campaign_university_reply_2",
+      "page_number": 2,
+      "heading": "Enclosed list",
+      "body": "Places that might hold what you seek:\n\n1. The record office in your own town.\n2. The parish chest, if it survives.\n3. Someone's attic.\n\nThe third is usually the right one.",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

@@ -40,6 +40,8 @@ var intensity := 0.5
 var wind := 0.2
 ## Authored stillness: decorative motion stops and ambience asks for silence.
 var still := false
+## The preset this came from, or "" when authored as values (for captions and tests).
+var preset_id: StringName = &""
 
 
 static func make(p_condition: StringName, p_intensity := 0.5, p_wind := 0.2, p_still := false) -> WeatherState:
@@ -56,7 +58,9 @@ static func preset(name: StringName) -> WeatherState:
 	if not PRESETS.has(name):
 		return null
 	var p: Array = PRESETS[name]
-	return make(p[0], p[1], p[2], p[3])
+	var s := make(p[0], p[1], p[2], p[3])
+	s.preset_id = name
+	return s
 
 
 func is_valid() -> bool:
@@ -65,7 +69,9 @@ func is_valid() -> bool:
 
 
 func duplicate_state() -> WeatherState:
-	return make(condition, intensity, wind, still)
+	var s := make(condition, intensity, wind, still)
+	s.preset_id = preset_id
+	return s
 
 
 func equals(other: WeatherState) -> bool:

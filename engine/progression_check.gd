@@ -36,6 +36,14 @@ extends RefCounted
 ## - cases that can become eligible but none of whose solutions can ever be accessible;
 ## - events that can never happen.
 ## It does not judge fairness, ambiguity or fun; that needs people.
+##
+## Build 029: the integrated systems (telephone calls, encounters, correspondence
+## replies, the story's chapters and occurrences) are treated like discoveries: each
+## may happen at any checkpoint, and its effects and delivered resources then count
+## (an optimistic model). Story conditions in any predicate are likewise taken as able
+## to hold (Availability.may_hold_for). Whether the story's own moments can happen,
+## and in what order, is StoryValidator's report; whether a recipient or request can
+## become known is checked against the same predicate vocabulary at load.
 
 ## Upper bound on explored states, far above what the demo content needs.
 const MAX_STATES := 20000
@@ -241,7 +249,7 @@ static func _discover(library: LibraryLoader.Result, state: _State) -> bool:
 		for to in library.atlas.routes_from(reached[index]):
 			var place := library.atlas.location(to)
 			if place and not reached.has(to) \
-					and (place.availability == null or place.availability.holds_for(state.day, state.resolved, state.flags, state.phase)):
+					and (place.availability == null or place.availability.may_hold_for(state.day, state.resolved, state.flags, state.phase)):
 				reached.append(to)
 		index += 1
 	var changed := false
@@ -253,7 +261,7 @@ static func _discover(library: LibraryLoader.Result, state: _State) -> bool:
 			for item in view.features:
 				if item.discovery == null or state.discovered.has(item.discovery.id):
 					continue
-				if item.availability and not item.availability.holds_for(state.day, state.resolved, state.flags, state.phase):
+				if item.availability and not item.availability.may_hold_for(state.day, state.resolved, state.flags, state.phase):
 					continue
 				state.discovered[item.discovery.id] = true
 				state.apply(item.discovery.effects)
@@ -268,29 +276,74 @@ static func _settle(library: LibraryLoader.Result, state: _State) -> void:
 	while applied_one:
 		applied_one = false
 		for event in library.events:
-			if not state.applied.has(event.id) and event.availability.holds_for(state.day, state.resolved, state.flags, state.phase):
+			if not state.applied.has(event.id) and event.availability.may_hold_for(state.day, state.resolved, state.flags, state.phase):
 				state.applied.append(event.id)
 				state.apply(event.effects)
 				applied_one = true
 				break
 		if not applied_one:
 			applied_one = _discover(library, state)
+		if not applied_one:
+			applied_one = _integrated(library, state)
 	for inquiry in library.cases:
 		if not state.resolved.has(inquiry.id) and _eligible(inquiry, state):
 			state.expected[inquiry.id] = true
 	if library.desk:
 		for drawer in library.desk.drawers:
 			if drawer.unlock != null and not state.drawers.has(drawer.id) \
-					and drawer.unlock.holds_for(state.day, state.resolved, state.flags, state.phase):
+					and drawer.unlock.may_hold_for(state.day, state.resolved, state.flags, state.phase):
 				state.drawers[drawer.id] = true
 				for resource_id in library.resources_in_drawer(drawer.id):
 					state.available[resource_id] = true
 
 
+## Calls, encounters, replies and story moments (Build 029): each applies once, at
+## the first checkpoint where it is considered, with its delivered resources.
+## Returns true if one changed the state.
+static func _integrated(library: LibraryLoader.Result, state: _State) -> bool:
+	for source: Array in integrated_sources(library):
+		var key := StringName("integrated:" + String(source[0]))
+		if state.discovered.has(key):
+			continue
+		state.discovered[key] = true
+		var effects: Effects = source[1]
+		if effects != null:
+			state.apply(effects)
+		var delivery: DeliveryData = source[2]
+		if delivery != null:
+			for resource_id in delivery.contents:
+				state.available[resource_id] = true
+		return true
+	return false
+
+
+## [id, Effects or null, DeliveryData or null] for every integrated source of effects
+## or resources, in a stable order.
+static func integrated_sources(library: LibraryLoader.Result) -> Array:
+	var out: Array = []
+	for call in library.calls:
+		out.append([call.id, call.effects, null])
+		for outcome: StringName in call.outcome_effects:
+			out.append(["%s/%s" % [call.id, outcome], call.outcome_effects[outcome], null])
+	for encounter in library.encounters:
+		out.append([encounter.id, encounter.effects, null])
+		for outcome: StringName in encounter.outcome_effects:
+			out.append(["%s/%s" % [encounter.id, outcome], encounter.outcome_effects[outcome], null])
+	if library.correspondence != null:
+		for request in library.correspondence.requests:
+			out.append([request.id, request.reply.effects, request.reply.delivery])
+	if library.story != null:
+		for chapter in library.story.chapters:
+			out.append([chapter.id, chapter.on_enter, null])
+		for occurrence in library.story.occurrences:
+			out.append([occurrence.id, occurrence.effects, occurrence.delivery])
+	return out
+
+
 static func _eligible(inquiry: CaseData, state: _State) -> bool:
 	if state.unlocked_cases.has(inquiry.id):
 		return true
-	return inquiry.availability != null and inquiry.availability.holds_for(state.day, state.resolved, state.flags, state.phase)
+	return inquiry.availability != null and inquiry.availability.may_hold_for(state.day, state.resolved, state.flags, state.phase)
 
 
 static func _solvable(library: LibraryLoader.Result, inquiry: CaseData, available: Dictionary[StringName, bool]) -> bool:
@@ -335,6 +388,17 @@ static func _unlockers(library: LibraryLoader.Result) -> Dictionary:
 		for found in library.atlas.discoveries():
 			for item in found.effects.unlock_items:
 				add.call(item, found.id)
+	for source: Array in integrated_sources(library):
+		var effects: Effects = source[1]
+		if effects != null:
+			for item in effects.unlock_items:
+				add.call(item, StringName(source[0]))
+			for case_id in effects.unlock_cases:
+				add.call(case_id, StringName(source[0]))
+		var delivery: DeliveryData = source[2]
+		if delivery != null:
+			for item in delivery.contents:
+				add.call(item, StringName(source[0]))
 	return sources
 
 
@@ -349,6 +413,11 @@ static func _flag_setters(library: LibraryLoader.Result) -> Dictionary:
 	if library.atlas:
 		for found in library.atlas.discoveries():
 			for flag: Variant in found.effects.set_flags:
+				setters[flag] = true
+	for source: Array in integrated_sources(library):
+		var effects: Effects = source[1]
+		if effects != null:
+			for flag: Variant in effects.set_flags:
 				setters[flag] = true
 	return setters
 

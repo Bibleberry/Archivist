@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "loc_campaign_river_path",
+  "name": "The river path",
+  "summary": "A towpath below the town, where people walk dogs and nobody hurries.",
+  "arrival_viewpoint": "vp_campaign_river_path",
+  "routes": [
+    "loc_office"
+  ],
+  "viewpoints": [
+    {
+      "id": "vp_campaign_river_path",
+      "name": "On the towpath",
+      "description": "Willows, a slow river, and a bench with a brass plate.",
+      "links": [],
+      "features": [
+        {
+          "id": "feat_campaign_river_bench",
+          "kind": "fixture",
+          "label": "The bench",
+          "area": [
+            0.2,
+            0.58,
+            0.22,
+            0.16
+          ],
+          "passages": [
+            {
+              "heading": "On the brass plate",
+              "body": "GIVEN BY THE TOWNSFOLK. SIT AWHILE.\n\n(The bench and its plate are invented for the demonstration.)"
+            }
+          ]
+        },
+        {
+          "id": "feat_campaign_river_walker",
+          "kind": "person",
+          "label": "A woman with a small dog",
+          "person_name": "A woman with a small dog",
+          "area": [
+            0.6,
+            0.3,
+            0.16,
+            0.44
+          ],
+          "encounter": "encounter_demo_riverside_walker"
+        }
+      ]
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  },
+  "tags": [
+    "campaign",
+    "travel",
+    "placeholder"
+  ]
+}

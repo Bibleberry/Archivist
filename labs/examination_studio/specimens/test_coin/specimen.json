@@ -1,0 +1,134 @@
+{
+	"format": "archivist.examination_specimen",
+	"version": 1,
+	"id": "test_coin",
+	"title": "Test coin",
+	"kind": "coin",
+	"test_material": true,
+	"description": "A struck test piece with a legend around the edge. Synthetic test material.",
+	"physical_size_mm": [
+		24,
+		24
+	],
+	"provenance": {
+		"made_by": "Drawn procedurally for Archivist Lab 002 by tools/make_specimens.gd",
+		"method": "SVG primitives and StrokeFont; relief maps rendered from the same drawing with heights for colours.",
+		"rights": "Original synthetic test material made for the Archivist repository; distributed under the project's own terms.",
+		"sources": "specimens/test_coin/source/*.svg"
+	},
+	"faces": [
+		{
+			"id": "obverse",
+			"label": "Front",
+			"alpha": true,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "TEST STRIKE · EXAMINATION STUDIO · LAB 002",
+					"region": [
+						0.06,
+						0.06,
+						0.88,
+						0.5
+					],
+					"note": "Legend around the upper edge, read clockwise."
+				},
+				{
+					"text": "DIE K7 · 3",
+					"region": [
+						0.4678,
+						0.7413,
+						0.0644,
+						0.0198
+					],
+					"note": "Very small letters below the rosette.",
+					"reveal": "close"
+				},
+				{
+					"text": "AE",
+					"region": [
+						0.4818,
+						0.4863,
+						0.0365,
+						0.03
+					],
+					"note": "Tiny letters at the centre.",
+					"reveal": "close"
+				},
+				{
+					"text": "OLD DIE 1",
+					"region": [
+						0.27,
+						0.72,
+						0.46,
+						0.16
+					],
+					"note": "Worn letters in the lower field.",
+					"reveal": "raking"
+				}
+			],
+			"image": "obverse.png",
+			"thumbnail": "obverse_thumb.png",
+			"pixel_size": [
+				2400,
+				2400
+			],
+			"relief": "obverse_relief.png"
+		},
+		{
+			"id": "reverse",
+			"label": "Back",
+			"alpha": true,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "VALUE IN TEST UNITS",
+					"region": [
+						0.12,
+						0.06,
+						0.76,
+						0.26
+					],
+					"note": "Legend around the upper edge."
+				},
+				{
+					"text": "XII",
+					"region": [
+						0.2371,
+						0.3738,
+						0.5425,
+						0.2275
+					]
+				},
+				{
+					"text": "YEAR 14",
+					"region": [
+						0.3527,
+						0.6792,
+						0.2947,
+						0.065
+					],
+					"note": "Below the line."
+				},
+				{
+					"text": "Q·2",
+					"region": [
+						0.4831,
+						0.7646,
+						0.0338,
+						0.0233
+					],
+					"note": "A very small mark below the date.",
+					"reveal": "close"
+				}
+			],
+			"image": "reverse.png",
+			"thumbnail": "reverse_thumb.png",
+			"pixel_size": [
+				2400,
+				2400
+			],
+			"relief": "reverse_relief.png"
+		}
+	]
+}

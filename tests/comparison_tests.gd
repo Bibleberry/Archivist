@@ -324,6 +324,7 @@ func _test_migration_of_build008_saves() -> void:
 		var opened: Array = again["progress"]["opened_drawers"]
 		again["progress"].erase("unlocked_drawers")
 		again["progress"].erase("opened_drawers")
+		again["progress"].erase("phase")  # Build 013
 		# Version 9 (Build 011) adds the way the player faces.
 		again["workspace"].erase("facing")
 		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(original)

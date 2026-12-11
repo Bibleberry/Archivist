@@ -1,0 +1,20 @@
+{
+	"format": "archivist.examination_specimen",
+	"version": 1,
+	"id": "test_substitution",
+	"title": "Substitution example",
+	"kind": "object",
+	"test_material": true,
+	"description": "Placeholder art from the game, dropped in with a specimen.json and no code change. No transcription is given, so the notes list nothing.",
+	"physical_size_mm": [80, 80],
+	"provenance": {
+		"made_by": "Archivist placeholder artwork (Build 010), copied unchanged from assets/artifacts/pen_wiper_*.png",
+		"method": "Rendered from assets/artifacts/source/pen_wiper_*.svg by tools/render_artwork.gd in the game project",
+		"rights": "Created for the Archivist repository and distributed with it under the same terms as the rest of the project's own material.",
+		"sources": "assets/artifacts/source/pen_wiper_front.svg, pen_wiper_back.svg"
+	},
+	"faces": [
+		{"id": "front", "label": "Front", "image": "front.png", "thumbnail": "front_thumb.png", "pixel_size": [2800, 2800], "alpha": false, "orientation_deg": 0, "transcription": []},
+		{"id": "back", "label": "Back", "image": "back.png", "thumbnail": "back_thumb.png", "pixel_size": [2800, 2800], "alpha": false, "orientation_deg": 0, "transcription": []}
+	]
+}

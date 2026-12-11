@@ -5,7 +5,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/render_artwork.gd
 ##   godot --headless --path . --import      # then (re)import the PNGs
 ##
-## The SVG sources (assets/artifacts/source/, assets/illustrations/source/) are the
+## The SVG sources (assets/artifacts/source/, assets/illustrations/source/,
+## assets/interludes/source/) are the
 ## originals: edit them (Inkscape or a text editor), then run this. The source folders
 ## hold a .gdignore so Godot never imports or exports the SVGs themselves. The game
 ## needs only the committed PNGs, so a fresh clone does not run this tool.
@@ -32,6 +33,12 @@ const JOBS: Array[Dictionary] = [
 	{"source": "res://assets/illustrations/source/marks_ferry.svg", "out": "res://assets/illustrations/marks_ferry.png", "scale": 1.5},
 	{"source": "res://assets/illustrations/source/marks_mill.svg", "out": "res://assets/illustrations/marks_mill.png", "scale": 1.5},
 	{"source": "res://assets/illustrations/source/marks_market.svg", "out": "res://assets/illustrations/marks_market.png", "scale": 1.5},
+	{"source": "res://assets/interludes/source/road_at_dusk.svg", "out": "res://assets/interludes/road_at_dusk.png", "scale": 1.0},
+	{"source": "res://assets/interludes/source/lamp_window.svg", "out": "res://assets/interludes/lamp_window.png", "scale": 1.0},
+	{"source": "res://assets/interludes/source/harbour_morning.svg", "out": "res://assets/interludes/harbour_morning.png", "scale": 1.0},
+	{"source": "res://assets/interludes/source/door_in_the_dark.svg", "out": "res://assets/interludes/door_in_the_dark.png", "scale": 1.0},
+	{"source": "res://assets/interludes/source/sealed_letter.svg", "out": "res://assets/interludes/sealed_letter.png", "scale": 1.0},
+	{"source": "res://assets/interludes/source/storm_over_hills.svg", "out": "res://assets/interludes/storm_over_hills.png", "scale": 1.0},
 ]
 
 

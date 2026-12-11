@@ -12,16 +12,32 @@ const SKY := Color(0.62, 0.72, 0.78)
 const SKY_LOW := Color(0.78, 0.82, 0.8)
 const FRAME := Color(0.32, 0.2, 0.11)
 const PASSER := Color(0.16, 0.15, 0.17, 0.85)
+## Sky (upper, lower) for each light of the day (OfficeLight looks, Build 013).
+const SKIES := {
+	&"daylight": [SKY, SKY_LOW],
+	&"late_afternoon": [Color(0.7, 0.72, 0.74), Color(0.9, 0.78, 0.6)],
+	&"twilight": [Color(0.3, 0.3, 0.5), Color(0.82, 0.52, 0.42)],
+	&"lamplight": [Color(0.06, 0.08, 0.16), Color(0.12, 0.14, 0.24)],
+}
 
 ## 0..1 across the window while someone passes, or < 0 when nobody does.
 var passer_progress := -1.0
 ## Who is passing (null: the generic figure).
 var passer: CharacterData.Appearance
+## The light outside (an OfficeLight look).
+var light: StringName = &"daylight"
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
+
+
+func set_light(new_light: StringName) -> void:
+	if new_light == light or not SKIES.has(new_light):
+		return
+	light = new_light
+	queue_redraw()
 
 
 func set_passer_progress(progress: float) -> void:
@@ -52,8 +68,13 @@ func _draw() -> void:
 	var w := size.x
 	var h := size.y
 	var glass := Rect2(8, 8, w - 16, h - 22)
-	draw_rect(glass, SKY)
-	draw_rect(Rect2(glass.position.x, glass.position.y + glass.size.y * 0.62, glass.size.x, glass.size.y * 0.38), SKY_LOW)
+	var sky: Array = SKIES[light]
+	draw_rect(glass, sky[0])
+	draw_rect(Rect2(glass.position.x, glass.position.y + glass.size.y * 0.62, glass.size.x, glass.size.y * 0.38), sky[1])
+	if light == &"lamplight":
+		# A few fixed stars (deterministic placeholder).
+		for star: Vector2 in [Vector2(0.18, 0.2), Vector2(0.37, 0.33), Vector2(0.64, 0.14), Vector2(0.82, 0.4), Vector2(0.55, 0.5)]:
+			draw_circle(glass.position + glass.size * star, 1.6, Color(0.95, 0.92, 0.8, 0.8))
 	if passer_progress >= 0.0:
 		_draw_passer(glass)
 	# Frame, mullion and transom drawn over the glass.

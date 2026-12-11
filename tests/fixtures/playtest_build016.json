@@ -29,6 +29,7 @@
 			"char_demo_edith_carrow"
 		],
 		"opened_drawers": [],
+		"phase": "day",
 		"received_cases": [
 			"case_demo_kells_crossing"
 		],
@@ -47,7 +48,7 @@
 			}
 		]
 	},
-	"save_version": 11,
+	"save_version": 12,
 	"workspace": {
 		"comparison": {
 			"back": {

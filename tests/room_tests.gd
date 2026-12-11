@@ -208,6 +208,8 @@ func _test_migration_of_build010_saves() -> void:
 		var again := SaveCodec.encode(session)
 		t.before_travel(again, JSON.parse_string(original)["content_version"])
 		again["save_version"] = 8
+		again["progress"].erase("phase")  # Build 013
+		again["content_version"] = "demo-7"
 		again["workspace"].erase("facing")
 		# A comparison is settled at the desk (SaveCodec.settle_comparison): the only other change.
 		var settled := SaveCodec.settle_comparison(SaveCodec.migrate_v9(migrated))

@@ -40,6 +40,7 @@ func _initialize() -> void:
 	# Arrivals advance only when a test says so (ArrivalDirector.advance), so timing
 	# never depends on how fast the machine runs the frames.
 	ArrivalDirector.automatic_default = false
+	OfficeLight.reduced_motion_default = true
 	# Fades show the result at once; the fade itself is checked by the encounter tests.
 	HistorianOffice.transition_seconds = 0.0
 	# Turning in the room shows the new perspective at once (the slide is presentation).
@@ -104,6 +105,14 @@ func _run() -> void:
 	await desk_comparison.run()
 	var travel := TravelTests.new(self)
 	await travel.run()
+	var day_night := DayNightTests.new(self)
+	await day_night.run()
+	var interludes := InterludeTests.new(self)
+	await interludes.run()
+	var journal := JournalTests.new(self)
+	await journal.run()
+	var audio := AudioTests.new(self)
+	await audio.run()
 
 	_finish()
 
@@ -206,7 +215,7 @@ func _test_touch_emulation_setting() -> void:
 func _test_library_loads() -> void:
 	var library := LibraryLoader.load_file(LIBRARY)
 	_check(library.is_ok(), "demo library loads without errors: %s" % "; ".join(library.errors))
-	_check(library.books.size() == 13, "library lists thirteen books: the original three, the daybook, the visitor's letter, the professor's letter, the Herodian handbook, the book of valley marks, the Bible, the notice kept in a desk drawer, and (Build 016) two sets of notes made away from the office and a receipt in a drawer")
+	_check(library.books.size() == 14, "library lists fourteen books including the night note and travel discoveries")
 	var ids := {}
 	var titles := {}
 	for book in library.books:
@@ -218,7 +227,7 @@ func _test_library_loads() -> void:
 			_check(book.page_count() >= 2, "%s has readable pages" % book.id)
 	for original in [BOOK_A, BOOK_B, BOOK_C]:
 		_check(library.book(original).page_count() >= 3, "%s keeps at least three pages" % original)
-	_check(ids.size() == 13 and titles.size() == 13, "the library's books have distinct IDs and titles")
+	_check(ids.size() == 14 and titles.size() == 14, "the library's books have distinct IDs and titles")
 	_check(library.book(BOOK_A) != null and library.book(BOOK_B) != null and library.book(BOOK_C) != null
 		and library.book(BOOK_D) != null and library.book(LETTER) != null,
 		"books are indexed by their stable IDs, including the original demonstration book")
@@ -539,6 +548,7 @@ func _test_shelf_and_multiple_books() -> void:
 	var b := office.book_object_for(BOOK_B)
 	var c := office.book_object_for(BOOK_C)
 	_check(office.book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, LETTER, PROFESSOR_LETTER, HANDBOOK, MARKS, BIBLE, &"book_demo_office_notice",
+		&"book_demo_night_note",
 		&"book_demo_notes_town_plan", &"book_demo_notes_hall_stone", &"book_demo_mason_receipt"], "office loads the library's books in manifest order")
 	_check(office.available_book_ids() == [BOOK_A, BOOK_B, BOOK_C, BOOK_D, HANDBOOK, MARKS, BIBLE],
 		"the seven books available from the start (the Bible among them) are presented in order; the letter is not")
@@ -929,6 +939,7 @@ func before_travel(encoded: Dictionary, content_version: String) -> void:
 	for key in ["visited_locations", "seen_features", "discoveries"]:
 		encoded["progress"].erase(key)
 	encoded["workspace"].erase("location")
+	encoded["progress"].erase("phase")
 	encoded["content_version"] = content_version
 
 
@@ -1034,11 +1045,19 @@ func call_back(office: HistorianOffice, case_id: StringName) -> void:
 
 
 ## Ends the day through the calendar with clicks (in window coordinates when
-## `window`), and closes the result unless `close` is false.
+## `window`): closes the office for the evening (Build 013), unless it is already
+## night, then begins the next day; closes the result unless `close` is false.
 func advance_calendar(office: HistorianOffice, window := false, close := true) -> void:
 	if office.facing() == OfficeRoom.BOARD:
 		await back_to_chair(office)
 	var at := func(control: Control) -> Vector2: return _to_window(_centre(control)) if window else _centre(control)
+	if not office.session.is_night():
+		_click(at.call(office.calendar))
+		await _frames(2)
+		_click(at.call(office.calendar_view.advance_button()))
+		await _frames(1)
+		_click(at.call(office.calendar_view.close_button()))
+		await _frames(1)
 	_click(at.call(office.calendar))
 	await _frames(2)
 	_click(at.call(office.calendar_view.advance_button()))

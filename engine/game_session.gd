@@ -21,13 +21,31 @@ extends RefCounted
 ##   of an artifact. Receiving an inquiry records none, and looking is not collecting.
 ##   A resource that arrived later and has never been opened (or inspected) is new
 ##   (unread, for a letter), wherever it lies.
-## - Time passes only by the explicit advance_day() action, one day at a time. It
-##   never depends on, closes or penalizes any inquiry: open inquiries stay open
-##   and nothing expires.
+## - Time passes only by explicit actions, one step at a time. It never depends on,
+##   closes or penalizes any inquiry: open inquiries stay open and nothing expires.
+## - Day and night (Build 013). Each day has two phases (ProgressState.phase). The day
+##   starts in daytime; begin_night(day) turns the same day to night; advance_day(day)
+##   begins the next day in daytime (from night, the ordinary route; from daytime it
+##   passes straight to the next morning, as before Build 013). Neither ever requires
+##   an inquiry to be received, resolved or presented, nor anything to be read. Night
+##   lasts as long as the player likes: no timer ends it. Visitors are received in
+##   daytime only: at night nobody is announced (next_arrival() is &"" and
+##   announce_arrival refuses), a telephoned visitor is expected and comes in the
+##   morning, and arrivals made expected at night wait for the morning in order.
+##   Evening never interrupts a consultation: begin_night refuses while a visitor is
+##   seated. Anyone still waiting at the door when the evening begins is asked to come
+##   back in the morning: they are expected again (first come, first served, in their
+##   order) and knock once more next day, so nobody is lost or doubled and no
+##   deferral or contact changes. Turning to night moves nothing on the desk and
+##   keeps every open view, reading position, comparison and finding.
+##   A predicate may name a phase (Availability.phase); the phase change is a
+##   checkpoint like a day advance, so an event authored for the night is applied when
+##   the night begins (once, as every event).
 ## - A case is eligible when an explicit `unlock_cases` effect named it, or when its
 ##   availability predicate holds. Eligibility is not receipt.
-## - One-shot events are processed at three checkpoints: when the session starts
-##   (fresh or restored), after a day advances, and after a case is resolved.
+## - One-shot events are processed at four checkpoints: when the session starts
+##   (fresh or restored), after a day advances, when the night begins, and after a
+##   case is resolved.
 ##   Processing repeatedly applies the first eligible, unapplied event in manifest
 ##   order until none is left, so an event that enables another is handled the same
 ##   way every time, and it ends because each event applies at most once. Applied
@@ -116,6 +134,8 @@ extends RefCounted
 ##   another inquiry's findings or status.
 
 signal changed
+## Emitted after the phase of the day changed (begin_night, advance_day).
+signal phase_changed(phase: StringName)
 ## Emitted after an effect made more resources available.
 signal availability_changed
 
@@ -139,6 +159,12 @@ class DayChange:
 	var new_arrivals: Array[CaseData] = []
 	## Desk drawers that became accessible because of this advance.
 	var unlocked_drawers: Array[StringName] = []
+	## The phase after the change (ProgressState.PHASE_DAY after a day advance,
+	## PHASE_NIGHT after begin_night).
+	var phase: StringName = ProgressState.PHASE_DAY
+	## Visitors who were waiting at the door when the evening began and were asked to
+	## come back in the morning (begin_night only).
+	var asked_back_in_morning: Array[CaseData] = []
 
 
 class Submission:
@@ -944,6 +970,8 @@ func expected_arrivals() -> Array[StringName]:
 
 ## The next visitor whose arrival the office should present, or &"".
 func next_arrival() -> StringName:
+	if is_night():
+		return &""
 	var expected := expected_arrivals()
 	return expected[0] if not expected.is_empty() else &""
 
@@ -951,7 +979,7 @@ func next_arrival() -> StringName:
 ## The office presented an expected visitor's arrival: they knocked, and now wait at
 ## the door until the player answers. Idempotent: a visitor knocks once per visit.
 func announce_arrival(case_id: StringName) -> bool:
-	if visit_stage(case_id) != VISIT_ARRIVING:
+	if visit_stage(case_id) != VISIT_ARRIVING or is_night():
 		return false
 	progress.visits[case_id] = VISIT_AT_DOOR
 	changed.emit()
@@ -990,7 +1018,8 @@ func seated_case_id() -> StringName:
 func seat_visitor(case_id: StringName) -> bool:
 	if visit_stage(case_id) == VISIT_SEATED:
 		return true
-	if visit_stage(case_id) != VISIT_AT_DOOR or seated_case_id() != &"" or workspace.facing != OfficeRoom.DESK:
+	if visit_stage(case_id) != VISIT_AT_DOOR or seated_case_id() != &"" or workspace.facing != OfficeRoom.DESK \
+			or is_night():
 		return false
 	progress.visits[case_id] = VISIT_SEATED
 	if workspace.open_view == WorkspaceState.VIEW_DOORWAY and workspace.open_view_id == case_id:
@@ -1182,19 +1211,81 @@ func _leave_visitor_view(case_id: StringName) -> void:
 
 # --- Days and events -----------------------------------------------------------------
 
-## Ends the current day. `from_day` is the day the player saw when they chose to
-## advance; if the day has already moved on (a repeated press or duplicate input),
-## nothing happens. Never depends on any inquiry being received or resolved.
+## The phase of the day: ProgressState.PHASE_DAY or PHASE_NIGHT.
+func phase() -> StringName:
+	return progress.phase
+
+
+func is_night() -> bool:
+	return progress.phase == ProgressState.PHASE_NIGHT
+
+
+## Daytime with nothing left to come: nobody expected, at the door or seated. The
+## office may suggest the evening then; it is never required.
+func is_day_quiet() -> bool:
+	return not is_night() and progress.visits.is_empty()
+
+
+## Whether the evening can begin now: in the office, in daytime, with no visitor
+## seated across the desk (a consultation is never interrupted).
+func can_begin_night() -> bool:
+	return not is_away() and not is_night() and seated_case_id() == &""
+
+
+## Turns `from_day` to night. Refused (ok false, nothing changes) for a stale day, at
+## night already (a repeated press), or with a visitor seated. Anyone at the door is
+## asked back for the morning; the phase change is then a checkpoint (events, newly
+## expected visitors, drawers). Nothing on the desk, no open view and no finding
+## changes.
+func begin_night(from_day: int) -> DayChange:
+	var change := DayChange.new()
+	if from_day != progress.day or not can_begin_night():
+		return change
+	var waiting := _visits_at(VISIT_AT_DOOR)
+	if not waiting.is_empty():
+		# Back to "expected", keeping first come, first served: those who were at the
+		# door came before anyone still only expected.
+		var order: Array[StringName] = waiting.duplicate()
+		for case_id in _visits_at(VISIT_ARRIVING):
+			order.append(case_id)
+		progress.visits.clear()
+		for case_id in order:
+			progress.visits[case_id] = VISIT_ARRIVING
+		for case_id in waiting:
+			_leave_visitor_view(case_id)
+			change.asked_back_in_morning.append(content.inquiry(case_id))
+	progress.phase = ProgressState.PHASE_NIGHT
+	change.ok = true
+	change.day = progress.day
+	change.phase = progress.phase
+	change.events = _process_events()
+	change.new_arrivals = _expect_eligible_visitors()
+	change.unlocked_drawers = _unlock_drawers()
+	phase_changed.emit(progress.phase)
+	changed.emit()
+	return change
+
+
+## Begins the next day, in daytime. `from_day` is the day the player saw when they
+## chose to; if the day has already moved on (a repeated press or duplicate input),
+## nothing happens. Never depends on any inquiry being received or resolved. From
+## night this is the ordinary morning; from daytime it skips the night (kept for
+## compatibility; the office goes through the evening).
 func advance_day(from_day: int) -> DayChange:
 	var change := DayChange.new()
 	if from_day != progress.day or is_away():
 		return change
+	var was_night := is_night()
 	progress.day += 1
+	progress.phase = ProgressState.PHASE_DAY
 	change.ok = true
 	change.day = progress.day
+	change.phase = progress.phase
 	change.events = _process_events()
 	change.new_arrivals = _expect_eligible_visitors()
 	change.unlocked_drawers = _unlock_drawers()
+	if was_night:
+		phase_changed.emit(progress.phase)
 	changed.emit()
 	return change
 

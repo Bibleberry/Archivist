@@ -8,20 +8,28 @@ extends RefCounted
 ## A record with no predicate at all is represented by null, not by an empty
 ## Availability: for a case that means "eligible only through an explicit unlock".
 
-const KEYS: PackedStringArray = ["min_day", "required_resolved_cases", "required_flags"]
+const KEYS: PackedStringArray = ["min_day", "required_resolved_cases", "required_flags", "phase"]
 
 var min_day := 1
 var required_resolved_cases: Array[StringName] = []
 var required_flags: Dictionary = {}
+## Build 013: the phase of the day in which the predicate can hold (ProgressState.
+## PHASE_DAY or PHASE_NIGHT), or &"" for either. Not monotonic (phases alternate), so
+## it is not part of could_have_held().
+var phase: StringName = &""
 
 
 ## Whether the predicate holds for these facts.
 func holds(progress: ProgressState) -> bool:
-	return holds_for(progress.day, progress.resolved_cases, progress.story_flags)
+	return holds_for(progress.day, progress.resolved_cases, progress.story_flags, progress.phase)
 
 
-func holds_for(day: int, resolved: Array, flags: Dictionary) -> bool:
+## `phase` &"" means "not known" and matches any predicate's phase; callers that know
+## the phase pass it.
+func holds_for(day: int, resolved: Array, flags: Dictionary, current_phase: StringName = &"") -> bool:
 	if day < min_day:
+		return false
+	if phase != &"" and current_phase != &"" and current_phase != phase:
 		return false
 	for required in required_resolved_cases:
 		if not resolved.has(required):
@@ -54,6 +62,8 @@ func describe() -> String:
 		parts.append("%s resolved" % required)
 	for flag: Variant in required_flags:
 		parts.append("flag %s = %s" % [flag, JSON.stringify(required_flags[flag])])
+	if phase != &"":
+		parts.append("at %s" % ("night" if phase == ProgressState.PHASE_NIGHT else "daytime"))
 	return "always" if parts.is_empty() else ", ".join(parts)
 
 
@@ -83,6 +93,12 @@ static func parse(raw: Variant, label: String, errors: PackedStringArray) -> Ava
 				if ContentChecks.check_id(case_id, "case", "%s.required_resolved_cases entry" % label, errors) \
 						and not predicate.required_resolved_cases.has(StringName(case_id)):
 					predicate.required_resolved_cases.append(StringName(case_id))
+	if data.has("phase"):
+		var value: Variant = data["phase"]
+		if not (value is String and ProgressState.PHASES.has(StringName(value))):
+			errors.append("%s.phase must be \"day\" or \"night\"." % label)
+		else:
+			predicate.phase = StringName(value)
 	var flags: Variant = data.get("required_flags")
 	if flags != null and Effects.check_flags(flags, label + ".required_flags", errors):
 		predicate.required_flags = (flags as Dictionary).duplicate()

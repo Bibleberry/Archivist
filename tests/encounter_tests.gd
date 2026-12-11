@@ -380,6 +380,8 @@ func _test_empty_chair_and_doorway() -> void:
 		and office.office_window.passer == session.content.character(EDITH_VISITOR).appearance, "Edith's own profile passes the window")
 	office.arrivals.advance(1000.0)
 	await t.advance_calendar(office)
+	# Asked back for the morning when the evening began (Build 013), Edith knocks again.
+	office.arrivals.advance(1000.0)
 	var before := _progress_json(session)
 	t._click(t._centre(office.door))
 	await t._frames(1)

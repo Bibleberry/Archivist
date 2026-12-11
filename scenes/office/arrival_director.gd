@@ -15,6 +15,9 @@ extends Node
 ##   post-pass wait if it was interrupted mid-pass), then the knock. The visitor is
 ##   still expected until the knock records them at the door, so nothing is lost or
 ##   doubled. A later appointment by the same person is a new visit with its own pass.
+## - Nobody arrives at night (Build 013): the session names no next arrival, and an
+##   arrival under way when the evening begins is put off until the morning, when it
+##   starts again from the window.
 ## - Who arrives, and in what order, is the session's (first come, first served).
 ##   The window shows that visitor's own profile (their authored appearance).
 ##   After a full restart an expected visitor's arrival simply starts again (the
@@ -72,7 +75,9 @@ func is_presenting() -> bool:
 func advance(delta: float) -> StringName:
 	if session == null:
 		return &""
-	if _case_id != &"" and session.visit_stage(_case_id) != ProgressState.VISIT_ARRIVING:
+	if _case_id != &"" and (session.visit_stage(_case_id) != ProgressState.VISIT_ARRIVING or session.is_night()):
+		# Gone, or the evening began (Build 013): the visitor will come in the morning,
+		# with a new arrival of their own then.
 		_case_id = &""
 		_elapsed = 0.0
 	if not (can_present.is_valid() and can_present.call()):

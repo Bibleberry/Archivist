@@ -9,6 +9,10 @@ extends RefCounted
 
 ## The in-game day, starting at 1. Changes only through GameSession.advance_day().
 var day := 1
+## The phase of the day (Build 013): PHASE_DAY or PHASE_NIGHT. Changes only through
+## GameSession.begin_night() (day -> night, same day) and GameSession.advance_day()
+## (-> the next day's daytime). Night lasts as long as the player likes.
+var phase: StringName = PHASE_DAY
 ## Resource IDs (books, maps) accessible in the office.
 var available_resources: Dictionary[StringName, bool] = {}
 ## Resources the player actually opened.
@@ -68,6 +72,13 @@ var visited_locations: Array[StringName] = []
 var seen_features: Dictionary[StringName, bool] = {}
 ## Discoveries written down, in order. Each applied its effects once, when made.
 var discoveries: Array[StringName] = []
+
+## Daytime: visitors are received, the telephone and the door are answered.
+const PHASE_DAY := &"day"
+## Night (evening): unhurried solitary research. Nobody knocks; arrivals wait for the
+## morning. Lasts until the player begins the next day.
+const PHASE_NIGHT := &"night"
+const PHASES: Array[StringName] = [PHASE_DAY, PHASE_NIGHT]
 
 ## Expected at the office: the visitor will come (an initial consultation when the
 ## case is not yet received, a requested return when it is open). Their arrival is

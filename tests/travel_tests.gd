@@ -6,7 +6,7 @@ extends RefCounted
 ## people that are there only at times; discoveries made once, their notes filed in the
 ## office and a drawer opened by what was learned); state isolation (the office's desk,
 ## storage, findings, facing and visitors untouched by any number of journeys); save
-## version 11 (round trip away from home, the open feature, migration of version 10
+## version 12 (round trip away from home, the open feature, migration of version 11
 ## saves, real older saves, impossible saves refused, content that changed handled by
 ## putting the player somewhere safe); the playtest save; and the office: going out
 ## and coming back with real clicks, touch and keys, nothing in the office reachable
@@ -44,6 +44,7 @@ const OLDER_SAVES: PackedStringArray = [
 	"res://tests/fixtures/save_build009_day3_desk.json",
 	"res://tests/fixtures/playtest_build011.json",
 	"res://tests/fixtures/playtest_build012.json",
+	"res://tests/fixtures/playtest_build013.json",
 ]
 
 var t
@@ -148,6 +149,14 @@ func _test_invalid_atlases() -> void:
 	with_closed.atlas = closed
 	t._check(t._any_contains(ProgressionCheck.run(with_closed), "discovery disc_test_closed can never be made"),
 		"the reachability check reports a discovery that can never be made")
+	var phase_library := LibraryLoader.load_file(t.LIBRARY)
+	var phase_place := phase_library.atlas.location(RECORD)
+	phase_place.availability = Availability.new()
+	phase_place.availability.phase = ProgressState.PHASE_DAY
+	phase_place.feature(PLAN).availability = Availability.new()
+	phase_place.feature(PLAN).availability.phase = ProgressState.PHASE_NIGHT
+	t._check(t._any_contains(ProgressionCheck.run(phase_library), "discovery disc_demo_town_plan_notes can never be made"),
+		"reachability respects incompatible place and feature phases")
 	var without_atlas := LibraryLoader.load_file(t.LIBRARY)
 	without_atlas.atlas = null
 	var problems := ProgressionCheck.run(without_atlas)
@@ -182,7 +191,9 @@ func _test_travel_rules() -> void:
 		and session.progress.day == day, "the journey arrives at once at the arrival viewpoint; no time passes")
 	t._check(session.travel_destinations() == [HOME] and session.travel_problem(HALL) != "",
 		"from the Record Office: home; the hall still closed")
-	t._check(not session.advance_day(day).ok and session.progress.day == day, "the day cannot be ended away from the office")
+	t._check(not session.can_begin_night() and not session.begin_night(day).ok
+		and not session.advance_day(day).ok and session.progress.day == day and not session.is_night(),
+		"neither the evening nor the next day can begin away from the office")
 	t._check(session.travel_to(HOME) and not session.is_away() and session.workspace.location_viewpoint == &"",
 		"the way home is always open")
 	for i in 3:
@@ -299,12 +310,12 @@ func _away_session() -> GameSession:
 func _test_save_round_trip() -> void:
 	var session := _away_session()
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == 11 and SaveCodec.SAVE_VERSION == 11
+	t._check(encoded["save_version"] == 12 and SaveCodec.SAVE_VERSION == 12
 		and encoded["workspace"]["location"] == {"id": String(RECORD), "viewpoint": String(PRESS), "feature": String(PLAN)}
 		and encoded["progress"]["visited_locations"] == ["loc_demo_record_office"]
 		and encoded["progress"]["discoveries"] == ["disc_demo_market_hall_directions", "disc_demo_town_plan_notes"]
 		and encoded["progress"]["seen_features"] == ["feat_demo_record_boundary_plan", "feat_demo_record_clerk"],
-		"version 11 records where the player is, the open feature, places visited, features seen and discoveries")
+		"version 12 records where the player is, the open feature, places visited, features seen and discoveries")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
 	t._check(decoded.is_ok() and decoded.relocated.is_empty(), "the save decodes as it was: %s" % "; ".join(decoded.errors))
 	if not decoded.is_ok():
@@ -324,16 +335,21 @@ func _test_older_saves() -> void:
 			and decoded.workspace.location_id == &"" and decoded.progress.visited_locations.is_empty() and decoded.progress.discoveries.is_empty(),
 			"%s (version %d) loads in the office, having been nowhere: %s" % [path.get_file(), raw["save_version"], "; ".join(decoded.errors)])
 	var v10: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/playtest_build012.json"))
-	var migrated := SaveCodec.migrate_v10(v10)
-	var expected: Dictionary = v10.duplicate(true)
-	expected["save_version"] = 11
+	var v11 := SaveCodec.migrate_v10(v10)
+	v11["progress"]["phase"] = "night"
+	var migrated := SaveCodec.migrate_v11(v11)
+	var expected: Dictionary = v11.duplicate(true)
+	expected["save_version"] = 12
 	for key in ["visited_locations", "seen_features", "discoveries"]:
 		expected["progress"][key] = []
 	expected["workspace"]["location"] = {"id": "", "viewpoint": "", "feature": ""}
-	t._check(migrated == expected and JSON.stringify(SaveCodec.migrate_v10(v10)) == JSON.stringify(migrated) and v10["save_version"] == 10,
-		"migration from version 10 is pure and deterministic, and adds only empty travel")
+	t._check(migrated == expected and JSON.stringify(SaveCodec.migrate_v11(v11)) == JSON.stringify(migrated) and v11["save_version"] == 11,
+		"migration from version 11 is pure and deterministic, preserves the phase, and adds only empty travel")
+	var from11 := SaveCodec.decode(v11, _library)
+	t._check(from11.is_ok() and from11.migrated_from == 11 and from11.progress.phase == ProgressState.PHASE_NIGHT
+		and from11.workspace.location_id == &"", "a version 11 night save loads at night in the office")
 	var newer := SaveCodec.encode(GameSession.new(_library))
-	newer["save_version"] = 12
+	newer["save_version"] = 13
 	t._check(SaveCodec.decode(newer, _library).status == SaveCodec.Status.NEWER_VERSION, "a newer save is not read")
 
 
@@ -383,7 +399,7 @@ func _test_invalid_and_changed_saves() -> void:
 func _test_playtest_fixture() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYTEST))
 	var decoded := SaveCodec.decode(raw, _library) if raw is Dictionary else null
-	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the Build 016 playtest save is a valid version 11 save")
+	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the Build 016 playtest save is a valid version 12 save")
 	if decoded == null or not decoded.is_ok():
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)

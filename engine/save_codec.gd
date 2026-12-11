@@ -12,10 +12,10 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 10 and reads versions 1 to 10.
+## Save-format policy: this build writes version 12 and reads versions 1 to 12.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 10 save. Nothing is
-## written while loading; the next autosave writes version 10, and the older file
+## functions; the result is then validated like any version 12 save. Nothing is
+## written while loading; the next autosave writes version 12, and the older file
 ## becomes the backup.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
@@ -106,9 +106,9 @@ extends RefCounted
 ## which the open view (and the comparison's way back) is reached, and faces the desk
 ## while a visitor is seated (OfficeRoom.facing_problem).
 ##
-## Version 11 (Build 016) adds travel: `progress.visited_locations`,
+## Version 12 (Build 016) adds travel: `progress.visited_locations`,
 ## `progress.seen_features` and `progress.discoveries`, and `workspace.location`
-## ({"id", "viewpoint", "feature"}, "" for the office). `migrate_v10()` adds them empty:
+## ({"id", "viewpoint", "feature"}, "" for the office). `migrate_v11()` adds them empty:
 ## an older save is in the office, having been nowhere. A discovery must be one of the
 ## atlas's, made at a place visited; its unlocked items count as explained. Where the
 ## saved location, viewpoint or feature no longer fits the content (a place removed or
@@ -117,13 +117,13 @@ extends RefCounted
 ## nothing open (`decoded.relocated` says so). Away from the office, the office's own
 ## state must be the chair with nothing open, as leaving requires.
 
-const SAVE_VERSION := 11
+const SAVE_VERSION := 12
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
 	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
-	"unlocked_drawers", "opened_drawers", "visited_locations", "seen_features", "discoveries",
+	"unlocked_drawers", "opened_drawers", "phase", "visited_locations", "seen_features", "discoveries",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections", "comparison",
@@ -233,6 +233,7 @@ static func encode(session: GameSession) -> Dictionary:
 			"visited_locations": _strings(progress.visited_locations),
 			"seen_features": _sorted(progress.seen_features.keys()),
 			"discoveries": _strings(progress.discoveries),
+			"phase": String(progress.phase),
 		},
 		"workspace": {
 			"reading_positions": pages,
@@ -304,6 +305,8 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v9(root)
 	if int(root["save_version"]) == 10:
 		root = migrate_v10(root)
+	if int(root["save_version"]) == 11:
+		root = migrate_v11(root)
 	root = settle_comparison(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
@@ -530,11 +533,23 @@ static func migrate_v9(root: Dictionary) -> Dictionary:
 	return data
 
 
-## Converts a version 10 save (Builds 012–015) to version 11: in the office, nowhere
-## visited, nothing discovered away. Pure and deterministic.
+## Converts a version 10 save (Build 012, before day and night) to version 11. Pure and
+## deterministic: sets `save_version` 11 and adds `progress.phase` "day" (every earlier
+## build played in daytime), changing nothing else. A progress record that is not an
+## object is left for validation to reject.
 static func migrate_v10(root: Dictionary) -> Dictionary:
 	var data := root.duplicate(true)
 	data["save_version"] = 11
+	var progress: Variant = data.get("progress")
+	if progress is Dictionary and not (progress as Dictionary).has("phase"):
+		progress["phase"] = String(ProgressState.PHASE_DAY)
+	return data
+
+
+## Converts a version 11 save to version 12, starting in the office with no travel.
+static func migrate_v11(root: Dictionary) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 12
 	if data.get("progress") is Dictionary:
 		for key in ["visited_locations", "discoveries"]:
 			if not data["progress"].has(key):
@@ -546,7 +561,7 @@ static func migrate_v10(root: Dictionary) -> Dictionary:
 	return data
 
 
-## Settles a version 10 save (written, or migrated) under the Build 012 acceptance
+## Settles a version 12 save (written, or migrated) under the Build 012 acceptance
 ## correction: the comparison is done at the working board with what lies on the desk.
 ## Pure and deterministic: the input is not modified, and a save that already meets the
 ## rule comes back equal.
@@ -753,6 +768,16 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 	_decode_deferred(data.get("deferred_cases"), content, progress, errors)
 	_decode_contacts(data.get("known_contacts"), content, progress, errors)
 	_decode_visits(data.get("visits"), content, progress, errors)
+	var phase: Variant = data["phase"]
+	if not (phase is String and ProgressState.PHASES.has(StringName(phase))):
+		errors.append("progress.phase must be \"day\" or \"night\" (found %s)." % ContentChecks.describe(phase))
+	else:
+		progress.phase = StringName(phase)
+		if progress.phase == ProgressState.PHASE_NIGHT:
+			for case_id: StringName in progress.visits:
+				if progress.visits[case_id] != ProgressState.VISIT_ARRIVING:
+					errors.append("the visitor for \"%s\" cannot be %s at night; visitors are received in daytime." \
+						% [case_id, "seated" if progress.visits[case_id] == ProgressState.VISIT_SEATED else "at the door"])
 	return progress
 
 

@@ -369,6 +369,7 @@ func _test_migration_of_build009_saves() -> void:
 		again["content_version"] = "demo-6"
 		again["progress"].erase("unlocked_drawers")
 		again["progress"].erase("opened_drawers")
+		again["progress"].erase("phase")  # Build 013
 		again["workspace"].erase("facing")
 		# A comparison is settled at the desk (SaveCodec.settle_comparison): that is the
 		# only other change.

@@ -1,0 +1,129 @@
+{
+	"format": "archivist.examination_specimen",
+	"version": 1,
+	"id": "test_photograph",
+	"title": "Test photograph",
+	"kind": "photograph",
+	"test_material": true,
+	"description": "A mounted photograph of a street with a well. Synthetic test material: drawn, not photographed.",
+	"physical_size_mm": [
+		150,
+		110
+	],
+	"provenance": {
+		"made_by": "Drawn procedurally for Archivist Lab 002 by tools/make_specimens.gd",
+		"method": "SVG primitives and StrokeFont, seeded film grain on the front.",
+		"rights": "Original synthetic test material made for the Archivist repository; distributed under the project's own terms.",
+		"sources": "specimens/test_photograph/source/*.svg"
+	},
+	"faces": [
+		{
+			"id": "front",
+			"label": "Front",
+			"alpha": false,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "WATER CO.",
+					"region": [
+						0.5832,
+						0.4644,
+						0.0749,
+						0.024
+					],
+					"note": "Painted sign on the building.",
+					"reveal": "close"
+				},
+				{
+					"text": "NO 4",
+					"region": [
+						0.3643,
+						0.5341,
+						0.0217,
+						0.0182
+					],
+					"note": "Very small, on the bucket.",
+					"reveal": "close"
+				},
+				{
+					"text": "TEST STUDIO · NORTH QUAY",
+					"region": [
+						0.367,
+						0.8688,
+						0.266,
+						0.0278
+					],
+					"note": "Blind-stamped on the mount."
+				}
+			],
+			"image": "front.jpg",
+			"thumbnail": "front_thumb.jpg",
+			"pixel_size": [
+				3000,
+				2200
+			]
+		},
+		{
+			"id": "back",
+			"label": "Back",
+			"alpha": false,
+			"orientation_deg": 0,
+			"transcription": [
+				{
+					"text": "FOR M. — THE NEW WELL,",
+					"region": [
+						0.1284,
+						0.2042,
+						0.7806,
+						0.0844
+					],
+					"note": "Pencil, three lines."
+				},
+				{
+					"text": "SPRING '31.",
+					"region": [
+						0.1551,
+						0.3133,
+						0.4197,
+						0.0844
+					]
+				},
+				{
+					"text": "KEEP THIS ONE.",
+					"region": [
+						0.1551,
+						0.4224,
+						0.5189,
+						0.0844
+					]
+				},
+				{
+					"text": "TEST STUDIO / NO. 418",
+					"region": [
+						0.5467,
+						0.6091,
+						0.3467,
+						0.2727
+					],
+					"note": "Oval rubber stamp, lower right."
+				},
+				{
+					"text": "2/6",
+					"region": [
+						0.8779,
+						0.1044,
+						0.0616,
+						0.044
+					],
+					"note": "Small, upper right corner."
+				}
+			],
+			"image": "back.png",
+			"thumbnail": "back_thumb.png",
+			"pixel_size": [
+				2400,
+				1760
+			]
+		}
+	]
+}

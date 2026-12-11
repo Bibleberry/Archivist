@@ -44,6 +44,10 @@ const MAX_PAGE_WIDTH := 980.0
 const EDGE_MARGIN := 16
 const BODY_FONT_SIZES: PackedInt32Array = [20, 24, 28, 32, 38]
 const DEFAULT_FONT_STEP := 2
+## Steps from DEFAULT_FONT_STEP that every reader opens at: the player's reading text
+## preference (Build 022). Set by the office; readers in the "text_scaled" group are
+## told when it changes (`apply_text_offset`).
+static var text_offset := 0
 ## Height of a page's illustration in the reader; "Look closely" shows it larger.
 const ILLUSTRATION_HEIGHT := 260.0
 
@@ -88,6 +92,8 @@ func _ready() -> void:
 	_collect_button.pressed.connect(_on_collect_pressed)
 	resized.connect(_update_frame_margins)
 	_update_frame_margins()
+	add_to_group(&"text_scaled")
+	_font_step = standard_font_step()
 	_apply_font_size()
 	_inquiry_row = HBoxContainer.new()
 	_inquiry_row.name = "InquiryRow"
@@ -346,6 +352,21 @@ func _refresh() -> void:
 func _change_font_step(delta: int) -> void:
 	_font_step = clampi(_font_step + delta, 0, BODY_FONT_SIZES.size() - 1)
 	_apply_font_size()
+
+
+## The step the reader opens at: its standard size moved by the reading preference.
+static func standard_font_step() -> int:
+	return clampi(DEFAULT_FONT_STEP + text_offset, 0, BODY_FONT_SIZES.size() - 1)
+
+
+## The reading preference changed: back to the standard step for it.
+func apply_text_offset() -> void:
+	_font_step = standard_font_step()
+	_apply_font_size()
+
+
+func body_font_size() -> int:
+	return BODY_FONT_SIZES[_font_step]
 
 
 func _apply_font_size() -> void:

@@ -376,6 +376,8 @@ The referenced letter must exist in a real package. Both case success and delive
 }
 ```
 
+> **Chapters and story occurrences** (Build 015 prototype, not yet in the library) extend this predicate and reuse these effects: see [story_workshop.md](story_workshop.md).
+
 ### 8.x Deliveries (Build 014)
 
 An event may declare `deliveries`: the packages its unlocks arrive in, by the drop box on the office door. Delivering or opening a package is not reading, finding or collecting anything.

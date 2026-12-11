@@ -66,6 +66,7 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 	event.deliveries = DeliveryData.parse_list(data.get("deliveries"), event.effects, errors)
 	for delivery in event.deliveries:
 		delivery.event_id = event.id
+		delivery.source_id = event.id
 
 	var result := Result.new()
 	if errors.is_empty():

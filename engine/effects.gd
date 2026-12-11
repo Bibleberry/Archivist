@@ -62,3 +62,38 @@ static func check_flags(flags: Variant, label: String, errors: PackedStringArray
 			errors.append("%s.%s must be a boolean, number or string." % [label, name])
 			valid = false
 	return valid
+
+
+## Build 029: the effects of a conversation (a call or an encounter): `effects`, applied
+## once when it first ends, and `outcome_effects`, applied once for the outcome it ended
+## with ({outcome: effects}). Reads both keys of `data`; returns [effects, by_outcome].
+static func parse_conversation(data: Dictionary, label: String, errors: PackedStringArray) -> Array:
+	var common := Effects.new()
+	var by_outcome: Dictionary[StringName, Effects] = {}
+	if data.has("effects"):
+		if data["effects"] is Dictionary:
+			ContentChecks.check_known_keys(data["effects"], KEYS, label + "effects.", errors)
+			common = parse(data["effects"], label + "effects", errors)
+		else:
+			errors.append("%seffects must be an object (unlock_items, unlock_cases, set_flags)." % label)
+	if data.has("outcome_effects"):
+		if data["outcome_effects"] is Dictionary:
+			for outcome: Variant in data["outcome_effects"]:
+				var raw: Variant = data["outcome_effects"][outcome]
+				if not (ContentChecks.is_snake_case(outcome) and raw is Dictionary):
+					errors.append("%soutcome_effects.%s must name an outcome and hold an effects object." % [label, outcome])
+					continue
+				ContentChecks.check_known_keys(raw, KEYS, "%soutcome_effects.%s." % [label, outcome], errors)
+				by_outcome[StringName(outcome)] = parse(raw, "%soutcome_effects.%s" % [label, outcome], errors)
+		else:
+			errors.append("%soutcome_effects must be an object of outcome -> effects." % label)
+	return [common, by_outcome]
+
+
+## Every flag these effects set, with its value, added to `into` (flag -> [values]).
+func add_settable(into: Dictionary) -> void:
+	for flag: Variant in set_flags:
+		if not into.has(flag):
+			into[flag] = []
+		if not (into[flag] as Array).has(set_flags[flag]):
+			(into[flag] as Array).append(set_flags[flag])

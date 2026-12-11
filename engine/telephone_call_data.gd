@@ -33,6 +33,10 @@ var decline_outcome: StringName = &"missed"
 var recoverable_via_outgoing := true
 var reoffer_hint := ""
 var source_path := ""
+## Build 029: applied once, when the conversation first ends (`effects`), and once for
+## the outcome it ended with (`outcome_effects`).
+var effects := Effects.new()
+var outcome_effects: Dictionary[StringName, Effects] = {}
 
 
 class CallChoice:

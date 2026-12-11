@@ -97,6 +97,10 @@ var revisit: Array[Beat] = []
 var beats: Array[Beat] = []
 var information: Dictionary[StringName, Information] = {}
 var source_path := ""
+## Build 029: applied once, when the conversation first ends (`effects`), and once for
+## the outcome it ended with (`outcome_effects`).
+var effects := Effects.new()
+var outcome_effects: Dictionary[StringName, Effects] = {}
 
 
 func beat(beat_id: StringName) -> Beat:

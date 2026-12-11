@@ -39,6 +39,9 @@ class Place:
 	## Null: always available once established.
 	var availability: Availability
 	var closed_note := ""
+	## Build 029: the player hears of the place (it is listed, not yet located) once
+	## this predicate holds. null = only through a source that teaches it.
+	var heard_of_when: Availability
 
 	func accepts(point: Vector2, aspect: Vector2) -> bool:
 		return not known_from_start and TownMap.distance(point, accept_center, aspect) <= accept_radius
@@ -59,6 +62,10 @@ class Source:
 	## For kind "map" with policy "deduce": a schematic sketch (lines and one mark),
 	## drawn in its own frame, deliberately not registered to the town map.
 	var sketch: Dictionary = {}
+	## Build 029: the player comes to hold this source once the predicate holds (a
+	## flag set by a conversation, a reply or a discovery, a chapter reached...).
+	## null = only through the host (the laboratory's mock stops).
+	var obtained_when: Availability
 
 
 var id: StringName

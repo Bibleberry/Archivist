@@ -8,6 +8,13 @@ extends RefCounted
 const KEYS: PackedStringArray = [
 	"schema_version", "id", "label", "known_cases", "chapters", "occurrences", "provenance", "notes",
 ]
+const PRESENTATION_KEYS: PackedStringArray = ["kind", "cue", "sound", "delivery", "encounter", "call", "audio", "interlude"]
+## Which reference each presentation kind may carry (Build 029).
+const PRESENTATION_REFS := {
+	"delivery": StoryOccurrence.KIND_CORRESPONDENCE, "encounter": StoryOccurrence.KIND_KNOCK,
+	"call": StoryOccurrence.KIND_TELEPHONE, "audio": StoryOccurrence.KIND_SOUND,
+	"interlude": StoryOccurrence.KIND_INTERLUDE,
+}
 const CHAPTER_KEYS: PackedStringArray = ["id", "label", "entrance", "exit", "on_enter"]
 const OCCURRENCE_KEYS: PackedStringArray = [
 	"id", "chapter", "condition", "sequence", "presentation", "text", "lifecycle", "optional",
@@ -181,7 +188,7 @@ static func _parse_occurrence(raw: Variant, label: String, errors: PackedStringA
 	if not p is Dictionary:
 		errors.append("%s.presentation must be an object {kind, cue, sound}." % label)
 	else:
-		ContentChecks.check_known_keys(p, PackedStringArray(["kind", "cue", "sound"]), label + ".presentation.", errors)
+		ContentChecks.check_known_keys(p, PRESENTATION_KEYS, label + ".presentation.", errors)
 		if p.get("kind") is String and StoryOccurrence.KINDS.has(StringName(p["kind"])):
 			o.kind = StringName(p["kind"])
 		else:
@@ -195,6 +202,7 @@ static func _parse_occurrence(raw: Variant, label: String, errors: PackedStringA
 				o.has_sound = p["sound"]
 			else:
 				errors.append("%s.presentation.sound must be a boolean." % label)
+		_parse_presentation_refs(p, o, label + ".presentation", errors)
 	# Authored text.
 	var t: Variant = data.get("text")
 	if not t is Dictionary:
@@ -234,3 +242,30 @@ static func _parse_occurrence(raw: Variant, label: String, errors: PackedStringA
 				else:
 					errors.append("%s.repeat.interval_days must be a positive integer." % label)
 	return o if errors.size() == count else null
+
+
+## The Build 029 references of a presentation: what the game plays for it. IDs are
+## checked against the library by LibraryLoader.
+static func _parse_presentation_refs(p: Dictionary, o: StoryOccurrence, label: String, errors: PackedStringArray) -> void:
+	for key: String in PRESENTATION_REFS:
+		if not p.has(key):
+			continue
+		if o.kind != &"" and o.kind != PRESENTATION_REFS[key]:
+			errors.append("%s.%s belongs to a %s presentation, not %s." % [label, key, PRESENTATION_REFS[key], o.kind])
+			continue
+		match key:
+			"delivery":
+				var before := errors.size()
+				var list := DeliveryData.parse_list([p[key]], null, errors, label + ".delivery")
+				if list.size() == 1 and errors.size() == before:
+					o.delivery = list[0]
+					o.delivery.source_kind = DeliveryData.SOURCE_OCCURRENCE
+					o.delivery.source_id = o.id
+			"encounter", "call", "interlude":
+				if ContentChecks.check_id(p[key], key, "%s.%s" % [label, key], errors):
+					o.set(key, StringName(p[key]))
+			"audio":
+				if ContentChecks.check_id(p[key], "cue", label + ".audio", errors):
+					o.audio = StringName(p[key])
+	if o.kind == StoryOccurrence.KIND_INTERLUDE and o.interlude == &"":
+		errors.append("%s.interlude is required for an interlude presentation." % label)

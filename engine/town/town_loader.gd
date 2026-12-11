@@ -12,8 +12,8 @@ extends RefCounted
 ## source and what each source requires).
 
 const MAP_KEYS: PackedStringArray = ["schema_version", "id", "title", "art", "home", "accept_radius_default", "places", "sources", "provenance", "tags"]
-const PLACE_KEYS: PackedStringArray = ["id", "name", "known_from_start", "position", "accept", "destination", "availability", "closed_note"]
-const SOURCE_KEYS: PackedStringArray = ["id", "kind", "title", "speaker", "text", "teaches", "policy", "requires_established", "sketch"]
+const PLACE_KEYS: PackedStringArray = ["id", "name", "known_from_start", "position", "accept", "destination", "availability", "closed_note", "heard_of_when"]
+const SOURCE_KEYS: PackedStringArray = ["id", "kind", "title", "speaker", "text", "teaches", "policy", "requires_established", "sketch", "obtained_when"]
 const ART_KEYS: PackedStringArray = ["schema_version", "id", "aspect", "image", "water", "streets", "fences", "bridges", "landmarks", "provenance"]
 const FEATURE_KEYS: PackedStringArray = ["id", "label", "points", "width", "at", "shape"]
 const HOST_KEYS: PackedStringArray = ["schema_version", "id", "notes", "home", "destinations"]
@@ -173,10 +173,13 @@ static func _parse_places(value: Variant, town: TownMap, default_radius: float, 
 					if not ["center", "radius"].has(key):
 						errors.append("%s: unknown key accept.%s." % [label, key])
 		var destination: Variant = data.get("destination")
-		if destination is String and (destination == TownMap.HOME_DESTINATION or ContentChecks.is_stable_id(destination, "dest")):
+		if destination is String and (destination == TownMap.HOME_DESTINATION or ContentChecks.is_stable_id(destination, "dest")
+				or ContentChecks.is_stable_id(destination, "loc")):
 			place.destination = StringName(destination)
 		else:
-			errors.append("%s: destination must be \"home\" or a dest_ ID." % label)
+			errors.append("%s: destination must be \"home\", a game place (loc_) or a dest_ ID." % label)
+		if data.has("heard_of_when"):
+			place.heard_of_when = Availability.parse(data["heard_of_when"], label + ".heard_of_when", errors)
 		if data.has("availability"):
 			place.availability = Availability.parse(data["availability"], label + ".availability", errors)
 		if data.has("closed_note"):
@@ -245,6 +248,8 @@ static func _parse_sources(value: Variant, town: TownMap, errors: PackedStringAr
 			var place := town.place(place_id)
 			if place != null and place.known_from_start:
 				errors.append("%s teaches %s, which is already known from the start." % [label, place_id])
+		if data.has("obtained_when"):
+			source.obtained_when = Availability.parse(data["obtained_when"], label + ".obtained_when", errors)
 		if data.has("requires_established"):
 			source.requires_established = _place_list(data["requires_established"], town, label + ".requires_established", errors)
 		if data.has("sketch"):

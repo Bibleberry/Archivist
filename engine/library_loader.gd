@@ -53,6 +53,22 @@ class Result:
 	## Places away from the office (Build 016), or null when the library has no atlas:
 	## then the office is the only place and nothing offers to go out.
 	var atlas: AtlasLoader.Result
+	# --- Build 029: the systems that joined the one game. Each is optional; a library
+	# without one simply has no such thing to offer.
+	## Chapters and occurrences (docs/story_workshop.md), or null.
+	var story: StoryBook
+	## Telephone conversations by ID, in manifest order.
+	var calls: Array[TelephoneCallData] = []
+	## Encounters (door and place conversations) in manifest order.
+	var encounters: Array[EncounterData] = []
+	## Illustrated interludes in manifest order.
+	var interludes: Array[InterludeData] = []
+	## The town plan (Build 020), or null: then travel uses the atlas's routes.
+	var town: TownMap
+	## Outgoing correspondence and its replies, or null.
+	var correspondence: CorrespondenceBook
+	## Authored weather rules, or null (always clear).
+	var weather: WeatherBook
 	var _page_books: Dictionary[StringName, StringName] = {}
 	var _view_artifacts: Dictionary[StringName, StringName] = {}
 
@@ -135,12 +151,63 @@ class Result:
 				return candidate
 		return null
 
-	## Every package brought by post (Build 014), in event manifest order.
+	## Every package that can arrive in the drop box: events' (Build 014), in event
+	## manifest order, then correspondence replies' and story letters' (Build 029).
 	func deliveries() -> Array[DeliveryData]:
 		var list: Array[DeliveryData] = []
 		for candidate in events:
 			list.append_array(candidate.deliveries)
+		if correspondence != null:
+			list.append_array(correspondence.deliveries())
+		if story != null:
+			for occurrence in story.occurrences:
+				if occurrence.delivery != null:
+					list.append(occurrence.delivery)
 		return list
+
+	func call_data(call_id: StringName) -> TelephoneCallData:
+		for candidate in calls:
+			if candidate.id == call_id:
+				return candidate
+		return null
+
+	## Calls keyed by ID (for TelephoneHost).
+	func calls_by_id() -> Dictionary[StringName, TelephoneCallData]:
+		var out: Dictionary[StringName, TelephoneCallData] = {}
+		for candidate in calls:
+			out[candidate.id] = candidate
+		return out
+
+	func encounter(encounter_id: StringName) -> EncounterData:
+		for candidate in encounters:
+			if candidate.id == encounter_id:
+				return candidate
+		return null
+
+	func encounters_by_id() -> Dictionary[StringName, EncounterData]:
+		var out: Dictionary[StringName, EncounterData] = {}
+		for candidate in encounters:
+			out[candidate.id] = candidate
+		return out
+
+	func interlude(interlude_id: StringName) -> InterludeData:
+		for candidate in interludes:
+			if candidate.id == interlude_id:
+				return candidate
+		return null
+
+	func interludes_by_id() -> Dictionary[StringName, InterludeData]:
+		var out: Dictionary[StringName, InterludeData] = {}
+		for candidate in interludes:
+			out[candidate.id] = candidate
+		return out
+
+	## Characters keyed by ID (encounters and calls name them).
+	func people() -> Dictionary:
+		var out := {}
+		for candidate in characters:
+			out[candidate.id] = candidate
+		return out
 
 	func delivery(delivery_id: StringName) -> DeliveryData:
 		for candidate in deliveries():
@@ -328,6 +395,7 @@ static func parse_dictionary(data: Dictionary, source: String) -> Result:
 			_check_event(result, loaded.event, case_entries)
 	_check_drawer_unlocks(result, case_entries)
 	_load_atlas(result, data, source)
+	IntegratedContent.load_into(result, data, source)
 	result.errors.append_array(ProgressionCheck.run(result))
 	return result
 
@@ -398,6 +466,29 @@ class _Entry:
 
 ## Validates one manifest list (`books`, `maps`, ...). Invalid entries are reported
 ## and skipped; valid ones are returned for loading. An `optional` list may be absent.
+## Shared with IntegratedContent: a manifest list of {"id", "path"} entries.
+static func entries_of(data: Dictionary, key: String, prefix: String, errors: PackedStringArray) -> Array[_Entry]:
+	return _entries(data, key, prefix, errors, true)
+
+
+## Shared with IntegratedContent: a single optional {"id", "path"} entry, or null.
+static func single_entry(data: Dictionary, key: String, prefix: String, errors: PackedStringArray) -> _Entry:
+	var raw: Variant = data.get(key)
+	if raw == null:
+		return null
+	var valid: bool = raw is Dictionary and ContentChecks.check_id(raw.get("id"), prefix, key + ".id", errors)
+	var path: Variant = raw.get("path") if raw is Dictionary else null
+	if not (path is String and (path as String).begins_with("res://") and (path as String).ends_with(".json")):
+		errors.append("%s must be an {\"id\", \"path\"} object with a res:// path to a .json file (found %s)." % [key, ContentChecks.describe(raw)])
+		valid = false
+	if not valid:
+		return null
+	var entry := _Entry.new()
+	entry.id = StringName(raw["id"])
+	entry.path = path
+	return entry
+
+
 static func _entries(data: Dictionary, key: String, prefix: String, errors: PackedStringArray, optional := false) -> Array[_Entry]:
 	var entries: Array[_Entry] = []
 	var raw_list: Variant = data.get(key)

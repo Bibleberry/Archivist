@@ -37,6 +37,8 @@ func _initialize() -> void:
 	# No test may touch the player's ordinary save slot: offices refuse it outright,
 	# and the slot's files are compared before and after the run.
 	HistorianOffice.ordinary_slot_allowed = false
+	# Nor the player's preferences (Build 022): offices and workshops use a test file.
+	PlayerPreferences.default_path = TEST_SAVE_ROOT + "/preferences/preferences.cfg"
 	# Arrivals advance only when a test says so (ArrivalDirector.advance), so timing
 	# never depends on how fast the machine runs the frames.
 	ArrivalDirector.automatic_default = false
@@ -103,12 +105,18 @@ func _run() -> void:
 	await working.run()
 	var desk_comparison := DeskComparisonTests.new(self)
 	await desk_comparison.run()
+	var story := StoryTests.new(self)
+	await story.run()
 	var travel := TravelTests.new(self)
 	await travel.run()
 	var day_night := DayNightTests.new(self)
 	await day_night.run()
+	var preferences := PreferencesTests.new(self)
+	await preferences.run()
 	var interludes := InterludeTests.new(self)
 	await interludes.run()
+	var town := TownEncounterTests.new(self)
+	await town.run()
 	var journal := JournalTests.new(self)
 	await journal.run()
 	var audio := AudioTests.new(self)
@@ -118,7 +126,7 @@ func _run() -> void:
 
 
 func _finish() -> void:
-	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
+	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot and preferences untouched")
 	_remove_tree(TEST_SAVE_ROOT)
 
 	print("")
@@ -1130,7 +1138,7 @@ func _remove_tree(path: String) -> void:
 func _ordinary_slot_state() -> Dictionary:
 	var state := {}
 	var store := SaveStore.new(HistorianOffice.DEFAULT_SAVE_PATH, Callable())
-	for path in [store.primary_path, store.backup_path, store.temp_path]:
+	for path in [store.primary_path, store.backup_path, store.temp_path, PreferencesStore.DEFAULT_PATH]:
 		state[path] = [FileAccess.get_modified_time(path), FileAccess.get_md5(path)] if FileAccess.file_exists(path) else null
 	return state
 

@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "provenance": {"kind": "synthetic", "note": "Invented for the Build 026 laboratory. No person, place or event of the story; nothing makes a historical claim."},
+  "recipients": [
+    {
+      "id": "rcp_demo_county_registry",
+      "name": "The County Registry",
+      "address": "Records Clerk, County Registry, Market Street",
+      "media": ["letter"],
+      "known_when": {"all_flags": []}
+    },
+    {
+      "id": "rcp_demo_harbour_master",
+      "name": "The Harbour Master's Office",
+      "address": "Harbour Master, North Quay",
+      "media": ["letter", "telegram"],
+      "known_when": {"all_flags": ["demo_knows_harbour_office"]}
+    },
+    {
+      "id": "rcp_demo_bindery",
+      "name": "Fenwick & Daughters, Bookbinders",
+      "address": "The Bindery, Lantern Row",
+      "media": ["letter", "telegram"],
+      "known_when": {"all_flags": ["demo_knows_bindery"]}
+    }
+  ],
+  "requests": [
+    {
+      "id": "req_demo_registry_parish_entry",
+      "recipient": "rcp_demo_county_registry",
+      "medium": "letter",
+      "intention": "Ask for a copy of an old register entry",
+      "summary": "A polite request for a certified copy of the entry for the old mill cottage, with an offer to pay the clerk's usual fee on receipt.",
+      "eligible_when": {"all_flags": []},
+      "reply": {
+        "after_checkpoints": 2,
+        "sender": "County Registry",
+        "kind": "document",
+        "document": {
+          "id": "book_demo_reply_registry_copy",
+          "title": "Certified Copy of an Entry",
+          "body": "Entry no. 41. The mill cottage, with garden and outhouse, let to the tenant of the lower field. Copied from the register and certified correct.\n\nThe clerk adds in pencil: the bindery on Lantern Row rebound these registers some years ago and may still keep the old covers."
+        },
+        "on_open": {"set_flags": ["demo_knows_bindery"]},
+        "host_acknowledgement": ""
+      }
+    },
+    {
+      "id": "req_demo_harbour_arrivals",
+      "recipient": "rcp_demo_harbour_master",
+      "medium": "telegram",
+      "intention": "Ask which vessels came in during the spring gale",
+      "summary": "PLEASE WIRE NAMES OF VESSELS ENTERED DURING SPRING GALE STOP REPLY PAID",
+      "eligible_when": {"all_flags": ["demo_knows_harbour_office"]},
+      "reply": {
+        "after_checkpoints": 1,
+        "sender": "Harbour Master, North Quay",
+        "kind": "information",
+        "document": {
+          "id": "book_demo_reply_harbour_wire",
+          "title": "Telegram from the North Quay",
+          "body": "THREE ENTERED STOP KESTREL SCHOONER BALLAST STOP MARGARET ANN COASTER SLATE STOP UNNAMED LIGHTER TOWED IN DAMAGED STOP"
+        },
+        "on_open": {"set_flags": ["demo_heard_of_lighter"]},
+        "host_acknowledgement": ""
+      }
+    },
+    {
+      "id": "req_demo_harbour_letter",
+      "recipient": "rcp_demo_harbour_master",
+      "medium": "letter",
+      "intention": "Ask whether the office keeps old pilot books",
+      "summary": "A short letter asking whether the office keeps its old pilot books, and whether a visitor might read them.",
+      "eligible_when": {"all_flags": ["demo_knows_harbour_office"]},
+      "reply": {
+        "after_checkpoints": 3,
+        "sender": "Harbour Master, North Quay",
+        "kind": "acknowledgement",
+        "document": {
+          "id": "book_demo_reply_harbour_note",
+          "title": "A Note from the North Quay",
+          "body": "The pilot books are kept in the loft and may be read on any weekday morning by appointment. The office will expect you."
+        },
+        "on_open": {"set_flags": []},
+        "host_acknowledgement": "ack_demo_pilot_books_visit"
+      }
+    },
+    {
+      "id": "req_demo_bindery_covers",
+      "recipient": "rcp_demo_bindery",
+      "medium": "letter",
+      "intention": "Ask whether the old register covers were kept",
+      "summary": "A letter asking whether the bindery kept the old covers when it rebound the county registers, and whether anything was written inside them.",
+      "eligible_when": {"all_flags": ["demo_knows_bindery"]},
+      "reply": {
+        "after_checkpoints": 2,
+        "sender": "Fenwick & Daughters",
+        "kind": "document",
+        "document": {
+          "id": "book_demo_reply_bindery_reply",
+          "title": "A Letter from the Bindery",
+          "body": "We keep everything; it is a failing. The old covers are in a crate under the stairs. Inside the back board of the third volume someone wrote a list of names in a hand that is not the clerk's. We have copied it out for you below, but cannot say what it means.\n\nAbel. Ruth. The lighter."
+        },
+        "on_open": {"set_flags": ["demo_bindery_names"]},
+        "host_acknowledgement": ""
+      }
+    }
+  ]
+}

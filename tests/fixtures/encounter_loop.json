@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "encounter_test_loop",
+  "title": "A loop and an orphan (test fixture)",
+  "person": "char_demo_ada_finch",
+  "stranger_label": "Someone",
+  "beats": [
+    { "id": "a", "text": "Round we go.", "next": "b" },
+    { "id": "b", "text": "And round.", "next": "a" },
+    { "id": "orphan", "text": "No one ever hears this.", "end": "done" }
+  ]
+}

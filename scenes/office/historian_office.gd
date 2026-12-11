@@ -150,6 +150,8 @@ static var transition_seconds := 0.6
 ## the direction of the turn; turning around crossfades). 0 shows the result at once
 ## (the test runner sets that). Presentation only: the facing changes at once.
 static var turn_seconds := 0.3
+## The knock's own level, before the sound effects preference.
+const KNOCK_DB := -4.0
 ## False makes every office refuse the ordinary slot, whatever its settings: the
 ## test runner clears it first thing, so no test can read or write player progress.
 ## Isolated slots (any other path) still work.
@@ -193,6 +195,12 @@ var _inspection_from: StringName = VIEW_NONE
 ## Where the open notebook returns to (VIEW_NONE or VIEW_VISITOR).
 var _notebook_from: StringName = VIEW_NONE
 var _knock_player: AudioStreamPlayer
+## The player's application preferences (Build 022), shared by every save slot.
+var player_preferences: PlayerPreferences
+## The options screen, over everything else (Options in the seated view, or F10).
+var options_screen: OptionsScreen
+## Reduced motion in force: the preference or `--reduced-motion` (Build 022).
+var _reduced_motion := false
 var _pending_notice: Callable
 var _notice_actions: Array[Callable] = [Callable(), Callable()]
 ## Old save files that "Start over" has moved to a set-aside path in this session.
@@ -262,6 +270,7 @@ var office_light: OfficeLight
 @onready var _save_notice_text: Label = %SaveNoticeText
 @onready var _save_notice_buttons: Array[Button] = [%SaveNoticePrimary, %SaveNoticeSecondary]
 @onready var _save_status: Label = %SaveStatus
+@onready var options_button: Button = %OptionsButton
 
 
 func _ready() -> void:
@@ -404,8 +413,9 @@ func _ready() -> void:
 	_knock_player.name = "KnockSound"
 	_knock_player.bus = AudioDirector.BUS_SFX
 	_knock_player.stream = KnockSound.stream()
-	_knock_player.volume_db = -4.0
+	_knock_player.volume_db = KNOCK_DB
 	add_child(_knock_player)
+	_setup_preferences()
 
 	location_view = LOCATION_VIEW_SCRIPT.new()
 	location_view.name = "LocationView"
@@ -449,6 +459,50 @@ func _ready() -> void:
 		_run_pending_notice()
 	elif clean_start:
 		_restore_open_view()
+
+
+# --- Preferences (Build 022) -------------------------------------------------------
+
+func _setup_preferences() -> void:
+	player_preferences = PlayerPreferences.new()
+	player_preferences.name = "PlayerPreferences"
+	player_preferences.setup()
+	add_child(player_preferences)
+	player_preferences.changed.connect(_apply_preferences)
+	options_screen = OptionsScreen.new()
+	add_child(options_screen)
+	options_button.pressed.connect(open_options)
+	player_preferences.apply()
+
+
+## Applies the effective preferences to this office: motion, reading text, the knock.
+## Presentation only: nothing in the session changes.
+func _apply_preferences(effective: Preferences) -> void:
+	_reduced_motion = effective.reduced_motion
+	office_light.reduced_motion = OfficeLight.reduced_motion_default or effective.reduced_motion
+	if _reduced_motion:
+		_finish_turn()
+		office_light.finish()
+	BookReader.text_offset = effective.text_offset()
+	ScriptureReader.text_offset = effective.text_offset()
+	for node in get_tree().get_nodes_in_group(&"text_scaled"):
+		if is_ancestor_of(node):
+			node.call(&"apply_text_offset")
+	SoundLevels.route(_knock_player, &"SFX", KNOCK_DB, effective)
+
+
+## Opens the options over whatever is showing; closing returns to it unchanged.
+func open_options() -> void:
+	if options_screen.is_open() or _diagnostics.visible or _save_notice.visible:
+		return
+	options_screen.open(player_preferences)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.keycode == KEY_F10:
+		open_options()
+		get_viewport().set_input_as_handled()
 
 
 # --- Queries ------------------------------------------------------------------
@@ -518,6 +572,7 @@ func is_modal_open() -> bool:
 		or cabinet_view.is_open() or inspection_view.is_open() or comparison_view.is_open() \
 		or drawers_view.is_open() or drawer_view.is_open() \
 		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible \
+		or (options_screen != null and options_screen.is_open()) \
 		or (location_view != null and location_view.is_open()) or (travel_sheet != null and travel_sheet.is_open())
 
 
@@ -676,13 +731,14 @@ func _show_facing(to: StringName, animate := false) -> void:
 	var from := _shown_facing
 	_shown_facing = to
 	_finish_turn()
-	if not animate or turn_seconds <= 0.0 or from == to or not is_inside_tree():
+	var seconds := 0.0 if _reduced_motion else HistorianOffice.turn_seconds
+	if not animate or seconds <= 0.0 or from == to or not is_inside_tree():
 		return
 	if to == OfficeRoom.BOARD or from == OfficeRoom.BOARD:
 		board.show()
 		board.modulate.a = 0.0 if to == OfficeRoom.BOARD else 1.0
 		_turn = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		_turn.tween_property(board, "modulate:a", 1.0 if to == OfficeRoom.BOARD else 0.0, turn_seconds * 0.7)
+		_turn.tween_property(board, "modulate:a", 1.0 if to == OfficeRoom.BOARD else 0.0, seconds * 0.7)
 		_turn.tween_callback(_settle_walls)
 		return
 	var incoming: WallView = _walls.get(to)
@@ -694,17 +750,17 @@ func _show_facing(to: StringName, animate := false) -> void:
 	if step == 2:
 		if incoming:
 			incoming.modulate.a = 0.0
-			_turn.tween_property(incoming, "modulate:a", 1.0, turn_seconds)
+			_turn.tween_property(incoming, "modulate:a", 1.0, seconds)
 		else:
-			_turn.tween_property(outgoing, "modulate:a", 0.0, turn_seconds)
+			_turn.tween_property(outgoing, "modulate:a", 0.0, seconds)
 	else:
 		# Turning right brings into view what was on the right: the room moves left.
 		var shift := -size.x * step
 		if incoming:
 			incoming.position.x = -shift
-			_turn.tween_property(incoming, "position:x", 0.0, turn_seconds)
+			_turn.tween_property(incoming, "position:x", 0.0, seconds)
 		if outgoing:
-			_turn.tween_property(outgoing, "position:x", shift, turn_seconds)
+			_turn.tween_property(outgoing, "position:x", shift, seconds)
 	_turn.chain().tween_callback(_settle_walls)
 
 

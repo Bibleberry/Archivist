@@ -144,6 +144,23 @@ func rename_id(record: StudioRecord, new_id: String) -> String:
 	return ""
 
 
+## Renames a letter's page and updates every reference to it (evidence, action
+## triggers). Page IDs are global in the game, so the same rules as records apply.
+func rename_page_id(old: String, new_id: String) -> String:
+	if page_owner(old) == null:
+		return "%s is not a page of a letter in this workspace." % old
+	if not StudioIds.is_stable_id(new_id, "page"):
+		return "A page ID must be lowercase snake_case starting with \"page_\"."
+	if new_id == old:
+		return ""
+	if has_id(new_id):
+		return "%s is already used in this workspace." % new_id
+	for other in records:
+		other.data = _replace_value(other.data, old, new_id)
+	touch()
+	return ""
+
+
 ## How many places in the workspace name this ID (references, not the record itself).
 func reference_count(record_id: String) -> int:
 	var count := 0

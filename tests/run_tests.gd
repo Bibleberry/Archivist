@@ -92,6 +92,8 @@ func _run() -> void:
 	await drawers.run()
 	var room := RoomTests.new(self)
 	await room.run()
+	var telephone := TelephoneTests.new(self)
+	await telephone.run()
 
 	_check(_ordinary_slot_state() == _ordinary_slot_before, "the test run left the ordinary save slot untouched")
 	_remove_tree(TEST_SAVE_ROOT)

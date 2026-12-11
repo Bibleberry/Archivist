@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "call_demo_night_station",
+  "title": "Late call from the goods shed",
+  "direction": "incoming",
+  "character_id": "char_demo_arthur_penrose",
+  "initial_caller_known": false,
+  "unknown_label": "Unidentified caller",
+  "time_window": "night",
+  "ring_summary": "The telephone is ringing in the quiet office.",
+  "completion_outcome": "night_crate_noticed",
+  "completion_note": "Station goods shed is holding a fragile crate for the professor until morning.",
+  "decline_outcome": "night_call_missed",
+  "recoverable_via_outgoing": false,
+  "reoffer_hint": "The station goods office can be reached again if needed.",
+  "beats": [
+    {
+      "id": "beat_hello",
+      "speaker": "caller",
+      "text": "Hello? Is someone still at the historian's desk at this hour? The line is faint tonight.",
+      "reveals_caller": false
+    },
+    {
+      "id": "beat_identify",
+      "speaker": "caller",
+      "text": "Arthur Penrose speaking, from the railway goods office. A timber crate addressed to your professor came off the late train.",
+      "reveals_caller": true
+    },
+    {
+      "id": "beat_details",
+      "speaker": "caller",
+      "text": "It is stencilled fragile — field notebooks and pottery sherds, by the weight of it. We have locked it in the dry shed until morning.",
+      "outcome_id": "night_crate_noticed"
+    }
+  ]
+}

@@ -1,0 +1,311 @@
+{
+	"id": "catalogue_demo",
+	"note": "Optional catalogue metadata layer: subject headings, alternative titles and filing forms. Only what the bare resource record lacks.",
+	"entries": {
+		"bk_coastal_grammar": {
+			"subjects": [
+				"Inscriptions",
+				"Languages — grammar"
+			]
+		},
+		"bk_lamp_typology": {
+			"subjects": [
+				"Lamps",
+				"Pottery"
+			],
+			"copy": "Copy 1"
+		},
+		"bk_lamp_typology_2": {
+			"subjects": [
+				"Lamps",
+				"Pottery"
+			],
+			"copy": "Copy 2"
+		},
+		"bk_weights": {
+			"subjects": [
+				"Weights and measures",
+				"Markets"
+			],
+			"alt_titles": [
+				"Weights and Measures"
+			]
+		},
+		"bk_road_survey": {
+			"subjects": [
+				"Roads",
+				"Surveys"
+			]
+		},
+		"bk_seal_handbook": {
+			"subjects": [
+				"Seals and sealings",
+				"Fieldwork"
+			]
+		},
+		"bk_ohara_letters": {
+			"subjects": [
+				"Letters and letter-writing"
+			]
+		},
+		"bk_well_cisterns": {
+			"subjects": [
+				"Water supply"
+			],
+			"alt_titles": [
+				"Hill-Country Water Supply"
+			]
+		},
+		"bk_anon_travels": {
+			"subjects": [
+				"Travel",
+				"Gates"
+			]
+		},
+		"bk_anon_glossary": {
+			"subjects": [
+				"Markets",
+				"Languages — vocabulary"
+			]
+		},
+		"bk_pottery_1": {
+			"subjects": [
+				"Pottery",
+				"Dating methods"
+			]
+		},
+		"bk_pottery_2": {
+			"subjects": [
+				"Pottery",
+				"Dating methods"
+			]
+		},
+		"bk_bronze": {
+			"subjects": [
+				"Metalwork"
+			]
+		},
+		"bk_epigraphy": {
+			"subjects": [
+				"Inscriptions"
+			]
+		},
+		"bk_epigraphy_adv": {
+			"subjects": [
+				"Inscriptions"
+			]
+		},
+		"bk_harbours": {
+			"subjects": [
+				"Harbours",
+				"Trade"
+			]
+		},
+		"bk_grain": {
+			"subjects": [
+				"Agriculture",
+				"Taxation"
+			]
+		},
+		"bk_scribes": {
+			"subjects": [
+				"Writing"
+			]
+		},
+		"bk_terraces": {
+			"subjects": [
+				"Agriculture",
+				"Surveys"
+			]
+		},
+		"bk_dyes": {
+			"subjects": [
+				"Trade",
+				"Dyes"
+			]
+		},
+		"bk_calendars": {
+			"subjects": [
+				"Calendars"
+			]
+		},
+		"bk_gazetteer": {
+			"subjects": [
+				"Places"
+			]
+		},
+		"bk_numbers": {
+			"subjects": [
+				"Numerals",
+				"Weights and measures"
+			],
+			"alt_titles": [
+				"One Thousand and One Numerals"
+			]
+		},
+		"bk_tents": {
+			"subjects": [
+				"Dwellings"
+			]
+		},
+		"bk_mosaic": {
+			"subjects": [
+				"Mosaics"
+			]
+		},
+		"bk_shepherds": {
+			"subjects": [
+				"Agriculture",
+				"Herding"
+			]
+		},
+		"bk_coins": {
+			"subjects": [
+				"Coins",
+				"Metalwork"
+			]
+		},
+		"bk_inks": {
+			"subjects": [
+				"Writing"
+			]
+		},
+		"bk_parcel_atlas": {
+			"subjects": [
+				"Rivers",
+				"Roads"
+			]
+		},
+		"bk_parcel_gems": {
+			"subjects": [
+				"Seals and sealings",
+				"Gems"
+			]
+		},
+		"bk_later_bridges": {
+			"subjects": [
+				"Roads",
+				"Bridges"
+			]
+		},
+		"jn_field_1907": {
+			"subjects": [
+				"Fieldwork"
+			],
+			"alt_titles": [
+				"Pell's 1907 journal"
+			]
+		},
+		"jn_field_1909": {
+			"subjects": [
+				"Fieldwork"
+			]
+		},
+		"mc_museum_small": {
+			"subjects": [
+				"Museums"
+			]
+		},
+		"lt_quist_1": {
+			"subjects": [
+				"Rivers"
+			]
+		},
+		"lt_unsigned": {
+			"subjects": [
+				"Weights and measures"
+			]
+		},
+		"cl_gazette": {
+			"subjects": [
+				"Gates",
+				"Markets"
+			],
+			"filing_title": "Gates Found Under Market Square"
+		},
+		"ob_weight_disc": {
+			"subjects": [
+				"Weights and measures"
+			]
+		},
+		"ob_lamp": {
+			"subjects": [
+				"Lamps"
+			]
+		},
+		"ob_seal": {
+			"subjects": [
+				"Seals and sealings"
+			]
+		},
+		"ph_gate": {
+			"subjects": [
+				"Gates"
+			]
+		},
+		"dr_left_ledger": {
+			"subjects": [
+				"Office records"
+			]
+		},
+		"dr_locked_diary": {
+			"subjects": [
+				"Office records"
+			],
+			"alt_titles": [
+				"SECRET-DRAWER-PHRASE"
+			]
+		},
+		"bk_wind": {
+			"subjects": [
+				"Weather"
+			]
+		},
+		"bk_cart": {
+			"subjects": [
+				"Transport"
+			]
+		},
+		"bk_bead": {
+			"subjects": [
+				"Beads"
+			]
+		},
+		"bk_ivory": {
+			"subjects": [
+				"Carving"
+			]
+		},
+		"bk_olive": {
+			"subjects": [
+				"Agriculture"
+			]
+		},
+		"bk_cairns": {
+			"subjects": [
+				"Boundaries"
+			]
+		},
+		"bk_eel": {
+			"subjects": [
+				"Rivers",
+				"Trade"
+			]
+		},
+		"bk_zinc": {
+			"subjects": [
+				"Metalwork"
+			]
+		},
+		"bk_quarry": {
+			"subjects": [
+				"Stone working"
+			]
+		},
+		"bk_hidden_shelfmark": {
+			"subjects": [
+				"Office records"
+			]
+		}
+	}
+}

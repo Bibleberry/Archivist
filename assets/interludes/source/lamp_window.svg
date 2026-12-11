@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#1b1d2b"/>
+  <rect x="0" y="0" width="1600" height="900" fill="#262235"/>
+  <rect x="420" y="120" width="760" height="780" fill="#3a3040"/>
+  <rect x="560" y="230" width="480" height="420" fill="#f0c67a"/>
+  <radialGradient id="glow" cx="0.5" cy="0.5" r="0.6">
+    <stop offset="0" stop-color="#fff1c8"/><stop offset="1" stop-color="#d68d3c"/>
+  </radialGradient>
+  <rect x="560" y="230" width="480" height="420" fill="url(#glow)"/>
+  <g fill="#3a3040"><rect x="790" y="230" width="20" height="420"/><rect x="560" y="430" width="480" height="18"/></g>
+  <path d="M640 650 L640 560 Q680 520 720 560 L720 650Z" fill="#6a4a2c"/>
+  <ellipse cx="680" cy="540" rx="22" ry="34" fill="#fff6dd"/>
+  <rect x="540" y="650" width="520" height="26" fill="#2b2230"/>
+  <g fill="#e9d9b5" opacity="0.6"><circle cx="160" cy="120" r="3"/><circle cx="260" cy="60" r="2"/><circle cx="1400" cy="90" r="3"/><circle cx="1500" cy="200" r="2"/><circle cx="1300" cy="40" r="2"/></g>
+</svg>

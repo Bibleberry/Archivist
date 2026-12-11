@@ -4,9 +4,10 @@ extends Button
 ##
 ## While the book is on the shelf the spine is solid; pressing it reads the book.
 ## Once the book is on the desk the spine is drawn as an empty outline (the book has
-## been taken out); pressing it goes back to the desk and brings that book to the
-## front, even if other things have been piled on top of it. The office decides
-## what a press does; the spine only presents the state.
+## been taken out) and cannot be pressed: the book is not here to read or take, and
+## its place on the shelf stays empty until it is put back (Build 012: nothing here
+## leads anywhere). The office decides what a press does; the spine only presents
+## the state.
 
 var book_id: StringName
 var _title := ""
@@ -26,6 +27,9 @@ func set_book(book: BookData, style_index := 0) -> void:
 
 func set_on_desk(on_desk: bool) -> void:
 	_on_desk = on_desk
+	disabled = on_desk
+	focus_mode = Control.FOCUS_NONE if on_desk else Control.FOCUS_ALL
+	mouse_default_cursor_shape = Control.CURSOR_ARROW if on_desk else Control.CURSOR_POINTING_HAND
 	_apply_state()
 
 
@@ -63,7 +67,8 @@ func _apply_state() -> void:
 	if _on_desk:
 		box.draw_center = false
 		box.border_color = _style.cloth.lightened(0.25)
-		ink = Color(0.92, 0.86, 0.72, 0.75)
+		# Muted, but legible on the close-up's paper: the book is listed, just not here.
+		ink = Color(0.36, 0.28, 0.2)
 	else:
 		box.bg_color = _style.cloth
 		box.border_color = _style.edge
@@ -73,8 +78,9 @@ func _apply_state() -> void:
 		add_theme_stylebox_override(state, box)
 	for state: String in ["hover", "pressed", "hover_pressed"]:
 		add_theme_stylebox_override(state, hover)
-	for colour: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+	for colour: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color",
+			"font_disabled_color"]:
 		add_theme_color_override(colour, ink)
-	accessibility_name = ("Find %s on the desk" if _on_desk else "Read %s") % _title
+	accessibility_name = ("%s (on the desk)" if _on_desk else "Read %s") % _title
 	if _new:
 		accessibility_name += " (new, not opened yet)"

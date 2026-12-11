@@ -15,7 +15,9 @@ extends Control
 ## faces looked at, frames and findings in the session. It keeps each face's frame
 ## while open, so switching faces and back returns to the same detail.
 ##
-## "Compare" (`compare_requested`) asks to set the artifact beside another source. The
+## "Compare" (`compare_requested`) asks to set the artifact beside another source. It is
+## shown only when the office offers it (`set_compare_offered`): comparison is done at
+## the working board with what lies on the desk, so opening resets it to not offered. The
 ## same view runs embedded in a pane of the comparative workspace (`set_embedded`):
 ## no dimmer, a narrower column, no way back of its own except from a page's
 ## illustration, no inquiry line, and keys only while its pane is the active one.
@@ -68,6 +70,7 @@ var _collect_button: Button
 var _frame: MarginContainer
 var _layout: BoxContainer
 var _compare_button: Button
+var _compare_offered := false
 var _dimmer: ColorRect
 ## Shown in a comparison pane rather than over the office (see set_embedded).
 var embedded := false
@@ -130,7 +133,7 @@ func _ready() -> void:
 	_compare_button.name = "CompareButton"
 	_compare_button.tooltip_text = "Set this beside another source"
 	_compare_button.pressed.connect(func() -> void:
-		if _artifact and not _picture and not embedded and visible:
+		if _artifact and not _picture and not embedded and visible and _compare_offered:
 			flush_pending_frame()
 			compare_requested.emit(_artifact.id, _view_id))
 
@@ -217,7 +220,8 @@ func open_artifact(artifact: ArtifactData, view_id: StringName, frames: Dictiona
 	_faces_row.visible = artifact.views.size() > 1
 	_view_id = &""
 	_close_button.visible = not embedded
-	_compare_button.visible = not embedded
+	_compare_offered = false
+	_compare_button.visible = false
 	_title.visible = not embedded
 	show()
 	move_to_front()
@@ -293,7 +297,7 @@ func set_embedded(on: bool) -> void:
 	for side: String in ["left", "right", "top", "bottom"]:
 		_frame.add_theme_constant_override("margin_" + side, 0 if on else EDGE_MARGIN)
 	_close_button.visible = _picture or not on
-	_compare_button.visible = not on and not _picture
+	_compare_button.visible = not on and not _picture and _compare_offered
 	_inquiry_row.visible = _inquiry_row.visible and not on
 	# The pane's bar names the artifact; − and + narrow so "Fit" keeps its word.
 	_title.visible = _picture or not on
@@ -314,6 +318,12 @@ func dismiss() -> void:
 
 func compare_button() -> Button:
 	return _compare_button
+
+
+## Offers "Compare" (true) for the artifact now open, or withdraws it.
+func set_compare_offered(on: bool) -> void:
+	_compare_offered = on and _artifact != null and not _picture
+	_compare_button.visible = _compare_offered and not embedded
 
 
 func _focus_first() -> void:

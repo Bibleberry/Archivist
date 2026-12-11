@@ -261,8 +261,12 @@ func _test_storage_and_findings() -> void:
 	t._check(not session.can_collect(EDITH, N_HOURS) and not session.collect_evidence(EDITH, N_HOURS) and not session.collect_evidence(EDITH, W_TOP),
 		"nor offered as evidence")
 	session.open_drawer(CENTRE)
-	t._check(session.stored_resources(DeskData.STORAGE) == [NOTICE, WIPER] and session.comparable_resources().has(NOTICE)
-		and session.comparable_resources().has(WIPER), "found, they are kept in their drawer and can be compared")
+	t._check(session.stored_resources(DeskData.STORAGE) == [NOTICE, WIPER] and not session.comparable_resources().has(NOTICE)
+		and not session.can_compare(WIPER), "found, they are kept in their drawer, and not compared from there")
+	t._check(session.retrieve_to_desk(NOTICE) and session.retrieve_to_desk(WIPER) and session.comparable_resources().has(NOTICE)
+		and session.comparable_resources().has(WIPER), "taken to the desk, they can be compared")
+	session.return_to_storage(NOTICE)
+	session.return_to_storage(WIPER)
 	t._check(session.findings(EDITH).evidence.is_empty(), "nothing is added to the findings by finding them")
 	t._check(session.retrieve_to_desk(NOTICE) and session.is_on_desk(NOTICE) and session.drawer_contents(CENTRE) == [WIPER]
 		and session.drawer_resources_on_desk(CENTRE) == [NOTICE], "taken to the desk, the notice leaves its drawer")
@@ -315,7 +319,7 @@ func _test_save_version8() -> void:
 	session.retrieve_to_desk(WIPER)
 	t._check(session.set_open_view(DRAWER, CENTRE), "the open drawer is a view that can be recorded")
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["content_version"] == "demo-7"
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["content_version"] == "demo-8"
 		and encoded["progress"]["unlocked_drawers"] == ["drawer_demo_centre", "drawer_demo_right_1"]
 		and encoded["progress"]["opened_drawers"] == ["drawer_demo_centre"]
 		and encoded["workspace"]["open_view"] == {"kind": "drawer", "id": "drawer_demo_centre", "from": ""},
@@ -364,8 +368,15 @@ func _test_migration_of_build009_saves() -> void:
 		again["content_version"] = "demo-6"
 		again["progress"].erase("unlocked_drawers")
 		again["progress"].erase("opened_drawers")
+		again["progress"].erase("phase")  # Build 013
 		again["workspace"].erase("facing")
-		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(original),
+		# A comparison is settled at the desk (SaveCodec.settle_comparison): that is the
+		# only other change.
+		var settled := SaveCodec.settle_comparison(SaveCodec.migrate_v9(SaveCodec.migrate_v8(migrated)))
+		var kept: Dictionary = JSON.parse_string(original)
+		kept["workspace"]["open_view"] = settled["workspace"]["open_view"]
+		kept["workspace"]["comparison"] = settled["workspace"]["comparison"]
+		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(JSON.stringify(kept)),
 			"%s: everything else is kept exactly" % path.get_file())
 	for path in OLDER_SAVES:
 		var decoded := SaveCodec.decode(JSON.parse_string(FileAccess.get_file_as_string(path)), _library)
@@ -374,9 +385,13 @@ func _test_migration_of_build009_saves() -> void:
 	var comparison := SaveCodec.decode(JSON.parse_string(FileAccess.get_file_as_string(BUILD009_SAVES[0])), _library)
 	if comparison.is_ok():
 		var session := GameSession.new(_library, comparison.progress, comparison.workspace)
-		t._check(session.workspace.open_view == WorkspaceState.VIEW_COMPARE and session.compared(0) != null and session.compared(1) != null
-			and session.is_open(EDITH) and session.findings(EDITH).evidence == [&"page_demo_daybook_spring_rains"],
-			"Build 009 comparison save: the open comparison, the inquiry and its findings are kept")
+		# It compared from a book read at the shelf: comparison is now done at the desk, so
+		# that book is open at the shelf instead; the pane showing what lies on the desk is
+		# kept, the one showing the photograph (in its cabinet) offers the choice again.
+		t._check(session.workspace.open_view == WorkspaceState.VIEW_BOOK and session.workspace.open_view_from == WorkspaceState.VIEW_SHELF
+			and session.workspace.facing == OfficeRoom.LEFT and session.compared(0) != null and session.is_on_desk(session.compared(0).resource_id)
+			and session.compared(1) == null and session.is_open(EDITH) and session.findings(EDITH).evidence == [&"page_demo_daybook_spring_rains"],
+			"Build 009 comparison save: settled at the desk; the book it compared from is open, the inquiry and its findings are kept")
 
 
 func _test_invalid_saves() -> void:
@@ -453,7 +468,7 @@ func _test_desk_view_layout(size: Vector2i) -> void:
 	await t._frames(3)
 	var front := office.desk_front
 	t._check(front.visible and t._inside(front.get_global_rect(), _window_rect())
-		and not front.get_global_rect().intersects(office.workspace.get_global_rect()),
+		and not front.get_global_rect().intersects(office.desk_surface.get_global_rect()),
 		"the desk front is in view and outside the desktop at %s" % size)
 	t._check(office.open_desk_drawers(), "it opens the drawers view")
 	await t._frames(2)
@@ -551,21 +566,31 @@ func _test_drawers_in_office(size: Vector2i) -> void:
 		and session.progress.encountered_evidence.has(W_UNDER),
 		"Escape returns from the inspection to the drawer; the underside counts as looked at")
 	t._check(office.desk_front.badge_text().is_empty(), "with both looked at, the desk front shows nothing new")
-	# Take the notice to the desk (touch), then put it back (mouse).
+	# Take the notice to the desk (touch): the drawer stays open; then put it back from the board (mouse).
 	_tap(drawer.take_button(NOTICE))
 	await t._frames(2)
 	var notice := office.book_object_for(NOTICE)
-	t._check(office.is_at_desk() and not view.is_open() and not drawer.is_open() and session.is_on_desk(NOTICE) and notice.visible
-		and t._inside(notice.get_global_rect(), office.workspace.get_global_rect()) and session.workspace.open_view == WorkspaceState.VIEW_NONE,
-		"\"Take to desk\" lays the notice on the desk and returns to the seated view at %s" % size)
+	t._check(drawer.is_open() and drawer.drawer_id() == CENTRE and view.is_open() and session.is_on_desk(NOTICE)
+		and session.workspace.open_view == DRAWER and drawer.take_button(NOTICE) == null and drawer.displayed_text().contains("On the desk"),
+		"\"Take to desk\" lays the notice on the desk and leaves the drawer open, saying so, at %s" % size)
+	t._check(drawer.take_button(WIPER).has_focus() and drawer.subtitle_text().contains("on your desk"),
+		"focus moves on to the pen-wiper, and the drawer says where the notice went")
 	t._check(notice.is_letter and notice.put_away_button().accessibility_name == "Put Notice to Room Users back in its desk drawer",
 		"on the desk it is a sheet of paper, to be put back in its desk drawer")
 	for resource_id: StringName in before:
 		t._check(session.workspace.desk_entry(resource_id).position == before[resource_id], "%s has not moved" % resource_id)
+	await t.click_visible(drawer.close_button())
+	await t.click_visible(view.back_button())
+	await t._frames(1)
+	await t.open_board(office, NOTICE)
+	t._check(notice.visible and notice.has_focus() and t._inside(notice.get_global_rect(), office.workspace.get_global_rect()),
+		"on the board the notice lies on the desk, in focus, at %s" % size)
 	await t.click_visible(notice.put_away_button())
 	await t._frames(1)
-	t._check(not session.is_on_desk(NOTICE) and session.drawer_contents(CENTRE) == [NOTICE, WIPER] and office.desk_front.has_focus(),
-		"put away, it is back in the central drawer, and focus is on the desk front at %s" % size)
+	t._check(not session.is_on_desk(NOTICE) and session.drawer_contents(CENTRE) == [NOTICE, WIPER] and office.is_at_board()
+		and office.board.status_text().contains("drawer"),
+		"put away, it is back in the central drawer, and the player is still at the board at %s" % size)
+	await t.back_to_chair(office)
 	# Back through the views: drawer, then the drawers, then the chair.
 	t._click(t._to_window(t._centre(office.desk_front)))
 	await t._frames(2)
@@ -610,12 +635,14 @@ func _test_isolation_in_office() -> void:
 	await t._frames(1)
 	t._check(not leaks.call(shelf_text) and not leaks.call(inbox_text) and not leaks.call(cabinet_text),
 		"the shelf, the tray and the cabinet do not list what lies in a drawer")
+	await t.open_board(office)
 	office.open_comparison()
 	await t._frames(1)
 	var chooser := " ".join(office.comparison_view.chooser_titles(0))
 	office.comparison_view.close()
 	await t._frames(1)
 	t._check(not chooser.is_empty() and not leaks.call(chooser), "nor does the comparison's chooser")
+	await t.back_to_chair(office)
 	office.open_desk_drawers()
 	await t._frames(1)
 	var names := office.desk_front.accessibility_name + office.desk_front.tooltip_text
@@ -657,8 +684,10 @@ func _test_keyboard() -> void:
 	await t._free(office)
 
 
-## "Compare" from a reader or inspection opened from a drawer: closing the comparison
-## comes back through the reader to the drawer, as it was.
+## Read or inspected in its drawer, a found item offers no Compare, and asked anyway the
+## office compares nothing, fetches nothing and moves nobody: comparison is done at the
+## desk. Taken to the desk, the notice and the pen-wiper are set side by side at the
+## board, and closing returns to the notice, read there.
 func _test_compare_from_drawer() -> void:
 	var office: HistorianOffice = await t._new_office(t.save_slot("desk_compare"))
 	office.open_desk_drawers()
@@ -666,30 +695,45 @@ func _test_compare_from_drawer() -> void:
 	await t._frames(1)
 	await t.click_visible(office.drawer_view.open_button(NOTICE))
 	await t._frames(1)
-	await t.click_visible(office.reader.compare_button())
-	await t._frames(2)
 	var cv := office.comparison_view
-	t._check(cv.is_open() and cv.showing(0) == WorkspaceState.VIEW_BOOK and cv.book_reader(0).current_page().id == N_HOURS
-		and not office.drawer_view.visible and not office.drawers_view.visible, "the notice goes in the left pane of a comparison")
-	await t.click_visible(cv.chooser_button(1, WIPER))
+	t._check(office.reader.is_open() and not office.reader.compare_button().visible, "read in its drawer, the notice offers no Compare")
+	office.reader.compare_requested.emit(NOTICE, N_HOURS)
 	await t._frames(1)
-	t._check(cv.showing(1) == WorkspaceState.VIEW_ARTIFACT, "the pen-wiper, found with it, can be set beside it")
-	await t.click_visible(cv.close_button())
-	await t._frames(2)
-	t._check(office.reader.is_open() and office.reader.close_button().text == "Back to drawer" and office.drawers_view.is_open()
-		and office.session.workspace.open_view == WorkspaceState.VIEW_BOOK and office.session.workspace.open_view_from == DRAWER,
-		"closing the comparison returns to the notice, read from its drawer")
+	t._check(not cv.is_open() and office.reader.is_open() and office.session.workspace.open_view_from == DRAWER
+		and not office.session.is_on_desk(NOTICE) and office.facing() == OfficeRoom.DESK,
+		"asked anyway, nothing is compared, nothing is fetched and the player stays at the drawer")
 	await t.click_visible(office.reader.close_button())
 	await t._frames(1)
-	t._check(office.drawer_view.is_open() and office.drawer_view.drawer_id() == CENTRE and office.drawers_view.is_covered(),
-		"and then to the drawer")
 	await t.click_visible(office.drawer_view.open_button(WIPER))
-	await t.click_visible(office.inspection_view.compare_button())
 	await t._frames(1)
+	t._check(office.inspection_view.is_open() and not office.inspection_view.compare_button().visible,
+		"nor does the pen-wiper, inspected in its drawer")
+	await t.click_visible(office.inspection_view.close_button())
+	await t._frames(1)
+	for id: StringName in [NOTICE, WIPER]:
+		await t.click_visible(office.drawer_view.take_button(id))
+		await t._frames(1)
+	t._check(office.session.is_on_desk(NOTICE) and office.session.is_on_desk(WIPER) and office.drawer_view.is_open(),
+		"both are taken to the desk; the drawer stays open")
+	office.drawer_view.close()
+	await t._frames(1)
+	office.drawers_view.close()
+	await t._frames(1)
+	await t.open_board(office)
+	office.open_book(NOTICE)
+	await t._frames(1)
+	await t.click_visible(office.reader.compare_button())
+	await t._frames(2)
+	t._check(cv.is_open() and cv.showing(0) == WorkspaceState.VIEW_BOOK and cv.book_reader(0).current_page().id == N_HOURS,
+		"at the board, the notice goes in the left pane of a comparison")
+	await t.click_visible(cv.chooser_button(1, WIPER))
+	await t._frames(1)
+	t._check(cv.showing(1) == WorkspaceState.VIEW_ARTIFACT, "the pen-wiper, found with it and lying on the desk, is set beside it")
 	await t.click_visible(cv.close_button())
 	await t._frames(2)
-	t._check(office.inspection_view.is_open() and office.inspection_view.artifact_id() == WIPER and office.session.workspace.open_view_from == DRAWER,
-		"the same from the pen-wiper's inspection")
+	t._check(office.reader.is_open() and office.reader.close_button().text == "Back to desk" and office.facing() == OfficeRoom.BOARD
+		and office.session.workspace.open_view_from == WorkspaceState.VIEW_NONE, "closing the comparison returns to the notice, read at the board")
+	await t.click_visible(office.reader.close_button())
 	await t._frames(3)
 	await t._free(office)
 

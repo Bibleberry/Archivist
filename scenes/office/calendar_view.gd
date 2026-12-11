@@ -1,16 +1,19 @@
 class_name CalendarView
 extends Control
-## The calendar close-up: confirms ending the day, then says what the new day
-## brought. Modal like the other views: a dimmer covers the office and consumes all
-## pointer input.
+## The calendar close-up (Build 013: phase-aware). In daytime it offers to close the
+## office for the evening; at night, to begin the next day. Then it says what the
+## evening or the new day brought. Modal like the other views: a dimmer covers the
+## office and consumes all pointer input.
 ##
-## It never changes the day itself. Confirming emits `advance_requested` with the
-## day the player was looking at, once; further presses are ignored until the
-## office shows the result (or the view is closed), and the session refuses an
-## advance whose day has already passed. The result has no advance button at all,
+## It never changes the day itself. Confirming emits `evening_requested` (daytime) or
+## `advance_requested` (night) with the day the player was looking at, once; further
+## presses are ignored until the office shows the result (or the view is closed), and
+## the session refuses a change whose day or phase has already passed. The result has no advance button at all,
 ## so a repeated tap there lands on nothing that changes the day.
 
 signal advance_requested(from_day: int)
+## Daytime: the player chose to close the office for the evening of `from_day`.
+signal evening_requested(from_day: int)
 signal closed
 
 enum Mode { CONFIRM, RESULT }
@@ -21,6 +24,8 @@ const INK := Color(0.16, 0.1, 0.06)
 
 var mode: Mode = Mode.CONFIRM
 var _day := 1
+## The confirmation shown is the night's (begin the next day), not the day's.
+var _night := false
 var _requested := false
 var _frame: MarginContainer
 var _title: Label
@@ -100,40 +105,71 @@ func _ready() -> void:
 	hide()
 
 
-## Asks whether to end `day`. The counts only shape the reassurance; they are
-## things the player already knows (received inquiries, visitors at the door).
-func show_confirm(day: int, open_inquiries: int, visitors_waiting: int) -> void:
+## Asks, in daytime, whether to close the office for the evening of `day`, or, at
+## night (`night`), whether to begin the next day. The counts only shape the
+## reassurance; they are things the player already knows (received inquiries,
+## visitors at the door, visitors still expected). `quiet`: nobody is left to come.
+func show_confirm(day: int, open_inquiries: int, visitors_waiting: int, night := false, expected := 0, quiet := false) -> void:
 	mode = Mode.CONFIRM
 	_day = day
+	_night = night
 	_requested = false
-	_title.text = "Day %d" % day
-	var lines: PackedStringArray = ["End the day and turn the calendar to Day %d?" % (day + 1), ""]
-	lines.append("Nothing is lost by waiting.")
-	if open_inquiries > 0:
-		lines.append("- Your open %s stay open, with your findings as they are." % ("inquiry" if open_inquiries == 1 else "inquiries"))
-	if visitors_waiting > 0:
-		lines.append("- Visitors at the door will still be there.")
-	lines.append("- Books stay where you left them.")
-	lines.append("")
-	lines.append("A new day may bring visitors or post.")
+	var lines: PackedStringArray = []
+	if night:
+		_title.text = "Day %d, evening" % day
+		lines.append("Begin the next day and turn the calendar to Day %d?" % (day + 1))
+		lines.append("")
+		lines.append("Nothing is lost by waiting. Study as long as you like: the night does not end on its own.")
+		if open_inquiries > 0:
+			lines.append("- Your open %s stay open, with your findings as they are." % ("inquiry" if open_inquiries == 1 else "inquiries"))
+		if expected > 0:
+			lines.append("- Anyone you are expecting will come in the morning.")
+		lines.append("- Books stay where you left them.")
+		lines.append("")
+		lines.append("A new day may bring visitors or post.")
+		_advance_button.text = "Turn to Day %d" % (day + 1)
+		_advance_button.accessibility_name = "End the night and turn the calendar to Day %d" % (day + 1)
+		_close_button.text = "Not yet"
+		_close_button.accessibility_name = "Not yet: stay in the evening of Day %d" % day
+	else:
+		_title.text = "Day %d" % day
+		if quiet:
+			lines.append("The day's callers have come and gone.")
+		lines.append("Close the office for the evening?")
+		lines.append("")
+		lines.append("Nothing is lost by stopping now.")
+		if open_inquiries > 0:
+			lines.append("- Your open %s stay open, with your findings as they are." % ("inquiry" if open_inquiries == 1 else "inquiries"))
+		if visitors_waiting > 0:
+			lines.append("- Anyone at the door will be asked to come back in the morning.")
+		if expected > 0:
+			lines.append("- Anyone still expected will come in the morning.")
+		lines.append("- Books stay where you left them.")
+		lines.append("")
+		lines.append("In the evening nobody knocks. Read and compare for as long as you like; the calendar begins Day %d when you are ready." % (day + 1))
+		_advance_button.text = "Close for the evening"
+		_advance_button.accessibility_name = "Close the office for the evening of Day %d" % day
+		_close_button.text = "Not yet"
+		_close_button.accessibility_name = "Not yet: stay in the daytime of Day %d" % day
 	_text.text = "\n".join(lines)
-	_advance_button.text = "Turn to Day %d" % (day + 1)
-	_advance_button.accessibility_name = "End Day %d and turn the calendar to Day %d" % [day, day + 1]
 	_advance_button.visible = true
 	_advance_spacer.visible = false
 	_advance_button.disabled = false
-	_close_button.text = "Not yet"
-	_close_button.accessibility_name = "Not yet: stay on Day %d" % day
 	_present()
 	_close_button.grab_focus(true)
 
 
+## Whether the confirmation shown is the night's (begin the next day).
+func is_night_confirm() -> bool:
+	return visible and mode == Mode.CONFIRM and _night
+
+
 ## Shows what the new day brought, with only a way back to the desk.
-func show_result(day: int, lines: PackedStringArray) -> void:
+func show_result(day: int, lines: PackedStringArray, title := "") -> void:
 	mode = Mode.RESULT
 	_day = day
 	_requested = false
-	_title.text = "Day %d" % day
+	_title.text = title if not title.is_empty() else "Day %d" % day
 	_text.text = "\n\n".join(lines)
 	_advance_button.visible = false
 	_advance_spacer.visible = true
@@ -181,7 +217,10 @@ func _on_advance_pressed() -> void:
 		return
 	_requested = true
 	_advance_button.disabled = true
-	advance_requested.emit(_day)
+	if _night:
+		advance_requested.emit(_day)
+	else:
+		evening_requested.emit(_day)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

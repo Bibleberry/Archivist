@@ -3,13 +3,15 @@ extends RefCounted
 ## Build 009 (the comparative workspace): two sources side by side, each pane with its
 ## own place, through the production views embedded in ComparisonView. Rules (what a
 ## pane may show, what showing records, that ordinary places never move), save
-## version 7 with the migration of real Build 008 saves, and the office: the reading
-## stand and "Compare" in each view, every kind of source and mixed pairs, the same
-## source twice, replacing, enlarging, closing and reopening, restarting, focus and
-## keys, collecting from both panes, switching inquiries, completed inquiries, the
-## notebook's archive, pending gestures and visitors. Office checks use real clicks,
-## keys and synthetic touch at the base size and in phone landscape; they cannot prove
-## how it looks or feels on a device.
+## version 7 with the migration of real Build 008 saves, and the office: the board's
+## Compare and "Compare" in each view opened from the board, every kind of source and
+## mixed pairs, the same source twice, replacing, enlarging, closing and reopening,
+## restarting, focus and keys, collecting from both panes, switching inquiries,
+## completed inquiries, the notebook's archive, pending gestures and visitors. Since the
+## Build 012 acceptance correction a comparison holds only what lies on the desk, so
+## these tests take their sources to the desk first (DeskComparisonTests covers that
+## rule itself). Office checks use real clicks, keys and synthetic touch at the base
+## size and in phone landscape; they cannot prove how it looks or feels on a device.
 
 const TOKEN := &"artifact_demo_wooden_token"
 const PHOTO := &"artifact_demo_mounted_photograph"
@@ -28,8 +30,6 @@ const BIBLE := &"book_asv_1901"
 const VALLEY := &"map_demo_valley"
 const PALESTINE := &"map_demo_herodian_palestine"
 const FORD := &"loc_demo_north_ford"
-const MARKET_TOWN := &"loc_demo_market_town"
-const NAZARETH := &"loc_demo_nazareth"
 const MABEL := &"case_demo_grandmothers_token"
 const EDITH := &"case_demo_kells_crossing"
 const HENRY := &"case_demo_honest_measure"
@@ -52,6 +52,8 @@ const OLDER_SAVES: PackedStringArray = [
 ]
 const PLAYTEST := "res://tests/fixtures/playtest_build009.json"
 const PHONE_LANDSCAPE := Vector2i(800, 360)
+## Every source the comparisons below use, taken to the desk.
+const DESK_SOURCES: Array[StringName] = [TOKEN, PHOTO, MARKS, HANDBOOK, BIBLE]
 const BOOK := WorkspaceState.VIEW_BOOK
 const ARTIFACT := WorkspaceState.VIEW_ARTIFACT
 const MAP := WorkspaceState.VIEW_MAP
@@ -77,7 +79,7 @@ func run() -> void:
 		await _test_photograph_beside_plate(size)
 		await _test_front_beside_back(size)
 		await _test_scripture_beside_text(size)
-		await _test_map_beside_text(size)
+	await _test_map_is_not_compared()
 	await _test_keys_and_focus()
 	await _test_isolation_and_visitors()
 	await _test_close_reopen_restart()
@@ -92,24 +94,25 @@ func run() -> void:
 
 func _test_what_can_be_compared() -> void:
 	var early := GameSession.new(_library)
+	for id: StringName in [PHOTO, MARKS]:
+		early.retrieve_to_desk(id)
 	var offered := early.comparable_resources()
 	var expected: Array[StringName] = []
 	for book in _library.books:
-		if early.is_available(book.id):
+		if early.is_on_desk(book.id):
 			expected.append(book.id)
 	for artifact in _library.artifacts:
-		if early.is_available(artifact.id):
+		if early.is_on_desk(artifact.id):
 			expected.append(artifact.id)
-	for map in _library.maps:
-		if early.is_available(map.id):
-			expected.append(map.id)
-	t._check(offered == expected and offered.has(BIBLE) and offered.has(PHOTO) and offered.has(VALLEY) and not offered.has(TOKEN),
-		"the comparison offers exactly what is available, in shelf, cabinet and wall order; the token has not come (%s)" % str(offered))
+	t._check(offered == expected and offered.has(PHOTO) and offered.has(MARKS) and not offered.has(VALLEY) and not offered.has(TOKEN),
+		"the comparison offers exactly what lies on the desk, books before artifacts; never the wall map; the token has not come (%s)" % str(offered))
 	t._check(not early.compare_source(0, TOKEN) and early.compared(0) == null, "a source that is not available cannot be put in a pane")
 	t._check(not early.compare_source(2, PHOTO) and not early.compare_source(-1, PHOTO) and not early.compare_source(0, &"book_demo_nothing")
 		and early.compared(0) == null and early.compared(1) == null, "nor an unknown source, nor a pane that does not exist")
-	var day5 := _day5_session()
-	t._check(day5.comparable_resources().has(TOKEN) and day5.can_compare(TOKEN), "once delivered, the token can be compared")
+	var day5 := _day5_session(false)
+	t._check(day5.is_available(TOKEN) and not day5.can_compare(TOKEN), "once delivered, the token is not comparable from the cabinet")
+	day5.retrieve_to_desk(TOKEN)
+	t._check(day5.comparable_resources().has(TOKEN) and day5.can_compare(TOKEN), "taken to the desk, it can be compared")
 
 
 func _test_panes_keep_their_own_places() -> void:
@@ -146,12 +149,11 @@ func _test_panes_keep_their_own_places() -> void:
 	session.compare_source(0, BIBLE)
 	t._check(session.compared(0).at == MT_2_1, "the Bible opens in a pane at its reading position")
 	session.compare_move(0, MT_2_22)
-	session.compare_source(1, VALLEY)
-	t._check(session.compared(1).kind == MAP and session.compared(1).at == FORD, "a map opens in a pane with its inspected place")
-	session.compare_move(1, MARKET_TOWN)
+	t._check(not session.compare_source(1, VALLEY) and session.compared(1).resource_id == TOKEN,
+		"the wall map is never put in a pane: it cannot lie on the desk")
 	t._check(_ordinary_places(session) == ordinary and session.workspace.pin_for(VALLEY) == FORD
 		and session.workspace.last_location() == {"map_id": VALLEY, "pin_id": FORD},
-		"reading the Bible and inspecting places in panes move neither the Bible's place nor the map's (nor the wall map)")
+		"reading the Bible in a pane moves neither the Bible's place nor the map's (nor the wall map)")
 	# Replacing one pane leaves the other exactly as it was.
 	var left := session.compared(0)
 	session.compare_source(1, PHOTO)
@@ -180,11 +182,8 @@ func _test_encounters_and_collecting() -> void:
 	t._check(session.progress.encountered_evidence.has(T_FRONT) and not session.progress.encountered_evidence.has(T_BACK),
 		"an artifact in a pane records the face shown, not the other")
 	t._check(session.findings(MABEL).evidence == [PG_MILL], "showing is not collecting")
-	session.compare_source(1, PALESTINE)
-	t._check(session.progress.encountered_resources.has(PALESTINE) and session.progress.encountered_locations.get(PALESTINE, {}).is_empty(),
-		"a map in a pane is opened, but no place on it is inspected until chosen")
-	session.compare_move(1, NAZARETH)
-	t._check(session.progress.is_location_encountered(PALESTINE, NAZARETH), "inspecting a place in a pane records it")
+	t._check(not session.compare_source(1, PALESTINE) and not session.progress.encountered_resources.has(PALESTINE),
+		"a map is not shown in a pane, so nothing on it is recorded")
 	session.compare_source(1, BIBLE)
 	session.compare_move(1, LK_2_39)
 	t._check(session.has_read_chapter(_library.book(BIBLE).scripture.resolve(LK_2_39)), "a chapter read in a pane is read")
@@ -195,26 +194,32 @@ func _test_encounters_and_collecting() -> void:
 
 func _test_opening_rules() -> void:
 	var session := _day5_session()
-	t._check(session.open_comparison_view() and session.workspace.open_view == WorkspaceState.VIEW_COMPARE
-		and session.workspace.comparison_back_view == WorkspaceState.VIEW_NONE, "the comparison opens from the desk")
+	t._check(not session.open_comparison_view() and session.workspace.open_view == WorkspaceState.VIEW_NONE,
+		"the comparison does not open over the chair: it is done at the board")
+	t._check(session.turn_to(OfficeRoom.BOARD) and session.open_comparison_view() and session.workspace.open_view == WorkspaceState.VIEW_COMPARE
+		and session.workspace.comparison_back_view == WorkspaceState.VIEW_NONE, "the comparison opens at the board")
 	session.set_open_view(WorkspaceState.VIEW_NONE)
 	t._check(session.workspace.comparison_back_view == WorkspaceState.VIEW_NONE and session.workspace.comparison_back_id == &"",
 		"closing it forgets where it was opened from")
-	t._check(not session.open_comparison_view(ARTIFACT, PHOTO, WorkspaceState.VIEW_CABINET),
-		"not from an inspection opened from the cabinet while seated: the cabinet stands on the right wall")
-	t._check(session.turn_to(OfficeRoom.RIGHT) and session.open_comparison_view(ARTIFACT, PHOTO, WorkspaceState.VIEW_CABINET)
-		and session.workspace.comparison_back_id == PHOTO, "from an inspection opened from the cabinet, facing its wall")
+	t._check(session.open_comparison_view(ARTIFACT, PHOTO, WorkspaceState.VIEW_NONE) and session.workspace.comparison_back_id == PHOTO,
+		"from an inspection of something on the desk, opened at the board")
 	session.set_open_view(WorkspaceState.VIEW_NONE)
 	session.turn_to(OfficeRoom.DESK)
+	t._check(session.turn_to(OfficeRoom.RIGHT) and not session.open_comparison_view(ARTIFACT, PHOTO, WorkspaceState.VIEW_CABINET)
+		and session.workspace.open_view == WorkspaceState.VIEW_NONE, "never from an inspection opened at the cabinet, even facing its wall")
+	session.turn_to(OfficeRoom.DESK)
+	session.turn_to(OfficeRoom.BOARD)
 	t._check(not session.open_comparison_view(ARTIFACT, PHOTO, WorkspaceState.VIEW_SHELF) and not session.open_comparison_view(BOOK, &"book_demo_nothing")
-		and not session.open_comparison_view(&"telephone") and session.workspace.open_view == WorkspaceState.VIEW_NONE,
-		"never from a view it could not return to")
+		and not session.open_comparison_view(&"telephone") and not session.open_comparison_view(MAP, VALLEY)
+		and session.workspace.open_view == WorkspaceState.VIEW_NONE, "never from a view it could not return to, nor from the map")
 	var seated := _day5_session()
 	seated.announce_arrival(EDITH)
 	seated.seat_visitor(EDITH)
 	t._check(not seated.open_comparison_view() and seated.workspace.open_view != WorkspaceState.VIEW_COMPARE,
 		"not while a visitor is seated across the desk")
 	var free_session := GameSession.new(_library)
+	free_session.retrieve_to_desk(PHOTO)
+	free_session.turn_to(OfficeRoom.BOARD)
 	t._check(free_session.open_case_ids().is_empty() and free_session.open_comparison_view() and free_session.compare_source(0, PHOTO),
 		"comparing needs no inquiry")
 
@@ -227,7 +232,8 @@ func _test_save_version7() -> void:
 	session.compare_frame(0, T_BACK, 4.0, Vector2(0.25, 0.75))
 	session.compare_source(1, MARKS)
 	session.compare_move(1, PG_MILL)
-	session.open_comparison_view(MAP, VALLEY, WorkspaceState.VIEW_NONE)
+	session.turn_to(OfficeRoom.BOARD)
+	session.open_comparison_view(BOOK, MARKS, WorkspaceState.VIEW_NONE)
 	var encoded := SaveCodec.encode(session)
 	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and SaveCodec.SAVE_VERSION >= 8, "this build writes save version 8 (Build 010) or later")
 	var comparison: Dictionary = encoded["workspace"]["comparison"]
@@ -236,14 +242,14 @@ func _test_save_version7() -> void:
 			{"kind": "artifact", "id": String(TOKEN), "at": String(T_BACK), "frames": {String(T_BACK): {"zoom": 4.0, "x": 0.25, "y": 0.75}}},
 			{"kind": "book", "id": String(MARKS), "at": String(PG_MILL), "frames": {}},
 		],
-		"back": {"kind": "map", "id": String(VALLEY), "from": ""},
+		"back": {"kind": "book", "id": String(MARKS), "from": ""},
 	} and encoded["workspace"]["open_view"] == {"kind": "compare", "id": "", "from": ""},
 		"the save holds both panes (kind, source, place, frames) and where closing returns: %s" % JSON.stringify(comparison))
 	var text := JSON.stringify(encoded)
 	t._check(JSON.stringify(SaveCodec.encode(session)) == text, "encoding is deterministic")
 	var restored := _round_trip(session)
 	t._check(restored != null and restored.compared(0).equals(session.compared(0)) and restored.compared(1).equals(session.compared(1))
-		and restored.workspace.comparison_back_view == MAP and restored.workspace.comparison_back_id == VALLEY
+		and restored.workspace.comparison_back_view == BOOK and restored.workspace.comparison_back_id == MARKS
 		and JSON.stringify(SaveCodec.encode(restored)) == text, "the pair and the way back come back exactly")
 	var empty := _round_trip(_day5_session())
 	t._check(empty != null and empty.compared(0) == null and empty.compared(1) == null, "with nothing compared, both panes stay empty")
@@ -265,7 +271,7 @@ func _test_save_version7() -> void:
 		"a frame of another artifact's face": func(d: Dictionary) -> void: d["workspace"]["comparison"]["panes"][0]["frames"] = {String(P_FRONT): {"zoom": 2.0, "x": 0.5, "y": 0.5}},
 		"an artifact that has not arrived": func(d: Dictionary) -> void: d["progress"]["available_resources"].erase(String(TOKEN)),
 		"a way back while the comparison is closed": func(d: Dictionary) -> void: d["workspace"]["open_view"] = {"kind": "", "id": "", "from": ""},
-		"a way back to a map with an origin": func(d: Dictionary) -> void: d["workspace"]["comparison"]["back"]["from"] = "shelf",
+		"a way back to a book with an unknown origin": func(d: Dictionary) -> void: d["workspace"]["comparison"]["back"]["from"] = "telephone",
 		"a way back of an unknown kind": func(d: Dictionary) -> void: d["workspace"]["comparison"]["back"]["kind"] = "telephone",
 		"a comparison open with an id": func(d: Dictionary) -> void: d["workspace"]["open_view"]["id"] = String(MARKS),
 		"a way back missing a key": func(d: Dictionary) -> void: d["workspace"]["comparison"]["back"].erase("from"),
@@ -317,6 +323,7 @@ func _test_migration_of_build008_saves() -> void:
 		var opened: Array = again["progress"]["opened_drawers"]
 		again["progress"].erase("unlocked_drawers")
 		again["progress"].erase("opened_drawers")
+		again["progress"].erase("phase")  # Build 013
 		# Version 9 (Build 011) adds the way the player faces.
 		again["workspace"].erase("facing")
 		t._check(JSON.parse_string(JSON.stringify(again)) == JSON.parse_string(original)
@@ -348,9 +355,12 @@ func _test_playtest_fixture() -> void:
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)
 	t._check(session.progress.day == 5 and session.open_case_ids() == [ARTHUR, MABEL] and session.is_available(TOKEN)
-		and session.can_compare(PHOTO) and session.can_compare(BIBLE) and session.can_compare(HANDBOOK) and session.can_compare(MARKS)
-		and session.can_compare(VALLEY) and session.can_compare(PALESTINE),
+		and session.is_available(PHOTO) and session.is_available(BIBLE) and session.is_available(HANDBOOK) and session.is_available(MARKS)
+		and session.is_available(VALLEY) and session.is_available(PALESTINE),
 		"it is day 5 with two inquiries open and every source of the four comparisons available")
+	var offered := session.comparable_resources()
+	t._check(offered.all(func(id: StringName) -> bool: return session.is_on_desk(id)) and not offered.has(VALLEY),
+		"only what lies on its desk can be compared (%s)" % str(offered))
 	t._check(session.findings(ARTHUR).evidence.is_empty() and session.findings(MABEL).evidence.is_empty()
 		and session.progress.encountered_evidence.is_empty() and session.progress.encountered_scripture.is_empty()
 		and session.compared(0) == null and session.compared(1) == null and session.progress.resolved_cases.is_empty(),
@@ -359,24 +369,26 @@ func _test_playtest_fixture() -> void:
 
 # --- Office: the four comparisons, with mouse and touch ---------------------------------
 
-## The stand beside the desk opens an empty comparison; the photograph goes in the left
+## The board's Compare opens an empty comparison; the photograph goes in the left
 ## pane and the book of marks in the right, turned to its plate, which is enlarged in its
 ## pane while the photograph stays in view; the pane is then enlarged and restored.
 func _test_photograph_beside_plate(window_size: Vector2i) -> void:
 	var office: HistorianOffice = await t._new_office(t.save_slot("compare_plate_%d" % window_size.x))
 	t.root.size = window_size
 	await t._frames(3)
+	await t.lay_on_desk(office, [PHOTO, MARKS])
+	await t.open_board(office)
 	var cv := office.comparison_view
-	t._click(t._to_window(t._centre(office.compare_stand)))
+	t._click(t._to_window(t._centre(office.board.compare_button())))
 	await t._frames(2)
-	t._check(cv.is_open() and not office.is_at_desk() and office.session.workspace.open_view == WorkspaceState.VIEW_COMPARE,
-		"the reading stand opens the comparison at %s" % window_size)
+	t._check(cv.is_open() and not office.is_at_board() and office.session.workspace.open_view == WorkspaceState.VIEW_COMPARE,
+		"the board's Compare opens the comparison at %s" % window_size)
 	t._check(cv.showing(0) == ComparisonView.SHOWING_CHOOSER and cv.showing(1) == ComparisonView.SHOWING_CHOOSER,
 		"the first time, both panes offer a choice of source")
 	var titles := cv.chooser_titles(0)
-	t._check(titles.has(_library.artifact(PHOTO).title) and titles.has(_library.book(MARKS).title) and titles.has(_library.book(BIBLE).title)
-		and not titles.has(_library.artifact(TOKEN).title) and titles.size() == office.session.comparable_resources().size(),
-		"the chooser lists only what is available, by title (%s)" % ", ".join(titles))
+	t._check(titles.has(_library.artifact(PHOTO).title) and titles.has(_library.book(MARKS).title)
+		and not titles.has(_library.book(HANDBOOK).title) and titles.size() == office.session.comparable_resources().size(),
+		"the chooser lists only what lies on the desk, by title (%s)" % ", ".join(titles))
 	await t.click_visible(cv.chooser_button(0, PHOTO))
 	await t._frames(2)
 	# The right pane by touch.
@@ -416,22 +428,22 @@ func _test_photograph_beside_plate(window_size: Vector2i) -> void:
 		and cv.inspection_view(0).canvas().zoom > 1.0, "\"Back to both\" shows the pair again, the book still at its plate and the photograph as enlarged")
 	t._check(cv.enlarge_button(0).text == "Enlarge" and cv.side_text(0) == "Left" and cv.side_text(1) == "Right", "the panes are labelled plainly")
 	await t.click_visible(cv.close_button())
-	t._check(not cv.is_open() and office.is_at_desk() and office.session.workspace.open_view == WorkspaceState.VIEW_NONE,
-		"closing a comparison opened at the desk returns to the desk")
+	t._check(not cv.is_open() and office.is_at_board() and office.session.workspace.open_view == WorkspaceState.VIEW_NONE,
+		"closing a comparison opened at the board returns to the board")
 	await t._free(office)
 
 
-## Front beside back: "Compare" in an inspection puts the token in the left pane; the
-## right pane shows it again and is turned over. Faces and frames are each pane's own.
+## Front beside back: "Compare" in an inspection opened from the board puts the token in
+## the left pane; the right pane shows it again and is turned over. Faces and frames are
+## each pane's own.
 func _test_front_beside_back(window_size: Vector2i) -> void:
 	var session := _day5_session()
 	t.take_on(session, MABEL)
 	var office: HistorianOffice = await _office_with(session, "compare_token_%d" % window_size.x)
 	t.root.size = window_size
 	await t._frames(3)
-	office.turn_to(OfficeRoom.RIGHT)
-	office.open_cabinet()
-	office.open_artifact(TOKEN, WorkspaceState.VIEW_CABINET)
+	await t.open_board(office)
+	office.open_artifact(TOKEN)
 	await t._frames(1)
 	var canvas := office.inspection_view.canvas()
 	await t.click_visible(office.inspection_view.zoom_in_button())
@@ -465,8 +477,7 @@ func _test_front_beside_back(window_size: Vector2i) -> void:
 		and _near(office.inspection_view.canvas(), ordinary), "closing returns to the inspection, as it was before comparing")
 	office.inspection_view.close()
 	await t._frames(1)
-	t._check(office.cabinet_view.is_open(), "which still returns to the cabinet")
-	office.cabinet_view.close()
+	t._check(office.is_at_board(), "which still returns to the board")
 	await t._free(office)
 
 
@@ -476,6 +487,7 @@ func _test_scripture_beside_text(window_size: Vector2i) -> void:
 	var office: HistorianOffice = await _office_with(_day5_session(), "compare_scripture_%d" % window_size.x)
 	t.root.size = window_size
 	await t._frames(3)
+	office.open_board()
 	office.open_book(BIBLE)
 	office.scripture_reader.go_to("matthew", 2, 22)
 	await t._frames(2)
@@ -504,30 +516,23 @@ func _test_scripture_beside_text(window_size: Vector2i) -> void:
 	await t._free(office)
 
 
-## A map beside a text: "Compare" in the map view puts it on the left; places are
-## inspected in the pane by touch without moving the map's own selection.
-func _test_map_beside_text(window_size: Vector2i) -> void:
-	var office: HistorianOffice = await t._new_office(t.save_slot("compare_map_%d" % window_size.x))
-	t.root.size = window_size
-	await t._frames(3)
+## The wall map hangs in the room and never lies on the desk: its view offers no
+## Compare, and no pane's chooser lists it.
+func _test_map_is_not_compared() -> void:
+	var office: HistorianOffice = await _office_with(_day5_session(), "compare_map")
 	office.open_map(VALLEY)
 	await t._frames(1)
-	var ordinary_pin := office.session.workspace.pin_for(VALLEY)
-	await t.click_visible(office.map_view.compare_button())
-	var cv := office.comparison_view
-	t._check(cv.is_open() and cv.showing(0) == MAP and cv.map_view(0).current_map().id == VALLEY, "\"Compare\" puts the map on the left at %s" % window_size)
-	await t.click_visible(cv.chooser_button(1, MARKS))
-	var marker: Control = cv.map_view(0).canvas().marker(MARKET_TOWN)
-	_tap(t._to_window(t._centre(marker)))
-	await t._frames(2)
-	t._check(cv.map_view(0).selected_pin() != null and cv.map_view(0).selected_pin().id == MARKET_TOWN and office.session.compared(0).at == MARKET_TOWN
-		and office.session.progress.is_location_encountered(VALLEY, MARKET_TOWN), "a place tapped in the pane is inspected there")
-	t._check(office.session.workspace.pin_for(VALLEY) == ordinary_pin, "the map's own selection does not move")
-	t._check(cv.showing(1) == BOOK and cv.book_reader(1).is_open() and _both_visible(cv), "the book stays beside it")
-	await t.click_visible(cv.close_button())
-	await t._frames(1)
-	t._check(office.map_view.is_open() and office.map_view.current_map().id == VALLEY, "closing returns to the map")
+	t._check(office.map_view.is_open() and office.map_view.find_child("CompareButton", true, false) == null,
+		"the map view has no Compare")
 	office.map_view.close()
+	await t._frames(1)
+	await t.open_board(office)
+	office.open_comparison()
+	await t._frames(1)
+	var titles := office.comparison_view.chooser_titles(0)
+	t._check(office.comparison_view.is_open() and not titles.is_empty() and not titles.has(_library.map(VALLEY).title)
+		and not titles.has(_library.map(PALESTINE).title), "the chooser never lists a map (%s)" % ", ".join(titles))
+	office.comparison_view.close()
 	await t._free(office)
 
 
@@ -539,7 +544,8 @@ func _test_keys_and_focus() -> void:
 	session.compare_source(1, MARKS)
 	session.compare_move(1, PG_FERRY)
 	var office: HistorianOffice = await _office_with(session, "compare_keys")
-	t._check(office.open_comparison(), "the comparison opens from the desk")
+	await t.open_board(office)
+	t._check(office.open_comparison(), "the comparison opens from the board")
 	await t._frames(2)
 	var cv := office.comparison_view
 	t._check(cv.book_reader(0).current_page().id == PG_READER and cv.book_reader(1).current_page().id == PG_FERRY,
@@ -575,7 +581,7 @@ func _test_keys_and_focus() -> void:
 	t._check(cv.showing(1) == BOOK and cv.book_reader(1).current_page().id == PG_CARRIERS, "so does \"Keep\"")
 	t._key(KEY_ESCAPE)
 	await t._frames(1)
-	t._check(not cv.is_open() and office.is_at_desk(), "and then Escape closes the comparison")
+	t._check(not cv.is_open() and office.is_at_board(), "and then Escape closes the comparison, back to the board")
 	await t._free(office)
 
 
@@ -585,24 +591,27 @@ func _test_isolation_and_visitors() -> void:
 	office._render_room()
 	t._check(office.session.expected_arrivals() == [EDITH, HENRY], "two visitors are expected")
 	var day := office.session.progress.day
-	t._check(office.open_comparison(), "the comparison opens")
+	t._check(not office.open_comparison() and not office.comparison_view.is_open(), "the comparison does not open over the chair")
+	await t.open_board(office)
+	t._check(office.open_comparison(), "the comparison opens at the board")
 	await t._frames(1)
-	t._check(office.is_modal_open() and not office.is_at_desk(), "the comparison is modal")
+	t._check(office.is_modal_open() and not office.is_at_board(), "the comparison is modal")
 	t._check(office.arrivals.advance(1000.0) == &"" and office.session.visitors_at_door().is_empty(), "no one arrives while comparing")
-	# Beneath the panes lie the ways to turn and the calendar.
-	t._click(t._centre(office.turn_left_button))
-	t._click(t._centre(office.calendar))
-	t._click(t._centre(office.door))
+	# Beneath the gap between the panes lies the board's desk; nothing there is reached.
+	var gap := office.comparison_view.get_global_rect().get_center()
+	t._check(office.board.get_global_rect().has_point(gap) and office.comparison_view.mouse_filter == Control.MOUSE_FILTER_STOP,
+		"the comparison covers the board")
+	t._click(t._to_window(gap))
 	await t._frames(1)
-	t._check(office.facing() == OfficeRoom.DESK and not office.calendar_view.is_open() and not office.doorway_view.is_open()
-		and office.comparison_view.is_open() and not office.turn_to(OfficeRoom.LEFT), "nothing beneath responds, and the player cannot turn away")
+	t._check(office.facing() == OfficeRoom.BOARD and not office.notebook.is_open() and office.comparison_view.is_open()
+		and not office.turn_to(OfficeRoom.DESK), "nothing beneath responds, and the player cannot leave the board")
 	t._check(not office.open_shelf() and not office.open_calendar() and not office.open_book(MARKS) and not office.open_comparison(),
 		"nothing else opens over it")
 	t._check(office.session.progress.day == day, "the day does not move")
 	office.comparison_view.close()
 	await t._frames(1)
 	var knocked: int = await t.arrive_all(office)
-	t._check(knocked == 2, "back at the desk, the visitors arrive as usual")
+	t._check(knocked == 2, "back at the board, the visitors arrive as usual")
 	await t.answer_and_invite(office, EDITH)
 	t._check(office.session.seated_case_id() == EDITH and not office.open_comparison() and not office.comparison_view.is_open(),
 		"with a visitor seated, the comparison does not open")
@@ -615,6 +624,7 @@ func _test_close_reopen_restart() -> void:
 	var slot: String = t.save_slot("compare_restart")
 	var session := _day5_session()
 	var office: HistorianOffice = await _office_with_slot(session, slot)
+	await t.open_board(office)
 	office.open_comparison()
 	await t._frames(1)
 	var cv := office.comparison_view
@@ -626,7 +636,7 @@ func _test_close_reopen_restart() -> void:
 	await t.click_visible(cv.scripture_reader(1).next_button())
 	var chapter := cv.scripture_reader(1).current_chapter()
 	await t.click_visible(cv.close_button())
-	t._check(office.is_at_desk(), "closed, back at the desk")
+	t._check(office.is_at_board(), "closed, back at the board")
 	office.open_comparison()
 	await t._frames(1)
 	t._check(cv.inspection_view(0).current_view_id() == T_BACK and _near(cv.inspection_view(0).canvas(), frame)
@@ -640,14 +650,14 @@ func _test_close_reopen_restart() -> void:
 		"after a restart the comparison is open with the same pair, faces, frames and chapters")
 	cv.close()
 	await t._frames(1)
-	t._check(office.is_at_desk(), "and still closes to the desk")
+	t._check(office.is_at_board(), "and still closes to the board")
 	await t._frames(3)
 	await t._free(office)
 	office = await t._new_office(slot)
-	t._check(office.is_at_desk() and not office.comparison_view.is_open(), "closed before a restart, it stays closed")
+	t._check(office.is_at_board() and not office.comparison_view.is_open(), "closed before a restart, it stays closed")
 	office.open_comparison()
 	await t._frames(1)
-	t._check(office.comparison_view.inspection_view(0).current_view_id() == T_BACK, "and the stand still opens the last pair")
+	t._check(office.comparison_view.inspection_view(0).current_view_id() == T_BACK, "and the board's Compare still opens the last pair")
 	await t._free(office)
 
 
@@ -662,6 +672,7 @@ func _test_collecting_and_switching_in_office() -> void:
 	session.compare_source(1, MARKS)
 	session.compare_move(1, PG_MILL)
 	var office: HistorianOffice = await _office_with(session, "compare_collect")
+	await t.open_board(office)
 	office.open_comparison()
 	await t._frames(1)
 	var cv := office.comparison_view
@@ -678,23 +689,14 @@ func _test_collecting_and_switching_in_office() -> void:
 	await t.click_visible(cv.switch_button())
 	await t.click_visible(cv.book_reader(1).get_node("%CollectButton") as Button)
 	t._check(office.session.findings(MABEL).evidence == [T_FRONT], "collected again, the page is removed")
-	# A place from a map pane.
-	await t.click_visible(cv.change_button(1))
-	await t.click_visible(cv.chooser_button(1, VALLEY))
-	await t.click_visible(cv.switch_button())
-	t._check(office.session.active_case_id() == EDITH, "Edith's inquiry is selected")
-	var marker: Control = cv.map_view(1).canvas().marker(FORD)
-	await t.click_visible(marker)
-	await t.click_visible(cv.map_view(1).findings_button())
-	t._check(office.session.findings(EDITH).pin_id == FORD and office.session.findings(EDITH).map_id == VALLEY,
-		"a place inspected in a pane is proposed for the selected inquiry")
-	t._check(office.session.findings(MABEL).pin_id == &"", "and only for that one")
 	await t.click_visible(cv.close_button())
 	await t._free(office)
 
 
 func _test_no_inquiry_and_completed() -> void:
 	var office: HistorianOffice = await t._new_office(t.save_slot("compare_none"))
+	await t.lay_on_desk(office, [PHOTO])
+	await t.open_board(office)
 	office.open_comparison()
 	await t._frames(1)
 	var cv := office.comparison_view
@@ -709,6 +711,8 @@ func _test_no_inquiry_and_completed() -> void:
 	var findings_before := {}
 	for case_id: StringName in [EDITH, MABEL]:
 		findings_before[case_id] = office.session.findings(case_id).evidence.duplicate()
+	await t.lay_on_desk(office, [TOKEN, MARKS])
+	await t.open_board(office)
 	office.open_comparison()
 	await t._frames(1)
 	cv = office.comparison_view
@@ -723,8 +727,10 @@ func _test_no_inquiry_and_completed() -> void:
 	await t._free(office)
 
 
-## From the notebook's completed list, an artifact is looked at, compared and the
-## comparison closed: back to the inspection, then the notebook on its completed list.
+## From the notebook's completed list, an artifact is looked at again; that inspection
+## offers no Compare (the notebook is not a way into the comparison), and even asked
+## directly the office does not compare it. Closing returns to the notebook on its
+## completed list.
 func _test_archive_return() -> void:
 	var office: HistorianOffice = await _office_from_fixture(COMPLETED_ARCHIVE, "compare_archive")
 	var notebook := office.notebook
@@ -735,11 +741,11 @@ func _test_archive_return() -> void:
 	notebook.look_requested.emit(MABEL, T_BACK)
 	await t._frames(1)
 	t._check(office.inspection_view.is_open() and office.inspection_view.current_view_id() == T_BACK, "a completed inquiry's face is looked at again")
-	await t.click_visible(office.inspection_view.compare_button())
-	t._check(office.comparison_view.is_open() and office.session.workspace.comparison_back_from == WorkspaceState.VIEW_NOTEBOOK, "and compared")
-	await t.click_visible(office.comparison_view.close_button())
+	t._check(not office.inspection_view.compare_button().visible, "it offers no Compare")
+	office.inspection_view.compare_requested.emit(TOKEN, T_BACK)
 	await t._frames(1)
-	t._check(office.inspection_view.is_open() and office.inspection_view.artifact_id() == TOKEN, "closing returns to the inspection")
+	t._check(not office.comparison_view.is_open() and office.inspection_view.is_open() and office.inspection_view.artifact_id() == TOKEN
+		and office.session.workspace.open_view == ARTIFACT, "asked anyway, nothing is compared and nothing moves")
 	office.inspection_view.close()
 	await t._frames(1)
 	t._check(notebook.is_open() and notebook.is_showing_archive(), "which returns to the notebook, still on its completed list")
@@ -759,6 +765,7 @@ func _test_pending_gestures() -> void:
 		session.compare_source(1, TOKEN)
 		session.compare_move(1, T_BACK)
 		var office: HistorianOffice = await _office_with_slot(session, slot)
+		await t.open_board(office)
 		office.open_comparison()
 		await t._frames(2)
 		var cv := office.comparison_view
@@ -814,7 +821,9 @@ func _test_pending_gestures() -> void:
 
 
 ## A real Build 008 save opens as it was (its inspection, from the cabinet); its first
-## save is version 7 with the Build 008 file kept as the backup; comparing from it works.
+## save is the current version with the Build 008 file kept as the backup. The cabinet's
+## inspection offers no Compare; at the board, the token (which lies on that desk) is
+## compared with the Bible.
 func _test_build008_save_in_office() -> void:
 	var path: String = t.save_slot("compare_build008")
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -828,6 +837,14 @@ func _test_build008_save_in_office() -> void:
 	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
 	t._check(written is Dictionary and written["save_version"] == SaveCodec.SAVE_VERSION and written["workspace"]["comparison"]["panes"] == [null, null]
 		and backup is Dictionary and backup["save_version"] == 6, "the first save writes the current version, keeping the Build 008 file as the backup")
+	t._check(not office.inspection_view.compare_button().visible, "the inspection from the cabinet offers no Compare")
+	office.inspection_view.close()
+	await t._frames(1)
+	office.cabinet_view.close()
+	await t._frames(1)
+	await t.open_board(office)
+	office.open_artifact(TOKEN)
+	await t._frames(1)
 	await t.click_visible(office.inspection_view.compare_button())
 	await t.click_visible(office.comparison_view.chooser_button(1, BIBLE))
 	t._check(office.comparison_view.inspection_view(0).artifact_id() == TOKEN and office.comparison_view.is_scripture(1)
@@ -835,17 +852,23 @@ func _test_build008_save_in_office() -> void:
 	await t._frames(3)
 	written = JSON.parse_string(FileAccess.get_file_as_string(path))
 	t._check(written is Dictionary and written["workspace"]["open_view"]["kind"] == "compare"
-		and written["workspace"]["comparison"]["back"] == {"kind": "artifact", "id": String(TOKEN), "from": "cabinet"},
-		"the save records the open comparison and its way back to the cabinet's inspection")
+		and written["workspace"]["comparison"]["back"] == {"kind": "artifact", "id": String(TOKEN), "from": ""}
+		and written["workspace"]["facing"] == "board",
+		"the save records the open comparison at the board and its way back to the token's inspection")
 	await t._free(office)
 
 
 # --- Helpers ---------------------------------------------------------------------------------
 
-func _day5_session() -> GameSession:
+## Day 5, with every source the comparisons use taken to the desk (`on_desk`), since a
+## comparison holds only what lies there.
+func _day5_session(on_desk := true) -> GameSession:
 	var session := GameSession.new(_library)
 	for day in [1, 2, 3, 4]:
 		session.advance_day(day)
+	if on_desk:
+		for id in DESK_SOURCES:
+			session.retrieve_to_desk(id)
 	return session
 
 

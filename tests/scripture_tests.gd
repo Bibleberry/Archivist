@@ -444,6 +444,7 @@ func _test_free_reading(window_size: Vector2i) -> void:
 	var screen := office.get_global_rect()
 	t._check(office.session.open_case_ids().is_empty() and office.session.is_available(BIBLE), "a new game has the Bible and no inquiry at %s" % window_size)
 	await t.take_out(office, BIBLE)
+	await t.open_board(office, BIBLE)
 	var cover := office.book_object_for(BIBLE)
 	t._check(office.is_on_desk(BIBLE) and (cover.get_node("%TitleLabel") as Label).text == "HOLY\nBIBLE", "the Bible comes to the desk with its own cover at %s" % window_size)
 	t._click(t._to_window(t._centre(cover)))
@@ -511,8 +512,8 @@ func _test_free_reading(window_size: Vector2i) -> void:
 	t._check(reader.is_open() and not reader.is_picker_open(), "Escape closes the picker first")
 	t._key(KEY_ESCAPE)
 	await t._frames(2)
-	t._check(not reader.is_open() and office.is_at_desk() and office.session.workspace.open_view == WorkspaceState.VIEW_NONE
-		and cover.has_focus(), "then Escape closes the Bible, back to the desk with its cover focused")
+	t._check(not reader.is_open() and office.is_at_board() and office.session.workspace.open_view == WorkspaceState.VIEW_NONE
+		and cover.has_focus(), "then Escape closes the Bible, back to the board with its cover focused")
 	var place := office.session.workspace.page_for(BIBLE)
 	t._check(_corpus.resolve(place).chapter_id() == &"asv_matthew_17_1-27", "the place kept is in the chapter last read")
 	t._click(t._to_window(t._centre(cover)))

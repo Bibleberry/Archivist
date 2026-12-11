@@ -1,0 +1,30 @@
+; Production Laboratory — Build 023, The Card Catalogue.
+; A standalone Godot project, separate from the Archivist game at the repository root:
+; it shares no autoloads, saves or content with it. labs/.gdignore keeps the game's own
+; project from importing or exporting anything under labs/.
+
+config_version=5
+
+[application]
+
+config/name="Archivist Lab — Card Catalogue"
+config/description="A physical card catalogue for the professor's reference library. Not part of the game."
+run/main_scene="res://catalogue.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

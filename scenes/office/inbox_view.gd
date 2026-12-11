@@ -1,20 +1,20 @@
 class_name InboxView
 extends OfficeSheet
-## The correspondence close-up: the letters kept in the tray on the rear wall, and a
-## note of any that are lying on the desk. A letter that has never been opened is
-## marked "Unread" wherever it is; opening it is what reads it.
+## The correspondence close-up: the letters kept in the tray on the rear wall, in the
+## tray's order, each either here or lying on the desk. A letter that has never been
+## opened is marked "Unread" wherever it is; opening it is what reads it.
 ##
 ## Press a letter in the tray to read it here (closing it comes back to the tray), or
-## "Take to desk" to lay it on the desk. A letter on the desk can be found there.
+## "Take to desk" to lay it on the desk; the player stays here (Build 012), so several
+## letters can be taken in turn. A letter lying on the desk keeps its row, which says so
+## and cannot be pressed (nothing here leads to the desk).
 
 signal read_requested(book_id: StringName)
 signal take_requested(book_id: StringName)
-signal find_requested(book_id: StringName)
 
 const UNREAD_TEXT := "Unread"
 
 var _letters: Dictionary[StringName, Button] = {}
-var _take_buttons: Dictionary[StringName, Button] = {}
 
 
 func _sheet_style() -> StyleBox:
@@ -32,45 +32,35 @@ func _sheet_style() -> StyleBox:
 func show_inbox(session: GameSession) -> void:
 	_present("Correspondence", "Letters are kept here. Press one to read it, or take it to the desk.")
 	_letters.clear()
-	_take_buttons.clear()
-	var stored := session.stored_resources(BookData.STORAGE_CORRESPONDENCE)
-	var on_desk := session.content.books_in_storage(BookData.STORAGE_CORRESPONDENCE).filter(
-		func(book_id: StringName) -> bool: return session.is_on_desk(book_id))
-	if stored.is_empty():
-		_label(body, "The tray is empty. Letters that arrive are put here." if on_desk.is_empty()
-			else "The tray is empty.", 22, MUTED_INK)
+	var ids := session.content.books_in_storage(BookData.STORAGE_CORRESPONDENCE).filter(
+		func(book_id: StringName) -> bool: return session.is_available(book_id))
+	if ids.is_empty():
+		_label(body, "The tray is empty. Letters that arrive are put here.", 22, MUTED_INK)
+	elif session.stored_resources(BookData.STORAGE_CORRESPONDENCE).is_empty():
+		_label(body, "Every letter kept here is on your desk just now.", 22, MUTED_INK)
 	var first: Control = null
-	for book_id in stored:
+	for book_id: StringName in ids:
 		var row := _row()
 		var letter := _letter_button(row, session, book_id)
+		_shown_order.append(book_id)
+		if session.is_on_desk(book_id):
+			letter.disabled = true
+			letter.focus_mode = Control.FOCUS_NONE
+			letter.accessibility_name = "%s (on the desk)" % session.content.book(book_id).title
+			_on_desk_note(row)
+			continue
 		letter.pressed.connect(read_requested.emit.bind(book_id))
 		var take := _button(row, "Take to desk", "Take %s to the desk" % session.content.book(book_id).title)
+		take.name = "Take_%s" % book_id
 		take.pressed.connect(take_requested.emit.bind(book_id))
 		_take_buttons[book_id] = take
 		if first == null:
 			first = letter
-	if not on_desk.is_empty():
-		_label(body, "On your desk", 22, MUTED_INK)
-		for book_id: StringName in on_desk:
-			var row := _row()
-			var letter := _letter_button(row, session, book_id)
-			letter.accessibility_name = "Find %s on the desk" % session.content.book(book_id).title
-			letter.pressed.connect(find_requested.emit.bind(book_id))
-			var where := _label(row, "On the desk", 19, MUTED_INK)
-			where.autowrap_mode = TextServer.AUTOWRAP_OFF
-			where.custom_minimum_size = Vector2(220, 0)
-			where.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			where.size_flags_horizontal = Control.SIZE_SHRINK_END
-			where.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_focus_default(first)
 
 
 func letter_button(book_id: StringName) -> Button:
 	return _letters.get(book_id) if is_open() else null
-
-
-func take_button(book_id: StringName) -> Button:
-	return _take_buttons.get(book_id) if is_open() else null
 
 
 ## A letter drawn as an envelope: title and sender, and "Unread" until first opened.
@@ -98,10 +88,14 @@ func _letter_button(row: HBoxContainer, session: GameSession, book_id: StringNam
 	var hover := envelope.duplicate() as StyleBoxFlat
 	hover.border_color = Color(0.85, 0.6, 0.15)
 	button.add_theme_stylebox_override("normal", envelope)
+	var away := envelope.duplicate() as StyleBoxFlat
+	away.draw_center = false
+	button.add_theme_stylebox_override("disabled", away)
 	for state: String in ["hover", "pressed", "hover_pressed"]:
 		button.add_theme_stylebox_override(state, hover)
 	for colour: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		button.add_theme_color_override(colour, INK)
+	button.add_theme_color_override("font_disabled_color", MUTED_INK)
 	row.add_child(button)
 	_letters[book_id] = button
 	return button

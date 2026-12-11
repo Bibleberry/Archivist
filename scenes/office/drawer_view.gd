@@ -6,21 +6,20 @@ extends OfficeSheet
 ## marked "New". An empty drawer says so plainly.
 ##
 ## "Read" or "Look closely" opens it in the ordinary reader or inspection (closing
-## comes back to this drawer); "Take to desk" lays it on the desk and returns to the
-## seated view; one on the desk can be found there. "Close the drawer" (or Escape)
-## goes back to the desk's drawers. Like every close-up it only presents and requests.
+## comes back to this drawer); "Take to desk" lays it on the desk and leaves the player
+## here with the drawer open (Build 012). Something from this drawer lying on the desk
+## keeps its row, which says so instead of offering anything (nothing here leads to the
+## desk). "Close the drawer" (or Escape) goes back to the desk's drawers. Like every
+## close-up it only presents and requests.
 
 signal read_requested(book_id: StringName)
 signal inspect_requested(artifact_id: StringName)
 signal take_requested(resource_id: StringName)
-signal find_requested(resource_id: StringName)
 
 const THUMB_SIZE := Vector2(120, 96)
 
 var _drawer_id: StringName
 var _open_buttons: Dictionary[StringName, Button] = {}
-var _take_buttons: Dictionary[StringName, Button] = {}
-var _find_buttons: Dictionary[StringName, Button] = {}
 
 
 func _ready() -> void:
@@ -48,13 +47,20 @@ func show_drawer(session: GameSession, drawer: DeskData.Drawer, style_index: Dic
 	var on_desk := session.drawer_resources_on_desk(drawer.id)
 	_present(drawer.label, "Read or look at what is here, or take it to the desk." if not stored.is_empty() else "")
 	_open_buttons.clear()
-	_take_buttons.clear()
-	_find_buttons.clear()
+	# Everything found in this drawer, in the drawer's order, here or on the desk.
+	var found: Array[StringName] = []
+	for resource_id in session.content.books_in_storage(DeskData.STORAGE) + session.content.artifacts_in_storage(DeskData.STORAGE):
+		if stored.has(resource_id) or on_desk.has(resource_id):
+			found.append(resource_id)
 	if stored.is_empty():
 		_label(body, "The drawer is empty." if on_desk.is_empty() else "Nothing else is in the drawer.", 22, MUTED_INK)
 	var first: Control = null
-	for resource_id in stored:
+	for resource_id in found:
 		var row := _item_row(session, resource_id, style_index)
+		_shown_order.append(resource_id)
+		if on_desk.has(resource_id):
+			_on_desk_note(row, 410.0)
+			continue
 		var book := session.content.book(resource_id)
 		var title := _title_of(session, resource_id)
 		var open := _button(row, "Read" if book else "Look closely", ("Read %s" if book else "Look closely at %s") % title, 200.0)
@@ -67,14 +73,6 @@ func show_drawer(session: GameSession, drawer: DeskData.Drawer, style_index: Dic
 		_take_buttons[resource_id] = take
 		if first == null:
 			first = open
-	if not on_desk.is_empty():
-		_label(body, "On your desk", 22, MUTED_INK)
-		for resource_id in on_desk:
-			var row := _item_row(session, resource_id, style_index)
-			var find := _button(row, "Find on desk", "Find %s on the desk" % _title_of(session, resource_id), 200.0)
-			find.name = "Find_%s" % resource_id
-			find.pressed.connect(find_requested.emit.bind(resource_id))
-			_find_buttons[resource_id] = find
 	_focus_default(first)
 
 
@@ -91,14 +89,6 @@ func drawer_id() -> StringName:
 ## "Read" for a book or letter, "Look closely" for an artifact.
 func open_button(resource_id: StringName) -> Button:
 	return _open_buttons.get(resource_id) if is_open() else null
-
-
-func take_button(resource_id: StringName) -> Button:
-	return _take_buttons.get(resource_id) if is_open() else null
-
-
-func find_button(resource_id: StringName) -> Button:
-	return _find_buttons.get(resource_id) if is_open() else null
 
 
 func _title_of(session: GameSession, resource_id: StringName) -> String:

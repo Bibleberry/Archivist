@@ -21,13 +21,31 @@ extends RefCounted
 ##   of an artifact. Receiving an inquiry records none, and looking is not collecting.
 ##   A resource that arrived later and has never been opened (or inspected) is new
 ##   (unread, for a letter), wherever it lies.
-## - Time passes only by the explicit advance_day() action, one day at a time. It
-##   never depends on, closes or penalizes any inquiry: open inquiries stay open
-##   and nothing expires.
+## - Time passes only by explicit actions, one step at a time. It never depends on,
+##   closes or penalizes any inquiry: open inquiries stay open and nothing expires.
+## - Day and night (Build 013). Each day has two phases (ProgressState.phase). The day
+##   starts in daytime; begin_night(day) turns the same day to night; advance_day(day)
+##   begins the next day in daytime (from night, the ordinary route; from daytime it
+##   passes straight to the next morning, as before Build 013). Neither ever requires
+##   an inquiry to be received, resolved or presented, nor anything to be read. Night
+##   lasts as long as the player likes: no timer ends it. Visitors are received in
+##   daytime only: at night nobody is announced (next_arrival() is &"" and
+##   announce_arrival refuses), a telephoned visitor is expected and comes in the
+##   morning, and arrivals made expected at night wait for the morning in order.
+##   Evening never interrupts a consultation: begin_night refuses while a visitor is
+##   seated. Anyone still waiting at the door when the evening begins is asked to come
+##   back in the morning: they are expected again (first come, first served, in their
+##   order) and knock once more next day, so nobody is lost or doubled and no
+##   deferral or contact changes. Turning to night moves nothing on the desk and
+##   keeps every open view, reading position, comparison and finding.
+##   A predicate may name a phase (Availability.phase); the phase change is a
+##   checkpoint like a day advance, so an event authored for the night is applied when
+##   the night begins (once, as every event).
 ## - A case is eligible when an explicit `unlock_cases` effect named it, or when its
 ##   availability predicate holds. Eligibility is not receipt.
-## - One-shot events are processed at three checkpoints: when the session starts
-##   (fresh or restored), after a day advances, and after a case is resolved.
+## - One-shot events are processed at four checkpoints: when the session starts
+##   (fresh or restored), after a day advances, when the night begins, and after a
+##   case is resolved.
 ##   Processing repeatedly applies the first eligible, unapplied event in manifest
 ##   order until none is left, so an event that enables another is handled the same
 ##   way every time, and it ends because each event applies at most once. Applied
@@ -67,8 +85,14 @@ extends RefCounted
 ##   possible.
 ##   Reading the Bible never collects anything, and with no open inquiry it is free
 ##   reading.
-## - Comparison (Build 009): two panes, each showing an available source (book, letter,
-##   Bible, artifact or map) at a place of its own. What a pane shows is recorded as
+## - Comparison (Build 009; restricted to the desk by the Build 012 acceptance
+##   correction): two panes, each showing a source lying on the desk (a book, letter,
+##   the Bible or an artifact) at a place of its own. Comparison is done at the working
+##   board with what has been taken to the desk; it is not another way into the
+##   archive: nothing in its storage, nothing merely available or read before, and
+##   nothing fixed in the room (the wall map) is offered or accepted. Putting a source
+##   away empties any pane showing it, which then offers the choice again; the other
+##   pane, and every finding, encounter and reading position, stay. What a pane shows is recorded as
 ##   encountered exactly as if it were read alone, but panes never move the ordinary
 ##   reading positions (a book's page, the Bible's verse, an artifact's face and
 ##   frames, a map's inspected pin); a source put in a pane starts where ordinary
@@ -89,9 +113,20 @@ extends RefCounted
 ##   only the facing: no time passes, nothing on the desk moves, and no rule but the
 ##   following depends on it. A storage fixture's close-up (shelf, tray, telephone,
 ##   cabinet) is open only while facing its wall (OfficeRoom.FIXTURE_WALLS), and so is
-##   anything read from it, including a comparison that returns there; everything else
+##   anything read from it; everything else
 ##   is open only in the seated view. Nobody is seated, and nobody turns, while the
 ##   player is away from the chair: a seated visitor keeps the player at the desk.
+## - The working board (Build 012). The desk has two presentations of one arrangement:
+##   the seated view shows the things lying on it in perspective, and the board (facing
+##   OfficeRoom.BOARD, reached only from the chair and leading only back to it) is where
+##   they are arranged, read and inspected. There is one desk record (workspace.desk,
+##   ordered back to front); neither presentation keeps its own. A book, letter or
+##   artifact opened from the desk is open only over the board, and so is the comparison
+##   (opened from the board, or from one of those); the notebook over the chair or the
+##   board. Nobody is seated while the player is at the
+##   board. Taking something to the desk and putting it away change only where it lies:
+##   the facing and the open view stay as they were (moving an object never moves the
+##   player).
 ## - Submitting evaluates that inquiry's own findings with InquiryValidator, and only
 ##   while its visitor is seated. Incorrect or rejected findings change nothing but
 ##   the visitor's presence. Resolution, the selected solution's connections and the
@@ -99,6 +134,8 @@ extends RefCounted
 ##   another inquiry's findings or status.
 
 signal changed
+## Emitted after the phase of the day changed (begin_night, advance_day).
+signal phase_changed(phase: StringName)
 ## Emitted after an effect made more resources available.
 signal availability_changed
 
@@ -122,6 +159,12 @@ class DayChange:
 	var new_arrivals: Array[CaseData] = []
 	## Desk drawers that became accessible because of this advance.
 	var unlocked_drawers: Array[StringName] = []
+	## The phase after the change (ProgressState.PHASE_DAY after a day advance,
+	## PHASE_NIGHT after begin_night).
+	var phase: StringName = ProgressState.PHASE_DAY
+	## Visitors who were waiting at the door when the evening began and were asked to
+	## come back in the morning (begin_night only).
+	var asked_back_in_morning: Array[CaseData] = []
 
 
 class Submission:
@@ -174,6 +217,7 @@ func _init(library: LibraryLoader.Result, saved_progress: ProgressState = null, 
 		_discover(drawer_id)
 	_ensure_selection()
 	_lay_out_starting_desk()
+	_settle_panes()
 
 
 ## True when starting the session changed restored state, so it should be saved.
@@ -263,6 +307,7 @@ func return_to_storage(resource_id: StringName) -> bool:
 	if not is_on_desk(resource_id):
 		return false
 	workspace.desk_entry(resource_id).on_desk = false
+	_settle_panes()
 	changed.emit()
 	return true
 
@@ -300,6 +345,7 @@ func set_desk_layout(entries: Array[WorkspaceState.DeskEntry]) -> bool:
 	if same:
 		return true
 	workspace.desk = layout
+	_settle_panes()
 	changed.emit()
 	return true
 
@@ -563,27 +609,43 @@ func _encounter_pin(map_id: StringName, pin_id: StringName) -> bool:
 
 # --- Comparison ----------------------------------------------------------------------
 
-## Whether a source can be shown in a comparison pane: an available book, letter, the
-## Bible, an artifact or a map. Nothing unavailable is offered or accepted.
+## Whether a source can be shown in a comparison pane: a book, letter, the Bible or an
+## artifact lying on the desk now. Nothing in its storage, nothing merely available or
+## read before, and nothing that cannot lie on the desk (the wall map) is accepted.
 func can_compare(resource_id: StringName) -> bool:
-	return is_available(resource_id) and compare_kind(resource_id, content) != &""
+	return is_on_desk(resource_id) and compare_kind(resource_id, content) != &""
 
 
-## What the comparison offers: every available book and letter (the Bible among
-## them), then photographs and objects, then maps, each in manifest order. Only what
-## the player can already reach; nothing is suggested or left out for an inquiry.
+## What the comparison offers: the books and letters lying on the desk (the Bible among
+## them), then its photographs and objects, each in manifest order. Only what the
+## player has taken to the desk; nothing is suggested or left out for an inquiry.
 func comparable_resources() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for book in content.books:
-		if is_available(book.id):
+		if can_compare(book.id):
 			ids.append(book.id)
 	for artifact in content.artifacts:
-		if is_available(artifact.id):
+		if can_compare(artifact.id):
 			ids.append(artifact.id)
-	for map in content.maps:
-		if is_available(map.id):
-			ids.append(map.id)
 	return ids
+
+
+## Whether "Compare" in a single view may set its source beside another: the view was
+## opened from the desk (so it is open over the board) and its source lies on the desk.
+## Read from its storage, the notebook or the wall, it may not.
+func can_compare_from(kind: StringName, resource_id: StringName, from: StringName) -> bool:
+	return can_compare(resource_id) and comparison_back_problem(kind, resource_id, from, content, progress).is_empty() \
+		and facing_allows(workspace.facing, WorkspaceState.VIEW_COMPARE, WorkspaceState.VIEW_NONE, kind, from) \
+		and view_problem(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_NONE, content, progress).is_empty()
+
+
+## Empties every pane whose source no longer lies on the desk (it was put away): that
+## pane offers the choice of a source again. The other pane keeps its source and place.
+func _settle_panes() -> void:
+	for pane in WorkspaceState.COMPARE_PANES:
+		var source := workspace.compared(pane)
+		if source and not is_on_desk(source.resource_id):
+			workspace.set_compared(pane, null)
 
 
 ## A copy of what a comparison pane shows (0 left, 1 right), or null when it is empty.
@@ -639,7 +701,7 @@ func compare_move(pane: int, at: StringName) -> bool:
 ## centre normalized), apart from the ordinary framing and from the other pane.
 func compare_frame(pane: int, view_id: StringName, zoom: float, center: Vector2) -> bool:
 	var source := workspace.compared(pane)
-	if source == null or source.kind != WorkspaceState.VIEW_ARTIFACT or not is_available(source.resource_id):
+	if source == null or source.kind != WorkspaceState.VIEW_ARTIFACT or not is_on_desk(source.resource_id):
 		return false
 	var artifact := content.artifact(source.resource_id)
 	if artifact.view(view_id) == null or not progress.encountered_evidence.has(view_id):
@@ -654,7 +716,7 @@ func compare_frame(pane: int, view_id: StringName, zoom: float, center: Vector2)
 
 
 func _show_compared(pane: int, source: WorkspaceState.ComparedSource) -> bool:
-	if not compared_problem(source, content, progress, false).is_empty():
+	if not compared_problem(source, content, progress, false).is_empty() or not can_compare(source.resource_id):
 		return false
 	var dirty := false
 	match source.kind:
@@ -736,14 +798,16 @@ static func compared_problem(source: WorkspaceState.ComparedSource, library: Lib
 	return ""
 
 
-## Opens the comparison as the current view. `back_*` is the view it was opened from
-## (a book, artifact or map view, with that view's own origin), or the desk; closing
-## the comparison returns there. Refused while a visitor is seated, or when the view to
-## return to is not possible.
+## Opens the comparison as the current view, at the working board. `back_*` is the view
+## it was opened from (a book, letter or artifact opened from the desk, whose source
+## lies there), or the board itself; closing the comparison returns there. Refused away
+## from the board, while a visitor is seated, or when the view to return to is not a
+## desk view. Nothing is fetched and the player does not move.
 func open_comparison_view(back_kind: StringName = WorkspaceState.VIEW_NONE, back_id: StringName = &"",
 		back_from: StringName = WorkspaceState.VIEW_NONE) -> bool:
 	if not view_problem(WorkspaceState.VIEW_COMPARE, &"", WorkspaceState.VIEW_NONE, content, progress).is_empty() \
 			or not comparison_back_problem(back_kind, back_id, back_from, content, progress).is_empty() \
+			or (back_kind != WorkspaceState.VIEW_NONE and not can_compare(back_id)) \
 			or not facing_allows(workspace.facing, WorkspaceState.VIEW_COMPARE, WorkspaceState.VIEW_NONE, back_kind, back_from):
 		return false
 	var same := workspace.open_view == WorkspaceState.VIEW_COMPARE and workspace.comparison_back_view == back_kind \
@@ -758,14 +822,14 @@ func open_comparison_view(back_kind: StringName = WorkspaceState.VIEW_NONE, back
 	return true
 
 
-## Why the comparison cannot return to this view, or "" when it can: the desk, or a
-## possible book, artifact or map view.
+## Why the comparison cannot return to this view, or "" when it can: the board, or a
+## possible book, letter or artifact view opened from the desk (OfficeRoom.is_desk_comparison).
 static func comparison_back_problem(kind: StringName, id: StringName, from: StringName, library: LibraryLoader.Result,
 		facts: ProgressState) -> String:
 	if kind == WorkspaceState.VIEW_NONE:
 		return "" if id == &"" and from == WorkspaceState.VIEW_NONE else "the desk has no ID or origin"
-	if not kind in [WorkspaceState.VIEW_BOOK, WorkspaceState.VIEW_ARTIFACT, WorkspaceState.VIEW_MAP]:
-		return "the comparison returns to the desk, a book, an artifact or a map"
+	if not OfficeRoom.is_desk_comparison(kind, from):
+		return "the comparison returns to the board, or to a book, letter or artifact opened from the desk"
 	return view_problem(kind, id, from, library, facts)
 
 
@@ -906,6 +970,8 @@ func expected_arrivals() -> Array[StringName]:
 
 ## The next visitor whose arrival the office should present, or &"".
 func next_arrival() -> StringName:
+	if is_night():
+		return &""
 	var expected := expected_arrivals()
 	return expected[0] if not expected.is_empty() else &""
 
@@ -913,7 +979,7 @@ func next_arrival() -> StringName:
 ## The office presented an expected visitor's arrival: they knocked, and now wait at
 ## the door until the player answers. Idempotent: a visitor knocks once per visit.
 func announce_arrival(case_id: StringName) -> bool:
-	if visit_stage(case_id) != VISIT_ARRIVING:
+	if visit_stage(case_id) != VISIT_ARRIVING or is_night():
 		return false
 	progress.visits[case_id] = VISIT_AT_DOOR
 	changed.emit()
@@ -952,7 +1018,8 @@ func seated_case_id() -> StringName:
 func seat_visitor(case_id: StringName) -> bool:
 	if visit_stage(case_id) == VISIT_SEATED:
 		return true
-	if visit_stage(case_id) != VISIT_AT_DOOR or seated_case_id() != &"" or workspace.facing != OfficeRoom.DESK:
+	if visit_stage(case_id) != VISIT_AT_DOOR or seated_case_id() != &"" or workspace.facing != OfficeRoom.DESK \
+			or is_night():
 		return false
 	progress.visits[case_id] = VISIT_SEATED
 	if workspace.open_view == WorkspaceState.VIEW_DOORWAY and workspace.open_view_id == case_id:
@@ -1144,19 +1211,81 @@ func _leave_visitor_view(case_id: StringName) -> void:
 
 # --- Days and events -----------------------------------------------------------------
 
-## Ends the current day. `from_day` is the day the player saw when they chose to
-## advance; if the day has already moved on (a repeated press or duplicate input),
-## nothing happens. Never depends on any inquiry being received or resolved.
+## The phase of the day: ProgressState.PHASE_DAY or PHASE_NIGHT.
+func phase() -> StringName:
+	return progress.phase
+
+
+func is_night() -> bool:
+	return progress.phase == ProgressState.PHASE_NIGHT
+
+
+## Daytime with nothing left to come: nobody expected, at the door or seated. The
+## office may suggest the evening then; it is never required.
+func is_day_quiet() -> bool:
+	return not is_night() and progress.visits.is_empty()
+
+
+## Whether the evening can begin now: in daytime, with no visitor seated across the
+## desk (a consultation is never interrupted). Nothing else is required.
+func can_begin_night() -> bool:
+	return not is_night() and seated_case_id() == &""
+
+
+## Turns `from_day` to night. Refused (ok false, nothing changes) for a stale day, at
+## night already (a repeated press), or with a visitor seated. Anyone at the door is
+## asked back for the morning; the phase change is then a checkpoint (events, newly
+## expected visitors, drawers). Nothing on the desk, no open view and no finding
+## changes.
+func begin_night(from_day: int) -> DayChange:
+	var change := DayChange.new()
+	if from_day != progress.day or not can_begin_night():
+		return change
+	var waiting := _visits_at(VISIT_AT_DOOR)
+	if not waiting.is_empty():
+		# Back to "expected", keeping first come, first served: those who were at the
+		# door came before anyone still only expected.
+		var order: Array[StringName] = waiting.duplicate()
+		for case_id in _visits_at(VISIT_ARRIVING):
+			order.append(case_id)
+		progress.visits.clear()
+		for case_id in order:
+			progress.visits[case_id] = VISIT_ARRIVING
+		for case_id in waiting:
+			_leave_visitor_view(case_id)
+			change.asked_back_in_morning.append(content.inquiry(case_id))
+	progress.phase = ProgressState.PHASE_NIGHT
+	change.ok = true
+	change.day = progress.day
+	change.phase = progress.phase
+	change.events = _process_events()
+	change.new_arrivals = _expect_eligible_visitors()
+	change.unlocked_drawers = _unlock_drawers()
+	phase_changed.emit(progress.phase)
+	changed.emit()
+	return change
+
+
+## Begins the next day, in daytime. `from_day` is the day the player saw when they
+## chose to; if the day has already moved on (a repeated press or duplicate input),
+## nothing happens. Never depends on any inquiry being received or resolved. From
+## night this is the ordinary morning; from daytime it skips the night (kept for
+## compatibility; the office goes through the evening).
 func advance_day(from_day: int) -> DayChange:
 	var change := DayChange.new()
 	if from_day != progress.day:
 		return change
+	var was_night := is_night()
 	progress.day += 1
+	progress.phase = ProgressState.PHASE_DAY
 	change.ok = true
 	change.day = progress.day
+	change.phase = progress.phase
 	change.events = _process_events()
 	change.new_arrivals = _expect_eligible_visitors()
 	change.unlocked_drawers = _unlock_drawers()
+	if was_night:
+		phase_changed.emit(progress.phase)
 	changed.emit()
 	return change
 
@@ -1413,13 +1542,18 @@ func set_open_view(kind: StringName, resource_id: StringName = &"", from: String
 	return true
 
 
-## Turns to face the desk (OfficeRoom.DESK, the seated view) or a wall. Only the facing
-## changes. Refused for an unknown facing, while a visitor is seated, and when the view
-## that is open could not stay open from there (only with nothing open can the player
-## turn anywhere). Turning to the current facing changes nothing.
+## Turns to face the desk (OfficeRoom.DESK, the seated view) or a wall, or looks down at
+## the working board (OfficeRoom.BOARD). Only the facing changes. Refused for an unknown
+## facing, while a visitor is seated, when the view that is open could not stay open
+## from there (only with nothing open can the player turn anywhere), and between the
+## board and a wall (the board is reached from the chair and leads back to it). Turning
+## to the current facing changes nothing.
 func turn_to(facing: StringName) -> bool:
 	if not facing_allows(facing, workspace.open_view, workspace.open_view_from, workspace.comparison_back_view,
 			workspace.comparison_back_from):
+		return false
+	var via_chair := workspace.facing == OfficeRoom.DESK or facing == OfficeRoom.DESK
+	if not via_chair and (workspace.facing == OfficeRoom.BOARD or facing == OfficeRoom.BOARD):
 		return false
 	if workspace.facing == facing:
 		return true

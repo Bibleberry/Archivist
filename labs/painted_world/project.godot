@@ -1,0 +1,26 @@
+; Production Laboratory 001 — The Painted World. A standalone Godot project, separate
+; from the game at the repository root (labs/.gdignore keeps the game from importing it).
+
+config_version=5
+
+[application]
+
+config/name="Archivist Lab 001 - The Painted World"
+run/main_scene="res://lab/lab_main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=1000
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

@@ -1,0 +1,636 @@
+{
+  "format": "archivist_story_studio",
+  "version": 1,
+  "campaign": {
+    "title": "A Miniature Campaign (synthetic demonstration)",
+    "slug": "miniature",
+    "library_id": "library_studio_miniature",
+    "content_version": "studio-miniature-1",
+    "horizon_days": 6,
+    "include_bible": true,
+    "notes": "Every person, place and line in this workspace is invented for the Story Studio demonstration. It is not the story."
+  },
+  "records": [
+    {
+      "kind": "chapter",
+      "id": "chapter_studio_first_days",
+      "notes": "Synthetic demonstration chapter. Chapters are provisional (Build 015).",
+      "data": {
+        "label": "Chapter One: the first days (placeholder)",
+        "summary": "A placeholder chapter for the Story Studio demonstration. It stands for nothing in the story.",
+        "entrance": {},
+        "exit": {
+          "min_day": 3
+        }
+      }
+    },
+    {
+      "kind": "chapter",
+      "id": "chapter_studio_later_days",
+      "notes": "Synthetic demonstration chapter.",
+      "data": {
+        "label": "Chapter Two: later days (placeholder)",
+        "summary": "A second placeholder chapter. The inquiry opened in chapter one stays open across the boundary.",
+        "entrance": {
+          "min_day": 3
+        }
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_studio_almanac_post",
+      "chapter": "chapter_studio_first_days",
+      "notes": "Independent scheduled post: day 2, whatever the inquiries do.",
+      "data": {
+        "availability": {
+          "min_day": 2
+        },
+        "effects": {
+          "unlock_items": [
+            "book_studio_almanac_slip"
+          ],
+          "set_flags": {
+            "studio_demo_almanac_arrived": true
+          }
+        },
+        "arrival_notice": "The morning post brought a printed slip from the almanac office.",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "post"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_studio_ferryman_note",
+      "chapter": "chapter_studio_first_days",
+      "notes": "Night-time occurrence. Its note is the alternative evidence path for the late crate.",
+      "data": {
+        "availability": {
+          "min_day": 2,
+          "phase": "night"
+        },
+        "effects": {
+          "unlock_items": [
+            "book_studio_ferryman_note"
+          ],
+          "set_flags": {
+            "studio_demo_ferryman_wrote": true
+          }
+        },
+        "arrival_notice": "Late in the evening a folded note is pushed under the door.",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "night"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_studio_ledger_post",
+      "chapter": "chapter_studio_later_days",
+      "notes": "Scheduled for day 3; the inquiry it helps has been open since day 1.",
+      "data": {
+        "availability": {
+          "min_day": 3
+        },
+        "effects": {
+          "unlock_items": [
+            "book_studio_harbour_ledger"
+          ],
+          "set_flags": {
+            "studio_demo_ledger_arrived": true
+          }
+        },
+        "arrival_notice": "The morning post brought a long envelope from the harbour office.",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "post"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_studio_thanks",
+      "chapter": "chapter_studio_later_days",
+      "notes": "Conditional: only after the late crate is answered, on whatever day that is.",
+      "data": {
+        "availability": {
+          "required_resolved_cases": [
+            "case_studio_late_crate"
+          ]
+        },
+        "effects": {
+          "unlock_items": [
+            "book_studio_thank_you_card"
+          ],
+          "set_flags": {
+            "studio_demo_thanks_sent": true
+          }
+        },
+        "arrival_notice": "A small card has come by hand.",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "conditional"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_studio_harbour_recollection",
+      "chapter": "chapter_studio_later_days",
+      "notes": "Requests the illustrated interlude at night. Pending: the office has no interlude host yet.",
+      "presentation": "interlude",
+      "interlude": "interlude_studio_harbour_recollection",
+      "data": {
+        "availability": {
+          "min_day": 3,
+          "phase": "night"
+        },
+        "effects": {
+          "set_flags": {
+            "studio_demo_recollection_requested": true
+          }
+        },
+        "arrival_notice": "",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "interlude"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_studio_reminder",
+      "chapter": "chapter_studio_later_days",
+      "notes": "Relative delay (provisional adapter): one day after the card, not on a fixed date.",
+      "data": {
+        "availability": {
+          "after_occurrence": {
+            "id": "event_studio_thanks",
+            "days": 1
+          }
+        },
+        "effects": {
+          "set_flags": {
+            "studio_demo_reminder_due": true
+          }
+        },
+        "arrival_notice": "A day after the card, a reminder is pinned to the door.",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "provisional"
+        ]
+      }
+    },
+    {
+      "kind": "case",
+      "id": "case_studio_late_crate",
+      "chapter": "chapter_studio_first_days",
+      "notes": "Open investigation spanning days: offered on day 1; one evidence path arrives at night on day 2, the other by post on day 3 (chapter two). Synthetic mechanics only.",
+      "data": {
+        "title": "The Late Crate (synthetic)",
+        "visitor_id": "char_studio_ada_fenwick",
+        "delivery_method": "visitor",
+        "availability": {},
+        "task_summary": "On which day did the crate really come across the lake, and where was it landed?",
+        "opening_dialogue": "Good morning. I keep the books at the harbour office, and one entry will not balance.\n\nA crate is marked as landed on the ninth, but the carter swears he collected it on the seventh. Could you find out when it really came across, and where it was put ashore?",
+        "doorway_dialogue": "Good morning. Is this the professor's room? I have a small puzzle from the harbour office, if anyone has time for it.",
+        "waiting_dialogue": "I came as soon as I could. Show me what you have found and where it was landed, and we shall see whether my books balance.",
+        "validation": {
+          "type": "evidence_and_location",
+          "solutions": [
+            {
+              "required_evidence": [
+                "page_studio_ledger_entry"
+              ],
+              "location": {
+                "map_id": "map_demo_valley",
+                "pin_id": "loc_demo_lake_harbour"
+              },
+              "establish_connections": [
+                "connection_studio_crate_landed_early"
+              ]
+            },
+            {
+              "required_evidence": [
+                "page_studio_ferryman_crossing",
+                "page_demo_survey_lake"
+              ],
+              "location": {
+                "map_id": "map_demo_valley",
+                "pin_id": "loc_demo_lake_harbour"
+              },
+              "establish_connections": [
+                "connection_studio_crate_landed_early"
+              ]
+            }
+          ]
+        },
+        "hints": [
+          {
+            "tier": 1,
+            "text": "Someone who works the water at night may have written down what crossed."
+          },
+          {
+            "tier": 2,
+            "text": "The harbour office's own ledger is due by post in a day or two."
+          }
+        ],
+        "on_success": {
+          "dialogue": "Then the ninth is only the day it was written up. Thank you: my books balance after all.",
+          "set_flags": {
+            "studio_demo_crate_answered": true
+          }
+        },
+        "on_failure": {
+          "dialogue": "I am not sure that settles it. Perhaps there is another record somewhere."
+        },
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo"
+        ]
+      }
+    },
+    {
+      "kind": "case",
+      "id": "case_studio_second_question",
+      "chapter": "chapter_studio_later_days",
+      "notes": "Conditional inquiry: offered only after the late crate is resolved.",
+      "data": {
+        "title": "A Second Question (synthetic)",
+        "visitor_id": "char_studio_tobias_reed",
+        "delivery_method": "visitor",
+        "availability": {
+          "required_resolved_cases": [
+            "case_studio_late_crate"
+          ]
+        },
+        "task_summary": "Who sent the card of thanks?",
+        "opening_dialogue": "Forgive me for calling unannounced. A card came to the harbour office for you, and the clerk wondered who it could be from. Would you find out?",
+        "validation": {
+          "type": "identification",
+          "solutions": [
+            {
+              "required_evidence": [
+                "page_studio_thanks_card_signature"
+              ]
+            }
+          ]
+        },
+        "on_success": {
+          "dialogue": "Of course. Then I owe the clerk a shilling."
+        },
+        "on_failure": {
+          "dialogue": "Hm. I am not sure that is it."
+        },
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo"
+        ]
+      }
+    },
+    {
+      "kind": "conversation",
+      "id": "occurrence_studio_reed_call",
+      "chapter": "chapter_studio_first_days",
+      "notes": "Incoming telephone call while the inquiry is open. Pending: Build 019.",
+      "data": {
+        "mode": "telephone",
+        "title": "A call from the harbour (placeholder)",
+        "character": "char_studio_tobias_reed",
+        "condition": {
+          "min_day": 2,
+          "phase": "day",
+          "required_open_cases": [
+            "case_studio_late_crate"
+          ]
+        },
+        "optional": true,
+        "beats": [
+          {
+            "speaker": "",
+            "text": "The telephone rings. A man's voice, a little out of breath."
+          },
+          {
+            "speaker": "Tobias Reed",
+            "text": "Is this the professor's room? The harbour clerk asked me to say the ledger will be posted tomorrow."
+          }
+        ],
+        "missed_text": "The telephone rang and stopped before anyone answered.",
+        "effects": {
+          "set_flags": {
+            "studio_demo_reed_called": true
+          }
+        }
+      }
+    },
+    {
+      "kind": "conversation",
+      "id": "occurrence_studio_quay_meeting",
+      "chapter": "chapter_studio_later_days",
+      "notes": "Location trigger (provisional): only if the player goes to the harbour. Pending: Builds 016 and 025.",
+      "data": {
+        "mode": "encounter",
+        "title": "Someone at the quay (placeholder)",
+        "character": "char_studio_ada_fenwick",
+        "condition": {
+          "in_chapter": "chapter_studio_later_days",
+          "at_place": "loc_demo_lake_harbour"
+        },
+        "optional": true,
+        "beats": [
+          {
+            "speaker": "",
+            "text": "At the quay, the clerk from the harbour office is counting crates."
+          },
+          {
+            "speaker": "Ada Fenwick",
+            "text": "Oh, it is you. They land everything at this end, you know. Always have."
+          }
+        ],
+        "effects": {
+          "set_flags": {
+            "studio_demo_met_at_quay": true
+          }
+        }
+      }
+    },
+    {
+      "kind": "character",
+      "id": "char_studio_ada_fenwick",
+      "data": {
+        "name": "Ada Fenwick",
+        "role": "Clerk at the harbour office (placeholder)",
+        "portraits": {
+          "neutral": null
+        },
+        "appearance": {
+          "skin": "#e8c4a0",
+          "hair": "#4a3426",
+          "hair_style": "bun",
+          "headwear": "none",
+          "coat": "#3f5a6e",
+          "collar": "#f2ece0",
+          "spectacles": true,
+          "build": "slight"
+        },
+        "bio": "An invented clerk for the Story Studio demonstration.",
+        "contact": {
+          "via": "The harbour office (placeholder)",
+          "number": "Harbour 0 (fictional)",
+          "instructions": "Telephone the office and leave word for Miss Fenwick; she will come up after the office closes."
+        },
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        }
+      }
+    },
+    {
+      "kind": "character",
+      "id": "char_studio_tobias_reed",
+      "data": {
+        "name": "Tobias Reed",
+        "role": "Carter on the lake road (placeholder)",
+        "portraits": {
+          "neutral": null
+        },
+        "appearance": {
+          "skin": "#d9a878",
+          "hair": "#2b2b2b",
+          "hair_style": "short",
+          "headwear": "flat_cap",
+          "hat": "#5a4a3a",
+          "coat": "#6a4f35",
+          "facial_hair": "moustache",
+          "build": "broad"
+        },
+        "bio": "An invented carter for the Story Studio demonstration.",
+        "contact": {
+          "via": "The carters' yard by the lake road (placeholder)",
+          "instructions": "Leave word at the yard; he calls in on his rounds."
+        },
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        }
+      }
+    },
+    {
+      "kind": "letter",
+      "id": "book_studio_almanac_slip",
+      "data": {
+        "type": "letter",
+        "title": "A Printed Slip (placeholder)",
+        "author": "The almanac office (placeholder)",
+        "year_published": null,
+        "storage": "correspondence",
+        "unlocked_by_default": false,
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "correspondence"
+        ],
+        "pages": [
+          {
+            "id": "page_studio_almanac_tides",
+            "page_number": 1,
+            "heading": "Tides for the Month",
+            "body": "High water at the lake mouth, as printed for the month. (Placeholder text for the Story Studio demonstration; it belongs to no inquiry.)",
+            "illustration": null,
+            "linked_scripture": []
+          }
+        ]
+      }
+    },
+    {
+      "kind": "letter",
+      "id": "book_studio_ferryman_note",
+      "notes": "Alternative evidence path for the late crate.",
+      "data": {
+        "type": "letter",
+        "title": "A Folded Note (placeholder)",
+        "author": "The night ferryman (placeholder)",
+        "year_published": null,
+        "storage": "correspondence",
+        "unlocked_by_default": false,
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "correspondence"
+        ],
+        "pages": [
+          {
+            "id": "page_studio_ferryman_crossing",
+            "page_number": 1,
+            "heading": "What Crossed After Dark",
+            "body": "To whoever keeps the lamp lit,\n\nOne crate came over on the seventh, late, and was put ashore at the harbour steps. Nobody was there to sign for it.\n\n(Placeholder correspondence for the Story Studio demonstration.)",
+            "illustration": null,
+            "linked_scripture": []
+          }
+        ]
+      }
+    },
+    {
+      "kind": "letter",
+      "id": "book_studio_harbour_ledger",
+      "data": {
+        "type": "letter",
+        "title": "Extract from the Harbour Ledger (placeholder)",
+        "author": "The harbour office (placeholder)",
+        "year_published": null,
+        "storage": "correspondence",
+        "unlocked_by_default": false,
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "correspondence"
+        ],
+        "pages": [
+          {
+            "id": "page_studio_ledger_entry",
+            "page_number": 1,
+            "heading": "Entries for the Week",
+            "body": "7th: one crate, landed at the harbour, unsigned.\n9th: the same crate entered in the book.\n\n(Placeholder extract for the Story Studio demonstration.)",
+            "illustration": null,
+            "linked_scripture": []
+          },
+          {
+            "id": "page_studio_ledger_margin",
+            "page_number": 2,
+            "heading": "A Note in the Margin",
+            "body": "\"Entered late; the clerk was away.\" (Placeholder.)",
+            "illustration": null,
+            "linked_scripture": []
+          }
+        ]
+      }
+    },
+    {
+      "kind": "letter",
+      "id": "book_studio_thank_you_card",
+      "data": {
+        "type": "letter",
+        "title": "A Card of Thanks (placeholder)",
+        "author": "Unsigned (placeholder)",
+        "year_published": null,
+        "storage": "correspondence",
+        "unlocked_by_default": false,
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_demo",
+          "correspondence"
+        ],
+        "pages": [
+          {
+            "id": "page_studio_thanks_card_front",
+            "page_number": 1,
+            "heading": "Thank You",
+            "body": "With thanks for your help with the harbour books.",
+            "illustration": null,
+            "linked_scripture": []
+          },
+          {
+            "id": "page_studio_thanks_card_signature",
+            "page_number": 2,
+            "heading": "On the Back",
+            "body": "Initialled \"A. F.\" in pencil. (Placeholder.)",
+            "illustration": null,
+            "linked_scripture": []
+          }
+        ]
+      }
+    },
+    {
+      "kind": "interlude",
+      "id": "interlude_studio_harbour_recollection",
+      "chapter": "chapter_studio_later_days",
+      "data": {
+        "title": "A harbour at first light (Story Studio demonstration)",
+        "allow_back": true,
+        "allow_skip": false,
+        "repeatable": true,
+        "end": {
+          "label": "Return to the desk"
+        },
+        "beats": [
+          {
+            "id": "harbour",
+            "image": "res://assets/interludes/harbour_morning.png",
+            "transition": "fade",
+            "caption": "A harbour at first light.",
+            "text": "The water was flat and grey, and the first boats were already out. (Placeholder text.)"
+          },
+          {
+            "id": "letter",
+            "image": "res://assets/interludes/sealed_letter.png",
+            "fit": "cover",
+            "focus": [
+              0.5,
+              0.45
+            ],
+            "speaker": "A remembered voice",
+            "text": "\"Write it down when it happens, not when you get round to it.\" (Placeholder.)"
+          },
+          {
+            "id": "afterwards",
+            "layout": "text",
+            "tone": "night",
+            "text": "A placeholder page of text alone, to show a text beat.\n\nBlank lines make paragraphs."
+          }
+        ],
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo",
+          "notes": "Pictures are the Build 018 placeholders (assets/interludes/README.md)."
+        },
+        "tags": [
+          "studio_demo"
+        ]
+      }
+    }
+  ]
+}

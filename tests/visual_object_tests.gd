@@ -415,6 +415,7 @@ func _test_save_version6() -> void:
 	session.record_face_viewed(TOKEN, T_BACK)
 	session.record_face_viewed(PHOTO, P_FRONT)
 	session.collect_evidence(MABEL, T_FRONT)
+	session.turn_to(OfficeRoom.BOARD)
 	session.set_open_view(WorkspaceState.VIEW_ARTIFACT, TOKEN, WorkspaceState.VIEW_NONE)
 	var encoded := SaveCodec.encode(session)
 	var workspace: Dictionary = encoded["workspace"]
@@ -611,12 +612,16 @@ func _test_cabinet_inspection_with_mouse(window_size: Vector2i) -> void:
 	await t.click_visible(sheet.take_button(PHOTO))
 	await t._frames(1)
 	var object := office.artifact_object_for(PHOTO)
-	t._check(not sheet.is_open() and object.visible and t._inside(object.get_global_rect(), office.workspace.get_global_rect())
+	t._check(sheet.is_open() and office.facing() == OfficeRoom.RIGHT and office.session.is_on_desk(PHOTO) and sheet.take_button(PHOTO) == null
 		and object.picture() != null and object.picture().get_width() <= 400,
-		"Take to desk lays it on the desk, shown by its small picture, at %s" % window_size)
+		"Take to desk lays it on the desk, shown by its small picture, leaving the player at the cabinet, at %s" % window_size)
+	await t.click_visible(sheet.close_button())
+	await t.open_board(office, PHOTO)
+	t._check(object.visible and t._inside(object.get_global_rect(), office.workspace.get_global_rect()) and object.has_focus(),
+		"pressed in the seated view, it is in focus on the board at %s" % window_size)
 	await t.click_visible(object.put_away_button())
-	t._check(not object.visible and not office.session.is_on_desk(PHOTO) and office.turn_right_button.has_focus() and cabinet.item_count == 1
-		and office.is_at_desk(), "Put away returns it to the cabinet; focus goes to the way to its wall at %s" % window_size)
+	t._check(not object.visible and not office.session.is_on_desk(PHOTO) and cabinet.item_count == 1
+		and office.is_at_board(), "Put away returns it to the cabinet and leaves the player at the board at %s" % window_size)
 	await t._free(office)
 
 
@@ -626,9 +631,15 @@ func _test_desk_object_with_touch(window_size: Vector2i) -> void:
 	var office: HistorianOffice = await t._new_office(t.save_slot("visual_touch_%d" % window_size.x))
 	t.root.size = window_size
 	await t._frames(3)
-	office.retrieve_book(PHOTO)
+	await t.lay_on_desk(office, [PHOTO])
+	# A finger's tap on the seated view's desk opens the board.
+	var outline := office.desk_surface.outline_of(PHOTO)
+	var drawn: Vector2 = t._to_window(office.desk_surface.get_global_transform() * ((outline[0] + outline[2]) / 2.0))
+	t._touch(drawn, true)
+	t._touch(drawn, false)
 	await t._frames(2)
 	var object := office.artifact_object_for(PHOTO)
+	t._check(office.is_at_board() and object.has_focus(), "a finger's tap on the photograph as seen from the chair opens the board, at it, at %s" % window_size)
 	var at: Vector2 = t._to_window(t._centre(object))
 	t._touch(at, true)
 	t._touch(at, false)
@@ -680,7 +691,7 @@ func _test_desk_object_with_touch(window_size: Vector2i) -> void:
 	t._touch(back, true)
 	t._touch(back, false)
 	await t._frames(1)
-	t._check(not view.is_open() and office.is_at_desk() and object.has_focus(), "Back to desk returns to the desk, focus on the photograph, at %s" % window_size)
+	t._check(not view.is_open() and office.is_at_board() and object.has_focus(), "Back to desk returns to the board, focus on the photograph, at %s" % window_size)
 	# Move, then a tap on the desk: the alternative to dragging.
 	var move: Vector2 = t._to_window(t._centre(object.move_button()))
 	t._touch(move, true)
@@ -721,6 +732,7 @@ func _test_reader_illustration(window_size: Vector2i) -> void:
 	t.root.size = window_size
 	await t._frames(3)
 	await t.take_out(office, MARKS)
+	await t.open_board(office)
 	t._click(t._to_window(t._centre(office.book_object_for(MARKS))))
 	await t._frames(2)
 	var reader := office.reader
@@ -757,6 +769,7 @@ func _test_modal_isolation_and_arrivals() -> void:
 	office.session.advance_day(1)
 	office._render_room()
 	t._check(office.session.expected_arrivals() == [EDITH, HENRY], "two visitors are expected")
+	office.open_board()
 	office.open_artifact(PHOTO)
 	await t._frames(1)
 	t._check(office.is_modal_open() and not office.is_at_desk(), "an inspection is modal")
@@ -766,7 +779,7 @@ func _test_modal_isolation_and_arrivals() -> void:
 	t._click(t._centre(office.turn_left_button))
 	t._click(t._centre(office.turn_right_button))
 	await t._frames(1)
-	t._check(office.facing() == OfficeRoom.DESK and not office.cabinet_view.is_open() and office.inspection_view.is_open(),
+	t._check(office.facing() == OfficeRoom.BOARD and not office.cabinet_view.is_open() and office.inspection_view.is_open(),
 		"the ways to turn beneath do not respond")
 	t._check(not office.open_cabinet() and not office.open_artifact(PHOTO) and not office.open_book(MARKS), "nothing else opens over it")
 	office.inspection_view.close()
@@ -802,6 +815,7 @@ func _test_restart_restores_inspection() -> void:
 	office.cabinet_view.close()
 	await t._frames(1)
 	t._check(office.facing() == OfficeRoom.RIGHT and office.return_to_chair(), "the cabinet closes onto the right wall; back to the chair")
+	office.open_board()
 	office.open_artifact(PHOTO)
 	t._check(office.inspection_view.current_view_id() == P_BACK, "opened again later, it shows the face last looked at")
 	await t._free(office)
@@ -817,6 +831,7 @@ func _test_inspection_settle_race() -> void:
 			await _settle_race(gesture, then)
 	# Buttons, taps and keys settle at once: nothing is left pending to race.
 	var office: HistorianOffice = await t._new_office(t.save_slot("visual_settle_button"))
+	office.open_board()
 	office.open_artifact(PHOTO)
 	await t._frames(2)
 	var view := office.inspection_view
@@ -834,6 +849,7 @@ func _test_inspection_settle_race() -> void:
 func _settle_race(gesture: String, then: String) -> void:
 	var slot: String = t.save_slot("visual_settle_%s_%s" % [gesture, then])
 	var office: HistorianOffice = await t._new_office(slot)
+	office.open_board()
 	office.open_artifact(PHOTO)
 	await t._frames(2)
 	var view := office.inspection_view
@@ -879,6 +895,7 @@ func _settle_race(gesture: String, then: String) -> void:
 			view = office.inspection_view
 			canvas = view.canvas()
 	if then == "reopen":
+		office.open_board()
 		office.open_artifact(PHOTO)
 		t._check(view.current_view_id() == P_FRONT and _near(WorkspaceState.ViewFrame.new(canvas.zoom, canvas.center), framed),
 			"%s: it reopens as the player left it" % what)
@@ -902,6 +919,7 @@ func _settle_race(gesture: String, then: String) -> void:
 		_:
 			view.close()
 			await t._frames(1)
+			office.open_board()
 			office.open_artifact(PHOTO)
 			t._check(_near(WorkspaceState.ViewFrame.new(canvas.zoom, canvas.center), framed), "%s: opened later, the same detail" % what)
 	await t._free(office)
@@ -981,14 +999,15 @@ func _test_demo_inquiry_in_office() -> void:
 	await t._frames(1)
 	await t.back_to_chair(office)
 	# A rival answer first: the family story.
+	office.open_board()
 	office.open_book(MARKS)
 	office.reader.next_page()
 	await t._frames(1)
 	await t.click_visible(office.reader.get_node("%CollectButton"))
 	office.reader.close()
 	t._check(session.findings(MABEL).evidence == [T_FRONT, PG_CARRIERS], "the carriers' page is added too")
-	# The notebook shows the face with its picture; "Look again" reopens it there.
-	t._click(t._centre(office.notebook_button))
+	# The notebook (from the board's header) shows the face with its picture; "Look again" reopens it there.
+	t._click(t._centre(office.board.notebook_button()))
 	await t._frames(2)
 	var summary := office.notebook.summary_for(MABEL)
 	t._check(summary != null and summary.displayed_text().contains("Wooden token: Front") and summary.look_button(T_FRONT) != null
@@ -1017,6 +1036,7 @@ func _test_demo_inquiry_in_office() -> void:
 	await t._frames(2)
 	await t.click_visible(office.notebook.summary_for(MABEL).remove_button(PG_CARRIERS))
 	office.notebook.close()
+	office.open_board()
 	office.open_book(MARKS)
 	for i in 6:
 		if office.reader.current_page().id == PG_MILL:

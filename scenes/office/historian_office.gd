@@ -221,6 +221,16 @@ var drawer_view: DrawerView
 var _walls: Dictionary[StringName, WallView] = {}
 var _shown_facing: StringName = OfficeRoom.DESK
 var _turn: Tween
+## Build 019 — The Ringing Telephone: prototype call lifecycle, ring banner & call view.
+var telephone_host: TelephoneHost
+var telephone_ring_banner: TelephoneRingBanner
+var telephone_call_view: TelephoneCallView
+var _ring_player: AudioStreamPlayer
+var _click_player: AudioStreamPlayer
+var _call_return_context: Dictionary = {}
+var _telephone_demo_bar: PanelContainer
+var _telephone_demo_status: Label
+var _telephone_demo_save_path := "user://telephone_demo_state.json"
 
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var board: WorkingBoard = %WorkingBoard
@@ -301,6 +311,7 @@ func _ready() -> void:
 	inbox_view.take_requested.connect(retrieve_book)
 	inbox_view.closed.connect(_on_close_up_closed.bind(correspondence_tray))
 	telephone_view.return_requested.connect(_on_return_requested)
+	telephone_view.outgoing_call_requested.connect(start_outgoing_telephone_call)
 	telephone_view.closed.connect(_on_close_up_closed.bind(telephone))
 	cabinet_view.inspect_requested.connect(open_artifact.bind(VIEW_CABINET))
 	cabinet_view.take_requested.connect(retrieve_book)
@@ -410,13 +421,18 @@ func _ready() -> void:
 	add_child(_knock_player)
 	_setup_preferences()
 
+	_setup_telephone_prototype()
+
 	_library = _load_library()
 	var clean_start := _start_session(_library)
 	_populate(_library)
+	_load_telephone_calls()
 	_render_room()
 	_show_facing(session.workspace.facing)
 	_set_office_interactive(true)
 	_start_arrivals()
+	if OS.get_cmdline_user_args().has("--telephone-demo"):
+		enable_telephone_demo()
 	if not _library.is_ok():
 		_show_diagnostics(_library.errors)
 	elif _pending_notice.is_valid():
@@ -535,7 +551,8 @@ func is_modal_open() -> bool:
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
 		or cabinet_view.is_open() or inspection_view.is_open() or comparison_view.is_open() \
 		or drawers_view.is_open() or drawer_view.is_open() \
-		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible \
+		or doorway_view.is_open() or (telephone_call_view != null and telephone_call_view.is_open()) \
+		or is_transitioning() or _diagnostics.visible or _save_notice.visible \
 		or (options_screen != null and options_screen.is_open())
 
 
@@ -1047,12 +1064,14 @@ func open_artifact(artifact_id: StringName, from: StringName = VIEW_NONE, view_i
 	return true
 
 
-## Opens the telephone's directory, facing the wall it stands against.
+## Opens the telephone's directory, facing the wall it stands against, or answers a ringing call.
 func open_telephone() -> bool:
+	if telephone_host != null and telephone_host.is_ringing() and not is_modal_open() and not _is_telephone_blocked():
+		return answer_telephone_call()
 	if not _can_open(WorkspaceState.VIEW_TELEPHONE):
 		return false
 	_set_office_interactive(false)
-	telephone_view.show_directory(session)
+	telephone_view.show_directory(session, "", telephone_host)
 	_label_way_back(telephone_view)
 	session.set_open_view(WorkspaceState.VIEW_TELEPHONE)
 	return true
@@ -2601,6 +2620,8 @@ func _set_office_interactive(enabled: bool) -> void:
 	board.set_covered(not (enabled and facing() == OfficeRoom.BOARD))
 	for wall: StringName in _walls:
 		_walls[wall].set_covered(not (enabled and wall == facing()))
+	if enabled and telephone_host != null:
+		flush_deferred_telephone()
 
 
 func _show_diagnostics(errors: PackedStringArray) -> void:
@@ -2661,3 +2682,326 @@ static func _command_line_value(prefix: String, fallback: String) -> String:
 		if argument.begins_with(prefix):
 			return argument.trim_prefix(prefix)
 	return fallback
+
+
+# --- Build 019: The Ringing Telephone -----------------------------------------
+
+func _setup_telephone_prototype() -> void:
+	telephone_host = TelephoneHost.new()
+	telephone_host.ringing_started.connect(_on_telephone_ringing_started)
+	telephone_host.call_answered.connect(_on_telephone_call_answered)
+	telephone_host.beat_changed.connect(_on_telephone_beat_changed)
+	telephone_host.call_ended.connect(_on_telephone_call_ended)
+	telephone_host.call_missed.connect(_on_telephone_call_missed)
+	telephone_host.appointment_requested.connect(_on_telephone_appointment_requested)
+	telephone_host.state_changed.connect(_sync_telephone_presentation)
+
+	_ring_player = AudioStreamPlayer.new()
+	_ring_player.name = "TelephoneRingSound"
+	_ring_player.stream = TelephoneRingSound.ring_stream()
+	_ring_player.volume_db = -6.0
+	add_child(_ring_player)
+
+	_click_player = AudioStreamPlayer.new()
+	_click_player.name = "TelephoneClickSound"
+	_click_player.stream = TelephoneRingSound.click_stream()
+	_click_player.volume_db = -6.0
+	add_child(_click_player)
+
+	telephone_ring_banner = TelephoneRingBanner.new()
+	telephone_ring_banner.answer_pressed.connect(answer_telephone_call)
+	telephone_ring_banner.decline_pressed.connect(decline_telephone_call)
+	telephone_ring_banner.mute_toggled.connect(telephone_host.set_audio_muted)
+	add_child(telephone_ring_banner)
+
+	telephone_call_view = TelephoneCallView.new()
+	telephone_call_view.continue_pressed.connect(func() -> void: telephone_host.advance_beat())
+	telephone_call_view.choice_selected.connect(func(cid: StringName) -> void: telephone_host.advance_beat(cid))
+	telephone_call_view.hang_up_pressed.connect(_on_telephone_hang_up)
+	telephone_call_view.text_scale_requested.connect(telephone_host.adjust_text_scale)
+	telephone_call_view.mute_toggled.connect(telephone_host.set_audio_muted)
+	add_child(telephone_call_view)
+
+
+func _load_telephone_calls() -> void:
+	if telephone_host == null:
+		return
+	var lib := _library if (_library != null and not _library.characters.is_empty()) else null
+	var errs := telephone_host.load_catalog("res://content/calls", lib)
+	for err in errs:
+		push_error("Telephone call load: " + err)
+
+
+func _is_telephone_blocked() -> bool:
+	return visitor_view.is_open() or doorway_view.is_open() or is_transitioning() \
+		or _diagnostics.visible or _save_notice.visible or (session != null and session.seated_case_id() != &"")
+
+
+func offer_telephone_call(call_id: StringName) -> StringName:
+	if telephone_host == null:
+		return &"invalid"
+	return telephone_host.offer_incoming_call(call_id, _is_telephone_blocked())
+
+
+func flush_deferred_telephone() -> bool:
+	if telephone_host == null:
+		return false
+	return telephone_host.flush_deferred(_is_telephone_blocked())
+
+
+func answer_telephone_call() -> bool:
+	if telephone_host == null or _is_telephone_blocked():
+		return false
+	if not telephone_host.is_ringing():
+		return false
+	_capture_and_suspend_for_call()
+	if not telephone_host.answer_call():
+		_restore_call_return_context()
+		return false
+	if not telephone_host.audio_muted and _click_player.is_inside_tree():
+		_click_player.play()
+	return true
+
+
+func decline_telephone_call() -> bool:
+	if telephone_host == null:
+		return false
+	var ok := telephone_host.decline_call()
+	if ok:
+		telephone_host.dismiss_ended_or_missed()
+	return ok
+
+
+func start_outgoing_telephone_call(call_id: StringName) -> bool:
+	if telephone_host == null or _is_telephone_blocked():
+		return false
+	_capture_and_suspend_for_call()
+	if not telephone_host.start_outgoing_call(call_id):
+		_restore_call_return_context()
+		return false
+	if not telephone_host.audio_muted and _click_player.is_inside_tree():
+		_click_player.play()
+	return true
+
+
+func _capture_and_suspend_for_call() -> void:
+	_call_return_context = {
+		"facing": facing(),
+		"kind": session.workspace.open_view if session else VIEW_NONE,
+		"id": session.workspace.open_view_id if session else &"",
+		"from": session.workspace.open_view_from if session else VIEW_NONE,
+		"keep_list": notebook._archive if notebook else false,
+	}
+	if reader.is_open():
+		if session and reader.current_page():
+			session.record_page_viewed(_call_return_context.get("id", &""), reader.current_page().id)
+		reader.dismiss()
+	elif scripture_reader.is_open():
+		if session:
+			session.record_scripture_viewed(_call_return_context.get("id", &""), scripture_reader.position_id())
+		scripture_reader.dismiss()
+	elif inspection_view.is_open():
+		inspection_view.dismiss()
+	elif map_view.is_open():
+		map_view.dismiss()
+	elif telephone_view.is_open():
+		telephone_view.hide()
+	elif shelf_view.is_open():
+		shelf_view.hide()
+	elif inbox_view.is_open():
+		inbox_view.hide()
+	elif cabinet_view.is_open():
+		cabinet_view.hide()
+	elif notebook.is_open():
+		notebook.hide()
+	elif calendar_view.is_open():
+		calendar_view.hide()
+	elif comparison_view.is_open():
+		comparison_view.hide()
+	elif drawer_view.is_open() or drawers_view.is_open():
+		_leave_drawers()
+	_set_office_interactive(false)
+
+
+func _on_telephone_hang_up() -> void:
+	if telephone_host == null:
+		return
+	if telephone_host.state == TelephoneHost.STATE_ACTIVE:
+		# Hanging up early ends/misses cleanly without applying unreached outcomes.
+		telephone_host.state = TelephoneHost.STATE_ENDED
+	telephone_host.dismiss_ended_or_missed()
+	if not telephone_host.audio_muted and _click_player.is_inside_tree():
+		_click_player.play()
+	telephone_call_view.hide()
+	telephone_call_view.clear_history()
+	_restore_call_return_context()
+
+
+func _restore_call_return_context() -> void:
+	var ctx := _call_return_context
+	_call_return_context = {}
+	var prev_facing: StringName = ctx.get("facing", OfficeRoom.DESK)
+	var kind: StringName = ctx.get("kind", VIEW_NONE)
+	var rid: StringName = ctx.get("id", &"")
+	var from: StringName = ctx.get("from", VIEW_NONE)
+	var keep_list: bool = bool(ctx.get("keep_list", false))
+
+	if session and facing() != prev_facing:
+		session.set_open_view(VIEW_NONE)
+		session.turn_to(prev_facing)
+		_show_facing(prev_facing)
+
+	var reopened := false
+	match kind:
+		WorkspaceState.VIEW_BOOK, VIEW_ARTIFACT, WorkspaceState.VIEW_MAP:
+			reopened = _reopen_view(kind, rid, from, keep_list)
+		WorkspaceState.VIEW_TELEPHONE:
+			reopened = open_telephone()
+		WorkspaceState.VIEW_SHELF:
+			reopened = open_shelf()
+		WorkspaceState.VIEW_INBOX:
+			reopened = open_inbox()
+		WorkspaceState.VIEW_CABINET:
+			reopened = open_cabinet()
+		WorkspaceState.VIEW_NOTEBOOK:
+			reopened = open_notebook(keep_list)
+		WorkspaceState.VIEW_COMPARE:
+			_show_comparison()
+			reopened = true
+		WorkspaceState.VIEW_DRAWERS:
+			reopened = open_desk_drawers()
+		WorkspaceState.VIEW_DRAWER:
+			reopened = open_desk_drawers() and open_drawer(rid)
+	if not reopened:
+		if session:
+			session.set_open_view(VIEW_NONE)
+		_set_office_interactive(true)
+	_sync_telephone_presentation()
+
+
+func _on_telephone_ringing_started(_call_id: StringName) -> void:
+	if not telephone_host.audio_muted and _ring_player.is_inside_tree():
+		_ring_player.play()
+	_sync_telephone_presentation()
+
+
+func _on_telephone_call_answered(_call_id: StringName) -> void:
+	telephone_ring_banner.hide_ring()
+	telephone.set_ringing(false)
+	telephone_call_view.render_host(telephone_host, _library)
+
+
+func _on_telephone_beat_changed(_call_id: StringName, _beat_id: StringName) -> void:
+	telephone_call_view.render_host(telephone_host, _library)
+
+
+func _on_telephone_call_ended(_call_id: StringName, outcome_id: StringName, note: String) -> void:
+	telephone_call_view.render_host(telephone_host, _library)
+	_update_telephone_demo_status("Ended (%s): %s" % [outcome_id, note])
+
+
+func _on_telephone_call_missed(call_id: StringName, outcome_id: StringName) -> void:
+	telephone_ring_banner.hide_ring()
+	telephone.set_ringing(false)
+	_update_telephone_demo_status("Missed %s (%s). Recoverable via telephone." % [call_id, outcome_id])
+
+
+func _on_telephone_appointment_requested(case_id: StringName) -> void:
+	if session == null:
+		return
+	if session.is_received(case_id) or session.is_deferred(case_id):
+		session.request_visit(case_id)
+	_update_telephone_demo_status("Appointment requested for %s." % case_id)
+
+
+func _sync_telephone_presentation() -> void:
+	if telephone_host == null:
+		return
+	var ringing := telephone_host.is_ringing()
+	telephone.set_ringing(ringing)
+	if ringing:
+		var call := telephone_host.active_call()
+		var summary := call.ring_summary if call else "The telephone is ringing."
+		telephone_ring_banner.show_ring(summary, telephone_host.audio_muted)
+	else:
+		telephone_ring_banner.hide_ring()
+	if telephone_host.is_call_open():
+		telephone_call_view.render_host(telephone_host, _library)
+	_update_telephone_demo_status("")
+
+
+func enable_telephone_demo(demo_save_path := "") -> void:
+	if not demo_save_path.is_empty():
+		_telephone_demo_save_path = demo_save_path
+	else:
+		_telephone_demo_save_path = _command_line_value("--telephone-demo-save=", _telephone_demo_save_path)
+	if _telephone_demo_bar != null:
+		_telephone_demo_bar.show()
+		return
+	_telephone_demo_bar = PanelContainer.new()
+	_telephone_demo_bar.name = "TelephoneDemoBar"
+	_telephone_demo_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_telephone_demo_bar.offset_top = -54
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.14, 0.12, 0.1, 0.92)
+	style.border_color = Color(0.55, 0.44, 0.28)
+	style.border_width_top = 2
+	style.set_content_margin_all(6)
+	_telephone_demo_bar.add_theme_stylebox_override("panel", style)
+	add_child(_telephone_demo_bar)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_telephone_demo_bar.add_child(row)
+
+	var time_btn := Button.new()
+	time_btn.name = "DemoTimeButton"
+	time_btn.text = "Time: Day"
+	time_btn.pressed.connect(func() -> void:
+		var next := TelephoneCallData.TIME_NIGHT if telephone_host.time_of_day == TelephoneCallData.TIME_DAY else TelephoneCallData.TIME_DAY
+		telephone_host.set_time_of_day(next)
+		time_btn.text = "Time: Night" if next == TelephoneCallData.TIME_NIGHT else "Time: Day"
+		flush_deferred_telephone())
+	row.add_child(time_btn)
+
+	var ring_btn := Button.new()
+	ring_btn.name = "DemoRingButton"
+	ring_btn.text = "Trigger Incoming Call"
+	ring_btn.pressed.connect(func() -> void:
+		var cid := &"call_demo_night_station" if telephone_host.time_of_day == TelephoneCallData.TIME_NIGHT else &"call_demo_carrow_followup"
+		var res := offer_telephone_call(cid)
+		_update_telephone_demo_status("Trigger %s -> %s" % [cid, res]))
+	row.add_child(ring_btn)
+
+	var save_btn := Button.new()
+	save_btn.name = "DemoSaveButton"
+	save_btn.text = "Save Call State"
+	save_btn.pressed.connect(func() -> void:
+		var err := telephone_host.save_to_file(_telephone_demo_save_path)
+		_update_telephone_demo_status("Saved demo state" if err == OK else "Save failed (%s)" % err))
+	row.add_child(save_btn)
+
+	var load_btn := Button.new()
+	load_btn.name = "DemoLoadButton"
+	load_btn.text = "Reload Call State"
+	load_btn.pressed.connect(func() -> void:
+		var res := telephone_host.load_from_file(_telephone_demo_save_path, _library)
+		_update_telephone_demo_status("Reloaded demo state" if res.get("ok", false) else "Reload: %s" % res.get("error", "")))
+	row.add_child(load_btn)
+
+	_telephone_demo_status = Label.new()
+	_telephone_demo_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_telephone_demo_status.add_theme_font_size_override("font_size", 15)
+	_telephone_demo_status.add_theme_color_override("font_color", Color(0.92, 0.87, 0.76))
+	_telephone_demo_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(_telephone_demo_status)
+	_update_telephone_demo_status("Ready (Day)")
+
+
+func _update_telephone_demo_status(msg: String) -> void:
+	if _telephone_demo_status == null or telephone_host == null:
+		return
+	if not msg.is_empty():
+		_telephone_demo_status.text = msg
+	elif _telephone_demo_status.text.is_empty():
+		_telephone_demo_status.text = "State: %s | Time: %s" % [telephone_host.state, telephone_host.time_of_day]

@@ -95,6 +95,8 @@ func _run() -> void:
 	await drawers.run()
 	var room := RoomTests.new(self)
 	await room.run()
+	var telephone := TelephoneTests.new(self)
+	await telephone.run()
 	var working := WorkingDesktopTests.new(self)
 	await working.run()
 	var desk_comparison := DeskComparisonTests.new(self)

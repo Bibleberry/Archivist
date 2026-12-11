@@ -1,0 +1,17 @@
+{
+	"id": "exterior_court",
+	"kind": "exterior",
+	"test_material": true,
+	"seed": 7,
+	"rain_density": 320,
+	"plates": {
+		"overcast": "res://assets/court_overcast_plate.png",
+		"rain": "res://assets/court_rain_plate.png"
+	},
+	"plate_suppresses": ["clouds", "foliage"],
+	"layers": {"rain": 1.0, "clouds": 1.0, "mist": 0.75, "foliage": 1.0},
+	"hotspots": [
+		{"id": "door", "label": "Door", "rect": [560, 440, 120, 170]},
+		{"id": "notice", "label": "Notice", "rect": [760, 470, 110, 80]}
+	]
+}

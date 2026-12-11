@@ -1,0 +1,128 @@
+{
+	"content_version": "demo-7",
+	"library_id": "library_demo_office",
+	"progress": {
+		"applied_events": [
+			"event_demo_day_3_post",
+			"event_demo_day_5_parcel"
+		],
+		"available_resources": [
+			"artifact_demo_mounted_photograph",
+			"artifact_demo_wooden_token",
+			"book_asv_1901",
+			"book_demo_handling_old_books",
+			"book_demo_herodian_handbook",
+			"book_demo_market_daybook",
+			"book_demo_professor_letter",
+			"book_demo_reading_old_maps",
+			"book_demo_valley_marks",
+			"book_demo_valley_survey_notebook",
+			"map_demo_herodian_palestine",
+			"map_demo_valley"
+		],
+		"day": 5,
+		"deferred_cases": [],
+		"demonstrated_connections": [],
+		"encountered_evidence": [],
+		"encountered_locations": {},
+		"encountered_resources": [],
+		"encountered_scripture": [],
+		"explicitly_unlocked_cases": [],
+		"hints_revealed": {},
+		"known_contacts": [],
+		"opened_drawers": [],
+		"opened_parcels": [],
+		"phase": "day",
+		"received_cases": [],
+		"resolved_cases": [],
+		"story_flags": {
+			"demo_professor_letter_arrived": true,
+			"demo_token_parcel_arrived": true
+		},
+		"unlocked_drawers": [
+			"drawer_demo_centre",
+			"drawer_demo_right_1"
+		],
+		"unpacked_resources": [],
+		"visits": [
+			{
+				"case_id": "case_demo_kells_crossing",
+				"stage": "arriving"
+			},
+			{
+				"case_id": "case_demo_honest_measure",
+				"stage": "arriving"
+			},
+			{
+				"case_id": "case_demo_road_from_egypt",
+				"stage": "arriving"
+			},
+			{
+				"case_id": "case_demo_grandmothers_token",
+				"stage": "arriving"
+			}
+		]
+	},
+	"save_version": 12,
+	"workspace": {
+		"comparison": {
+			"back": {
+				"from": "",
+				"id": "",
+				"kind": ""
+			},
+			"panes": [
+				null,
+				null
+			]
+		},
+		"desk": [
+			{
+				"on": "",
+				"on_desk": true,
+				"resource_id": "book_demo_handling_old_books",
+				"x": 0.25,
+				"y": 0.45
+			},
+			{
+				"on": "book_demo_handling_old_books",
+				"on_desk": true,
+				"resource_id": "book_demo_reading_old_maps",
+				"x": 0.2565,
+				"y": 0.5076
+			},
+			{
+				"on": "book_demo_reading_old_maps",
+				"on_desk": true,
+				"resource_id": "artifact_demo_mounted_photograph",
+				"x": 0.2629,
+				"y": 0.5272
+			},
+			{
+				"on": "",
+				"on_desk": true,
+				"resource_id": "book_asv_1901",
+				"x": 0.75,
+				"y": 0.8
+			},
+			{
+				"on": "",
+				"on_desk": true,
+				"resource_id": "book_demo_market_daybook",
+				"x": 0.48,
+				"y": 0.2
+			}
+		],
+		"facing": "",
+		"findings": {},
+		"inspections": {},
+		"map_selections": {},
+		"open_view": {
+			"from": "",
+			"id": "",
+			"kind": ""
+		},
+		"reading_positions": {},
+		"selected_case": ""
+	}
+}

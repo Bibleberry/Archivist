@@ -378,6 +378,25 @@ The referenced letter must exist in a real package. Both case success and delive
 
 > **Chapters and story occurrences** (Build 015 prototype, not yet in the library) extend this predicate and reuse these effects: see [story_workshop.md](story_workshop.md).
 
+### 8.x Deliveries (Build 014)
+
+An event may declare `deliveries`: the packages its unlocks arrive in, by the drop box on the office door. Delivering or opening a package is not reading, finding or collecting anything.
+
+```json
+"deliveries": [
+  {"id": "delivery_demo_token_parcel", "kind": "parcel",
+   "label": "A small parcel in brown paper, tied with string",
+   "contents": ["artifact_demo_wooden_token"]}
+]
+```
+
+- `id`: `delivery_` prefix, unique in the library.
+- `kind`: `letter` (exactly one item, a correspondence book; nothing to open) or `parcel` (one or more items, hidden until opened).
+- `label`: non-empty, shown on the drop box close-up.
+- `contents`: book or artifact IDs from the same event's `effects.unlock_items`, not available by default, in no other package.
+
+A packaged thing is in the drop box from the event until the player takes it out, to its home (tray, cabinet or shelf) or to the desk, once. Unlocks not in any package arrive as before. Content with no `deliveries` behaves exactly as in earlier builds.
+
 ## 9. Workshop: Automated and Editorial Validation
 
 Introduce validation alongside the implemented content surface, not as a separate upfront software project.
@@ -517,3 +536,7 @@ A location file (`engine/atlas_loader.gd`; any other field is an error):
 ## 13. Illustrated Interludes (`content/interludes/`, Build 018)
 
 Authored picture-and-text sequences shown outside ordinary play. The schema, validation rules and host contract are in [Illustrated Interludes](interludes.md). Interludes carry no effects or predicates: whatever requests one owns its consequences.
+
+## 13. The Town Plan (`content/town/`, Build 020 prototype)
+
+The town travel map is separate from the scholarly maps of §5: it records where destinations are, not evidence. Its format (places with acceptance regions, direction sources and their deduce or transfer policy, artwork kept apart, and the mock host's bindings), its validation and its contract for travel are in [town_map.md](town_map.md). It is an isolated prototype and is not loaded through `library.json`.

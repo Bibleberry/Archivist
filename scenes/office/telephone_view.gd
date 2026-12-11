@@ -22,19 +22,22 @@ extends OfficeSheet
 ## left word in (GameSession.contacts_by_priority).
 
 signal return_requested(case_id: StringName)
+signal outgoing_call_requested(call_id: StringName)
 
 const EMPTY_TEXT := "No one has left word of how to reach them yet. Visitors leave their details when you take on their inquiries, or when you ask them to come another time."
 const ACTIVE_HEADING := "Open inquiries"
 const OTHERS_HEADING := "Other contacts"
 
 var _request_buttons: Dictionary[StringName, Button] = {}
+var _outgoing_buttons: Dictionary[StringName, Button] = {}
 var _portraits: Dictionary[StringName, CharacterPortrait] = {}
 var _confirmation: Label
 
 
-func show_directory(session: GameSession, confirmation := "") -> void:
+func show_directory(session: GameSession, confirmation := "", telephone_host: TelephoneHost = null) -> void:
 	_present("Telephone", "Ask someone who left word to come to the office.")
 	_request_buttons.clear()
+	_outgoing_buttons.clear()
 	_portraits.clear()
 	_confirmation = null
 	if not confirmation.is_empty():
@@ -80,12 +83,25 @@ func show_directory(session: GameSession, confirmation := "") -> void:
 			var button := _request_line(session, person, inquiry)
 			if button and first == null:
 				first = button
+		if telephone_host != null:
+			for out_call in telephone_host.outgoing_calls_for(character_id):
+				var out_btn := _button(body, "Telephone conversation: %s" % out_call.title,
+					"Place an outgoing telephone call: %s" % out_call.title, 0)
+				out_btn.size_flags_horizontal = Control.SIZE_FILL
+				out_btn.pressed.connect(outgoing_call_requested.emit.bind(out_call.id))
+				_outgoing_buttons[out_call.id] = out_btn
+				if first == null:
+					first = out_btn
 		body.add_child(HSeparator.new())
 	_focus_default(first)
 
 
 func request_button(case_id: StringName) -> Button:
 	return _request_buttons.get(case_id) if is_open() else null
+
+
+func outgoing_button(call_id: StringName) -> Button:
+	return _outgoing_buttons.get(call_id) if is_open() else null
 
 
 ## The portrait shown beside a contact, while the directory is open.

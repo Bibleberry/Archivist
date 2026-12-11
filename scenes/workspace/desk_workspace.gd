@@ -5,8 +5,13 @@ extends Panel
 ## it, then the next tap on the desk places it there (Cancel or Escape abandons).
 
 signal object_activated(object: DeskObject)
+## A whole pile was placed by a tap (Build 014): `object` is its base, now at the spot.
+signal pile_placed(object: DeskObject)
+## Opening the list of a pile (its top's pile button).
+signal pile_requested(object: DeskObject)
 
 var _placing: DeskObject
+var _placing_pile := false
 
 @onready var _placement_bar: Control = %PlacementBar
 @onready var _placement_label: Label = %PlacementLabel
@@ -24,16 +29,18 @@ func _ready() -> void:
 func register_object(object: DeskObject) -> void:
 	object.activated.connect(_on_object_activated.bind(object))
 	object.move_requested.connect(begin_placement.bind(object))
+	object.pile_requested.connect(func() -> void: pile_requested.emit(object))
 
 
-func begin_placement(object: DeskObject) -> void:
+func begin_placement(object: DeskObject, whole_pile := false) -> void:
 	cancel_placement()
 	_placing = object
+	_placing_pile = whole_pile
 	object.cancel_press()
 	object.set_highlighted(true)
 	# Objects stop taking input so the next tap anywhere on the desk reaches us.
 	_set_objects_input_enabled(false)
-	_placement_label.text = "Tap the desk where it should go."
+	_placement_label.text = "Tap the desk where the pile should go." if whole_pile else "Tap the desk where it should go."
 	_placement_bar.show()
 	_placement_bar.move_to_front()
 	_cancel_button.grab_focus(true)
@@ -73,8 +80,11 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var object := _placing
-		object.place_centered_at(event.position)
+		var pile := _placing_pile
+		object.place_centered_at(event.position, not pile)
 		_finish_placement()
+		if pile:
+			pile_placed.emit(object)
 		object.grab_focus(true)
 		accept_event()
 
@@ -88,6 +98,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _finish_placement() -> void:
 	_placing.set_highlighted(false)
 	_placing = null
+	_placing_pile = false
 	_placement_bar.hide()
 	_set_objects_input_enabled(true)
 

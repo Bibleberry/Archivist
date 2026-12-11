@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "townmap_test_cycle",
+  "title": "Impossible prerequisites",
+  "art": "res://tests/fixtures/town/art_ok.json",
+  "home": "loc_test_home",
+  "places": [
+    {"id": "loc_test_home", "name": "Home", "known_from_start": true, "position": {"x": 0.5, "y": 0.5}, "destination": "home"},
+    {"id": "loc_test_a", "name": "A", "accept": {"center": {"x": 0.2, "y": 0.2}}, "destination": "dest_test_a"},
+    {"id": "loc_test_b", "name": "B", "accept": {"center": {"x": 0.8, "y": 0.2}}, "destination": "dest_test_b"}
+  ],
+  "sources": [
+    {"id": "dir_test_a", "kind": "spoken", "title": "To A", "text": "Near the post.", "teaches": ["loc_test_a"], "requires_established": ["loc_test_b"]},
+    {"id": "dir_test_b", "kind": "spoken", "title": "To B", "text": "Along One Street.", "teaches": ["loc_test_b"], "requires_established": ["loc_test_a"]}
+  ]
+}

@@ -310,12 +310,12 @@ func _away_session() -> GameSession:
 func _test_save_round_trip() -> void:
 	var session := _away_session()
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == 12 and SaveCodec.SAVE_VERSION == 12
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION
 		and encoded["workspace"]["location"] == {"id": String(RECORD), "viewpoint": String(PRESS), "feature": String(PLAN)}
 		and encoded["progress"]["visited_locations"] == ["loc_demo_record_office"]
 		and encoded["progress"]["discoveries"] == ["disc_demo_market_hall_directions", "disc_demo_town_plan_notes"]
 		and encoded["progress"]["seen_features"] == ["feat_demo_record_boundary_plan", "feat_demo_record_clerk"],
-		"version 12 records where the player is, the open feature, places visited, features seen and discoveries")
+		"the current version records where the player is, the open feature, places visited, features seen and discoveries")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
 	t._check(decoded.is_ok() and decoded.relocated.is_empty(), "the save decodes as it was: %s" % "; ".join(decoded.errors))
 	if not decoded.is_ok():
@@ -337,19 +337,20 @@ func _test_older_saves() -> void:
 	var v10: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/playtest_build012.json"))
 	var v11 := SaveCodec.migrate_v10(v10)
 	v11["progress"]["phase"] = "night"
-	var migrated := SaveCodec.migrate_v11(v11)
-	var expected: Dictionary = v11.duplicate(true)
-	expected["save_version"] = 12
+	var v12 := SaveCodec.migrate_v11(v11, _library)
+	var migrated := SaveCodec.migrate_v12(v12, _library)
+	var expected := v12.duplicate(true)
+	expected["save_version"] = SaveCodec.SAVE_VERSION
 	for key in ["visited_locations", "seen_features", "discoveries"]:
 		expected["progress"][key] = []
 	expected["workspace"]["location"] = {"id": "", "viewpoint": "", "feature": ""}
-	t._check(migrated == expected and JSON.stringify(SaveCodec.migrate_v11(v11)) == JSON.stringify(migrated) and v11["save_version"] == 11,
-		"migration from version 11 is pure and deterministic, preserves the phase, and adds only empty travel")
+	t._check(migrated == expected and JSON.stringify(SaveCodec.migrate_v12(v12, _library)) == JSON.stringify(migrated) and v12["save_version"] == 12,
+		"migration from version 12 is pure and deterministic, preserves the phase, and adds only empty travel")
 	var from11 := SaveCodec.decode(v11, _library)
 	t._check(from11.is_ok() and from11.migrated_from == 11 and from11.progress.phase == ProgressState.PHASE_NIGHT
 		and from11.workspace.location_id == &"", "a version 11 night save loads at night in the office")
 	var newer := SaveCodec.encode(GameSession.new(_library))
-	newer["save_version"] = 13
+	newer["save_version"] = SaveCodec.SAVE_VERSION + 1
 	t._check(SaveCodec.decode(newer, _library).status == SaveCodec.Status.NEWER_VERSION, "a newer save is not read")
 
 
@@ -399,7 +400,7 @@ func _test_invalid_and_changed_saves() -> void:
 func _test_playtest_fixture() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYTEST))
 	var decoded := SaveCodec.decode(raw, _library) if raw is Dictionary else null
-	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the Build 016 playtest save is a valid version 12 save")
+	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 12, "the Build 016 playtest save migrates from version 12")
 	if decoded == null or not decoded.is_ok():
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)

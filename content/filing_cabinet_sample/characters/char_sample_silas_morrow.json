@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "char_sample_silas_morrow",
+  "name": "Silas Morrow",
+  "role": "Lay reader at the chapel in Market Town",
+  "portraits": {
+    "neutral": null
+  },
+  "appearance": {
+    "skin": "#b98866",
+    "hair": "#2e2a26",
+    "hair_style": "short",
+    "headwear": "bowler",
+    "hat": "#2b2b2b",
+    "coat": "#3b3a44",
+    "collar": "#f0ece2",
+    "spectacles": true,
+    "build": "slight",
+    "facial_hair": "beard"
+  },
+  "bio": "Silas Morrow: lay reader at the chapel in market town. A synthetic person written for the filing cabinet demonstration.",
+  "contact": {
+    "via": "The chapel vestry, Market Town",
+    "number": "Market 11",
+    "instructions": "Leave word with the verger, who passes notes on after evening service."
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

@@ -120,6 +120,10 @@ extends Control
 
 ## Emitted when the player inspects a map location. This is not a findings answer.
 signal location_selected(map_id: StringName, pin_id: StringName)
+## Emitted when the player leaves for the title screen (Build 017), after any pending
+## save was written (or the player chose to leave without it). Only offices started
+## from the title offer this (`title_return_enabled`).
+signal title_requested
 
 const DEFAULT_LIBRARY_PATH := "res://content/library.json"
 const DEFAULT_SAVE_PATH := "user://save_slot_1.json"
@@ -141,6 +145,7 @@ const VIEW_SHELF := WorkspaceState.VIEW_SHELF
 const VIEW_INBOX := WorkspaceState.VIEW_INBOX
 const VIEW_VISITOR := WorkspaceState.VIEW_VISITOR
 const VIEW_DOORWAY := WorkspaceState.VIEW_DOORWAY
+const VIEW_DROP_BOX := WorkspaceState.VIEW_DROP_BOX
 
 ## Seconds for the gentle fade from the doorway to the visitor seated across the desk
 ## (and for the chair emptying when they leave). 0 shows the result at once; the test
@@ -167,6 +172,15 @@ static var ordinary_slot_allowed := true
 ## overrides are not saved to the ordinary slot unless this is changed explicitly.
 @export var save_path := DEFAULT_SAVE_PATH
 
+## Set by the title screen before the office enters the tree (Build 017): shows the
+## "Title" control and allows return_to_title(). Off for direct and test launches.
+var title_return_enabled := false
+## Content already loaded by the title screen, used instead of reading the default
+## library again. Ignored when the command line overrides the content.
+var preloaded_library: LibraryLoader.Result
+## The "Title" control (null unless title_return_enabled).
+var title_button: Button
+var _leaving := false
 var session: GameSession
 var autosaver: Autosaver
 ## Null when this session is not saved.
@@ -228,6 +242,23 @@ var _turn: Tween
 var location_view: LocationView
 var travel_sheet: TravelSheet
 var go_out_button: Button
+
+## The drop box by the door, and its close-up (Build 014; made in code).
+var drop_box: DropBox
+var drop_box_view: DropBoxView
+## The list of a pile's things on the working board (Build 014; made in code).
+var pile_panel: PilePanel
+
+## Build 019 — The Ringing Telephone: prototype call lifecycle, ring banner & call view.
+var telephone_host: TelephoneHost
+var telephone_ring_banner: TelephoneRingBanner
+var telephone_call_view: TelephoneCallView
+var _ring_player: AudioStreamPlayer
+var _click_player: AudioStreamPlayer
+var _call_return_context: Dictionary = {}
+var _telephone_demo_bar: PanelContainer
+var _telephone_demo_status: Label
+var _telephone_demo_save_path := "user://telephone_demo_state.json"
 
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var board: WorkingBoard = %WorkingBoard
@@ -308,6 +339,7 @@ func _ready() -> void:
 	inbox_view.take_requested.connect(retrieve_book)
 	inbox_view.closed.connect(_on_close_up_closed.bind(correspondence_tray))
 	telephone_view.return_requested.connect(_on_return_requested)
+	telephone_view.outgoing_call_requested.connect(start_outgoing_telephone_call)
 	telephone_view.closed.connect(_on_close_up_closed.bind(telephone))
 	cabinet_view.inspect_requested.connect(open_artifact.bind(VIEW_CABINET))
 	cabinet_view.take_requested.connect(retrieve_book)
@@ -392,6 +424,39 @@ func _ready() -> void:
 	drawer_view.take_requested.connect(retrieve_book)
 	drawer_view.closed.connect(_on_drawer_closed)
 	desk_front.pressed.connect(open_desk_drawers)
+	# The drop box hangs on the door beneath its letter slot (a provisional placement).
+	drop_box = DropBox.new()
+	drop_box.name = "DropBox"
+	_office_objects.add_child(drop_box)
+	_office_objects.move_child(drop_box, door.get_index() + 1)
+	drop_box.anchor_left = 0.835
+	drop_box.anchor_right = 0.935
+	drop_box.anchor_top = 0.285
+	drop_box.anchor_bottom = 0.39
+	drop_box.pressed.connect(open_drop_box)
+	drop_box_view = DropBoxView.new()
+	drop_box_view.name = "DropBoxView"
+	add_child(drop_box_view)
+	move_child(drop_box_view, reader.get_index())
+	drop_box_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	drop_box_view.open_requested.connect(open_parcel)
+	drop_box_view.take_requested.connect(take_from_drop_box)
+	drop_box_view.closed.connect(_on_close_up_closed.bind(drop_box))
+	pile_panel = PilePanel.new()
+	pile_panel.name = "PilePanel"
+	board.add_child(pile_panel)
+	pile_panel.open_requested.connect(func(resource_id: StringName) -> void:
+		pile_panel.close()
+		_on_object_activated(desk_object_for(resource_id)))
+	pile_panel.raise_requested.connect(_on_pile_raise)
+	pile_panel.take_off_requested.connect(_on_pile_take_off)
+	pile_panel.put_away_requested.connect(func(resource_id: StringName) -> void:
+		pile_panel.close()
+		put_away(resource_id))
+	pile_panel.move_pile_requested.connect(_on_move_pile_requested)
+	pile_panel.closed.connect(_focus_on_board)
+	workspace.pile_placed.connect(_on_pile_placed)
+	workspace.pile_requested.connect(func(object: DeskObject) -> void: open_pile(object.content_id))
 	desk_surface.work_requested.connect(open_board)
 	board.back_requested.connect(return_to_chair)
 	board.notebook_requested.connect(open_notebook)
@@ -408,6 +473,8 @@ func _ready() -> void:
 	_dismiss_button.pressed.connect(_dismiss_diagnostics)
 	for i in _save_notice_buttons.size():
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
+	if title_return_enabled:
+		_add_title_button()
 	AudioDirector.ensure_shared_buses()
 	_knock_player = AudioStreamPlayer.new()
 	_knock_player.name = "KnockSound"
@@ -430,6 +497,7 @@ func _ready() -> void:
 	move_child(travel_sheet, _diagnostics.get_index())
 	travel_sheet.travel_requested.connect(travel_to)
 	travel_sheet.closed.connect(_on_travel_closed)
+	_setup_telephone_prototype()
 
 	_library = _load_library()
 	var clean_start := _start_session(_library)
@@ -448,11 +516,14 @@ func _ready() -> void:
 		go_out_button.pressed.connect(open_travel)
 		_office_objects.add_child(go_out_button)
 	_populate(_library)
+	_load_telephone_calls()
 	_render_room()
 	_show_facing(session.workspace.facing)
 	_set_office_interactive(true)
 	location_view.refresh()
 	_start_arrivals()
+	if OS.get_cmdline_user_args().has("--telephone-demo"):
+		enable_telephone_demo()
 	if not _library.is_ok():
 		_show_diagnostics(_library.errors)
 	elif _pending_notice.is_valid():
@@ -570,8 +641,9 @@ func is_modal_open() -> bool:
 	return reader.is_open() or scripture_reader.is_open() or map_view.is_open() or visitor_view.is_open() or notebook.is_open() \
 		or calendar_view.is_open() or shelf_view.is_open() or inbox_view.is_open() or telephone_view.is_open() \
 		or cabinet_view.is_open() or inspection_view.is_open() or comparison_view.is_open() \
-		or drawers_view.is_open() or drawer_view.is_open() \
-		or doorway_view.is_open() or is_transitioning() or _diagnostics.visible or _save_notice.visible \
+		or drawers_view.is_open() or drawer_view.is_open() or drop_box_view.is_open() or pile_panel.is_open() \
+		or doorway_view.is_open() or (telephone_call_view != null and telephone_call_view.is_open()) \
+		or is_transitioning() or _diagnostics.visible or _save_notice.visible \
 		or (options_screen != null and options_screen.is_open()) \
 		or (location_view != null and location_view.is_open()) or (travel_sheet != null and travel_sheet.is_open())
 
@@ -1037,6 +1109,43 @@ func open_cabinet() -> bool:
 	return true
 
 
+## Opens the drop box by the door (Build 014), from the chair: the post that has come.
+func open_drop_box() -> bool:
+	if not _can_open(VIEW_DROP_BOX) or not session.is_valid_view(VIEW_DROP_BOX, &"", VIEW_NONE):
+		return false
+	_set_office_interactive(false)
+	drop_box_view.show_drop_box(session)
+	session.set_open_view(VIEW_DROP_BOX)
+	return true
+
+
+## "Open the parcel" in the drop box: its contents can now be seen there. Nothing is
+## read or looked at. The player stays at the drop box.
+func open_parcel(delivery_id: StringName) -> bool:
+	if not drop_box_view.is_open() or not session.open_parcel(delivery_id):
+		return false
+	drop_box_view.keep_place(drop_box_view.show_drop_box.bind(session))
+	var delivery := session.content.delivery(delivery_id)
+	var inside: PackedStringArray = []
+	for resource_id in session.package_contents(delivery):
+		inside.append(_title_of(resource_id))
+	drop_box_view.after_unpack("You opened it. Inside: %s." % ", ".join(inside))
+	return true
+
+
+## "Put in …" or "Take to desk" in the drop box: the thing leaves the box, once, for its
+## own home or for the desk (on top of everything); the player stays at the drop box,
+## told where it went. A letter stays unread, an object not looked at.
+func take_from_drop_box(resource_id: StringName, to_desk: bool) -> bool:
+	if not drop_box_view.is_open() or not session.take_from_drop_box(resource_id, to_desk):
+		return false
+	_render_room()
+	drop_box_view.keep_place(drop_box_view.show_drop_box.bind(session))
+	drop_box_view.after_unpack("%s is %s now." % [_title_of(resource_id),
+		"on your desk" if to_desk else _home_phrase(resource_id).trim_prefix("back ")])
+	return true
+
+
 ## Opens an artifact for close inspection, at `view_id` if given, else at the face
 ## last looked at. From the desk (`from` VIEW_NONE) nothing else may be open; from the
 ## cabinet, its close-up must be open; from the notebook, the notebook must be open at
@@ -1084,12 +1193,14 @@ func open_artifact(artifact_id: StringName, from: StringName = VIEW_NONE, view_i
 	return true
 
 
-## Opens the telephone's directory, facing the wall it stands against.
+## Opens the telephone's directory, facing the wall it stands against, or answers a ringing call.
 func open_telephone() -> bool:
+	if telephone_host != null and telephone_host.is_ringing() and not is_modal_open() and not _is_telephone_blocked():
+		return answer_telephone_call()
 	if not _can_open(WorkspaceState.VIEW_TELEPHONE):
 		return false
 	_set_office_interactive(false)
-	telephone_view.show_directory(session)
+	telephone_view.show_directory(session, "", telephone_host)
 	_label_way_back(telephone_view)
 	session.set_open_view(WorkspaceState.VIEW_TELEPHONE)
 	return true
@@ -1486,7 +1597,54 @@ func _load_library() -> LibraryLoader.Result:
 	var single_artifact := _command_line_value("--artifact=", artifact_path)
 	if not single_artifact.is_empty():
 		return LibraryLoader.single_artifact(single_artifact)
-	return LibraryLoader.load_file(_command_line_value("--library=", library_path))
+	var path := _command_line_value("--library=", library_path)
+	if preloaded_library != null and path == DEFAULT_LIBRARY_PATH:
+		return preloaded_library
+	return LibraryLoader.load_file(path)
+
+
+# --- Returning to the title (Build 017) --------------------------------------------
+
+## A small control in the room's top-left corner, beneath every close-up and notice,
+## so it is reachable from the chair, the walls and the board, never mid-reading.
+func _add_title_button() -> void:
+	title_button = Button.new()
+	title_button.name = "TitleButton"
+	title_button.text = "Title"
+	title_button.tooltip_text = "Save and return to the title screen"
+	title_button.custom_minimum_size = Vector2(88, 44)
+	title_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	title_button.position = Vector2(120, 8)
+	add_child(title_button)
+	move_child(title_button, _save_status.get_index())
+	title_button.pressed.connect(return_to_title)
+
+
+## Writes anything pending and leaves for the title. A save that fails keeps the player
+## in the office with a choice; nothing is lost silently. Returns true if it left.
+func return_to_title() -> bool:
+	if not title_return_enabled or _leaving or is_transitioning() or _save_notice.visible:
+		return false
+	if autosaver.enabled:
+		autosaver.flushing.emit()
+		# Also retry a save that failed earlier and has had no action since.
+		var error := autosaver.save_now() if autosaver.is_pending() or autosaver.last_error != OK else OK
+		if error != OK:
+			_show_save_notice("Could not save",
+				"Your latest progress could not be saved (%s). Your earlier progress is still on disk.\n\nIf you leave now, what you did since the last successful save is lost." % error_string(error),
+				["Stay in the office", "Leave without saving"], [Callable(), _leave_for_title])
+			return false
+	_leave_for_title()
+	return true
+
+
+func _leave_for_title() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	# Nothing more is written by this office: the title owns the slots from here.
+	autosaver.enabled = false
+	title_requested.emit()
 
 
 ## Decides where (and whether) to save, loads the slot and creates the session.
@@ -1661,6 +1819,8 @@ func _restore_open_view() -> void:
 			open_telephone()
 		VIEW_CABINET:
 			open_cabinet()
+		VIEW_DROP_BOX:
+			open_drop_box()
 		VIEW_DRAWERS:
 			open_desk_drawers()
 		VIEW_DRAWER:
@@ -1675,6 +1835,7 @@ func _restore_open_view() -> void:
 		inbox_view.close()
 		telephone_view.close()
 		cabinet_view.close()
+		drop_box_view.close()
 		inspection_view.close()
 		doorway_view.hide()
 		_leave_drawers()
@@ -1813,6 +1974,9 @@ func _render_desk() -> void:
 		object.normalized_position = session.workspace.desk_entry(book_id).position
 		object.apply_normalized_position()
 		object.move_to_front()
+		# In a pile only the top thing offers its buttons, and the pile's list.
+		var pile := session.pile_of(book_id)
+		object.set_pile_state(pile.find(book_id), pile.size())
 	# The placement bar stays above whatever is on the desk.
 	workspace.keep_placement_bar_on_top()
 	_render_surface()
@@ -1865,7 +2029,8 @@ func _render_markers() -> void:
 		var new := session.is_unread(artifact_id)
 		_artifact_objects[artifact_id].set_new(new)
 		# The cabinet speaks only for its own things; the desk front for the drawers'.
-		new_artifacts += 1 if new and session.home_storage(artifact_id) == ArtifactData.STORAGE_CABINET else 0
+		new_artifacts += 1 if new and session.home_storage(artifact_id) == ArtifactData.STORAGE_CABINET \
+			and not session.in_drop_box(artifact_id) else 0
 	specimen_cabinet.set_counts(session.stored_resources(ArtifactData.STORAGE_CABINET).size(), new_artifacts)
 	# Something found in a drawer, lying there unlooked-at; nothing before it is found.
 	var new_in_drawers := false
@@ -1874,6 +2039,16 @@ func _render_markers() -> void:
 			new_in_drawers = new_in_drawers or session.drawer_contents(drawer_id).any(session.is_unread)
 	desk_front.visible = session.has_desk()
 	desk_front.set_new(new_in_drawers)
+	# The drop box shows that post is waiting, and how much; never what.
+	var letters := 0
+	var parcels := 0
+	for delivery in session.drop_box_packages():
+		if delivery.is_parcel():
+			parcels += 1
+		else:
+			letters += 1
+	drop_box.visible = not session.content.deliveries().is_empty()
+	drop_box.set_waiting(letters, parcels)
 	# The ways to turn say which wall holds something new (never what).
 	var new_at := {}
 	for storage: String in OfficeRoom.STORAGE_VIEWS:
@@ -1899,7 +2074,11 @@ func _where_arrivals(items: Array[StringName]) -> PackedStringArray:
 	var letters := false
 	var books := false
 	var specimens := false
+	var posted := false
 	for item in items:
+		if session.in_drop_box(item):
+			posted = true
+			continue
 		var book := session.content.book(item)
 		if book:
 			letters = letters or book.is_correspondence()
@@ -1912,6 +2091,8 @@ func _where_arrivals(items: Array[StringName]) -> PackedStringArray:
 		lines.append("A new book is on the bookshelf, %s." % OfficeRoom.place_of(VIEW_SHELF))
 	if specimens:
 		lines.append("It has been put in the specimen cabinet %s." % OfficeRoom.place_of(VIEW_CABINET))
+	if posted:
+		lines.append("The post is in the drop box by the door.")
 	return lines
 
 
@@ -1927,8 +2108,71 @@ func _on_object_activated(object: DeskObject) -> void:
 ## A finished drag or a tap-to-place on the board: the object lies there, on top (and
 ## so it does in the seated view).
 func _on_object_moved(object: DeskObject) -> void:
+	var was_piled := session.is_piled(object.content_id)
 	session.move_on_desk(object.content_id, object.normalized_position)
-	_render_surface()
+	_render_desk()
+	_render_markers()
+	var pile := session.pile_of(object.content_id)
+	if pile.size() > 1:
+		board.set_status("%s is on a pile of %d." % [_title_of(object.content_id), pile.size()])
+	elif was_piled:
+		board.set_status("%s is off the pile." % _title_of(object.content_id))
+	else:
+		board.set_status("")
+	object.grab_focus(true)
+
+
+# --- Events: piles on the board (Build 014) ----------------------------------------
+
+## The pile button on a pile's top thing: the list of what is in the pile.
+func open_pile(resource_id: StringName) -> bool:
+	if not is_at_board() or is_modal_open() or not session.is_piled(resource_id):
+		return false
+	workspace.cancel_placement()
+	pile_panel.show_pile(session, session.pile_of(resource_id), _title_of)
+	return true
+
+
+func _on_pile_raise(resource_id: StringName) -> void:
+	if session.raise_in_pile(resource_id):
+		_render_desk()
+		_render_markers()
+		board.set_status("%s is on top of its pile." % _title_of(resource_id))
+	_refresh_pile_panel(resource_id)
+
+
+func _on_pile_take_off(resource_id: StringName) -> void:
+	var base := session.pile_of(resource_id)[0]
+	if session.take_off_pile(resource_id):
+		_render_desk()
+		_render_markers()
+		board.set_status("%s is beside the pile." % _title_of(resource_id))
+	_refresh_pile_panel(base if base != resource_id else session.pile_of(resource_id).back())
+
+
+func _refresh_pile_panel(member: StringName) -> void:
+	var others := session.pile_of(member)
+	if others.size() > 1:
+		pile_panel.show_pile(session, others, _title_of)
+	else:
+		pile_panel.close()
+
+
+## "Move the whole pile" in the pile's list: the next tap on the desk places it there.
+func _on_move_pile_requested(resource_id: StringName) -> void:
+	pile_panel.close(false)
+	var base := desk_object_for(session.pile_of(resource_id)[0])
+	if base:
+		workspace.begin_placement(base, true)
+
+
+## The pile's base was placed by a tap: the whole pile goes there, in order, aligned.
+func _on_pile_placed(object: DeskObject) -> void:
+	session.move_pile(object.content_id, object.normalized_position)
+	_render_desk()
+	_render_markers()
+	board.set_status("The pile is where you put it.")
+	desk_object_for(session.pile_of(object.content_id).back()).grab_focus(true)
 
 
 # --- Events: inspection -------------------------------------------------------------
@@ -2687,6 +2931,8 @@ func _set_office_interactive(enabled: bool) -> void:
 	board.set_covered(not (enabled and facing() == OfficeRoom.BOARD))
 	for wall: StringName in _walls:
 		_walls[wall].set_covered(not (enabled and wall == facing()))
+	if enabled and telephone_host != null:
+		flush_deferred_telephone()
 
 
 func _show_diagnostics(errors: PackedStringArray) -> void:
@@ -2747,3 +2993,326 @@ static func _command_line_value(prefix: String, fallback: String) -> String:
 		if argument.begins_with(prefix):
 			return argument.trim_prefix(prefix)
 	return fallback
+
+
+# --- Build 019: The Ringing Telephone -----------------------------------------
+
+func _setup_telephone_prototype() -> void:
+	telephone_host = TelephoneHost.new()
+	telephone_host.ringing_started.connect(_on_telephone_ringing_started)
+	telephone_host.call_answered.connect(_on_telephone_call_answered)
+	telephone_host.beat_changed.connect(_on_telephone_beat_changed)
+	telephone_host.call_ended.connect(_on_telephone_call_ended)
+	telephone_host.call_missed.connect(_on_telephone_call_missed)
+	telephone_host.appointment_requested.connect(_on_telephone_appointment_requested)
+	telephone_host.state_changed.connect(_sync_telephone_presentation)
+
+	_ring_player = AudioStreamPlayer.new()
+	_ring_player.name = "TelephoneRingSound"
+	_ring_player.stream = TelephoneRingSound.ring_stream()
+	_ring_player.volume_db = -6.0
+	add_child(_ring_player)
+
+	_click_player = AudioStreamPlayer.new()
+	_click_player.name = "TelephoneClickSound"
+	_click_player.stream = TelephoneRingSound.click_stream()
+	_click_player.volume_db = -6.0
+	add_child(_click_player)
+
+	telephone_ring_banner = TelephoneRingBanner.new()
+	telephone_ring_banner.answer_pressed.connect(answer_telephone_call)
+	telephone_ring_banner.decline_pressed.connect(decline_telephone_call)
+	telephone_ring_banner.mute_toggled.connect(telephone_host.set_audio_muted)
+	add_child(telephone_ring_banner)
+
+	telephone_call_view = TelephoneCallView.new()
+	telephone_call_view.continue_pressed.connect(func() -> void: telephone_host.advance_beat())
+	telephone_call_view.choice_selected.connect(func(cid: StringName) -> void: telephone_host.advance_beat(cid))
+	telephone_call_view.hang_up_pressed.connect(_on_telephone_hang_up)
+	telephone_call_view.text_scale_requested.connect(telephone_host.adjust_text_scale)
+	telephone_call_view.mute_toggled.connect(telephone_host.set_audio_muted)
+	add_child(telephone_call_view)
+
+
+func _load_telephone_calls() -> void:
+	if telephone_host == null:
+		return
+	var lib := _library if (_library != null and not _library.characters.is_empty()) else null
+	var errs := telephone_host.load_catalog("res://content/calls", lib)
+	for err in errs:
+		push_error("Telephone call load: " + err)
+
+
+func _is_telephone_blocked() -> bool:
+	return visitor_view.is_open() or doorway_view.is_open() or is_transitioning() \
+		or _diagnostics.visible or _save_notice.visible or (session != null and session.seated_case_id() != &"")
+
+
+func offer_telephone_call(call_id: StringName) -> StringName:
+	if telephone_host == null:
+		return &"invalid"
+	return telephone_host.offer_incoming_call(call_id, _is_telephone_blocked())
+
+
+func flush_deferred_telephone() -> bool:
+	if telephone_host == null:
+		return false
+	return telephone_host.flush_deferred(_is_telephone_blocked())
+
+
+func answer_telephone_call() -> bool:
+	if telephone_host == null or _is_telephone_blocked():
+		return false
+	if not telephone_host.is_ringing():
+		return false
+	_capture_and_suspend_for_call()
+	if not telephone_host.answer_call():
+		_restore_call_return_context()
+		return false
+	if not telephone_host.audio_muted and _click_player.is_inside_tree():
+		_click_player.play()
+	return true
+
+
+func decline_telephone_call() -> bool:
+	if telephone_host == null:
+		return false
+	var ok := telephone_host.decline_call()
+	if ok:
+		telephone_host.dismiss_ended_or_missed()
+	return ok
+
+
+func start_outgoing_telephone_call(call_id: StringName) -> bool:
+	if telephone_host == null or _is_telephone_blocked():
+		return false
+	_capture_and_suspend_for_call()
+	if not telephone_host.start_outgoing_call(call_id):
+		_restore_call_return_context()
+		return false
+	if not telephone_host.audio_muted and _click_player.is_inside_tree():
+		_click_player.play()
+	return true
+
+
+func _capture_and_suspend_for_call() -> void:
+	_call_return_context = {
+		"facing": facing(),
+		"kind": session.workspace.open_view if session else VIEW_NONE,
+		"id": session.workspace.open_view_id if session else &"",
+		"from": session.workspace.open_view_from if session else VIEW_NONE,
+		"keep_list": notebook._archive if notebook else false,
+	}
+	if reader.is_open():
+		if session and reader.current_page():
+			session.record_page_viewed(_call_return_context.get("id", &""), reader.current_page().id)
+		reader.dismiss()
+	elif scripture_reader.is_open():
+		if session:
+			session.record_scripture_viewed(_call_return_context.get("id", &""), scripture_reader.position_id())
+		scripture_reader.dismiss()
+	elif inspection_view.is_open():
+		inspection_view.dismiss()
+	elif map_view.is_open():
+		map_view.dismiss()
+	elif telephone_view.is_open():
+		telephone_view.hide()
+	elif shelf_view.is_open():
+		shelf_view.hide()
+	elif inbox_view.is_open():
+		inbox_view.hide()
+	elif cabinet_view.is_open():
+		cabinet_view.hide()
+	elif notebook.is_open():
+		notebook.hide()
+	elif calendar_view.is_open():
+		calendar_view.hide()
+	elif comparison_view.is_open():
+		comparison_view.hide()
+	elif drawer_view.is_open() or drawers_view.is_open():
+		_leave_drawers()
+	_set_office_interactive(false)
+
+
+func _on_telephone_hang_up() -> void:
+	if telephone_host == null:
+		return
+	if telephone_host.state == TelephoneHost.STATE_ACTIVE:
+		# Hanging up early ends/misses cleanly without applying unreached outcomes.
+		telephone_host.state = TelephoneHost.STATE_ENDED
+	telephone_host.dismiss_ended_or_missed()
+	if not telephone_host.audio_muted and _click_player.is_inside_tree():
+		_click_player.play()
+	telephone_call_view.hide()
+	telephone_call_view.clear_history()
+	_restore_call_return_context()
+
+
+func _restore_call_return_context() -> void:
+	var ctx := _call_return_context
+	_call_return_context = {}
+	var prev_facing: StringName = ctx.get("facing", OfficeRoom.DESK)
+	var kind: StringName = ctx.get("kind", VIEW_NONE)
+	var rid: StringName = ctx.get("id", &"")
+	var from: StringName = ctx.get("from", VIEW_NONE)
+	var keep_list: bool = bool(ctx.get("keep_list", false))
+
+	if session and facing() != prev_facing:
+		session.set_open_view(VIEW_NONE)
+		session.turn_to(prev_facing)
+		_show_facing(prev_facing)
+
+	var reopened := false
+	match kind:
+		WorkspaceState.VIEW_BOOK, VIEW_ARTIFACT, WorkspaceState.VIEW_MAP:
+			reopened = _reopen_view(kind, rid, from, keep_list)
+		WorkspaceState.VIEW_TELEPHONE:
+			reopened = open_telephone()
+		WorkspaceState.VIEW_SHELF:
+			reopened = open_shelf()
+		WorkspaceState.VIEW_INBOX:
+			reopened = open_inbox()
+		WorkspaceState.VIEW_CABINET:
+			reopened = open_cabinet()
+		WorkspaceState.VIEW_NOTEBOOK:
+			reopened = open_notebook(keep_list)
+		WorkspaceState.VIEW_COMPARE:
+			_show_comparison()
+			reopened = true
+		WorkspaceState.VIEW_DRAWERS:
+			reopened = open_desk_drawers()
+		WorkspaceState.VIEW_DRAWER:
+			reopened = open_desk_drawers() and open_drawer(rid)
+	if not reopened:
+		if session:
+			session.set_open_view(VIEW_NONE)
+		_set_office_interactive(true)
+	_sync_telephone_presentation()
+
+
+func _on_telephone_ringing_started(_call_id: StringName) -> void:
+	if not telephone_host.audio_muted and _ring_player.is_inside_tree():
+		_ring_player.play()
+	_sync_telephone_presentation()
+
+
+func _on_telephone_call_answered(_call_id: StringName) -> void:
+	telephone_ring_banner.hide_ring()
+	telephone.set_ringing(false)
+	telephone_call_view.render_host(telephone_host, _library)
+
+
+func _on_telephone_beat_changed(_call_id: StringName, _beat_id: StringName) -> void:
+	telephone_call_view.render_host(telephone_host, _library)
+
+
+func _on_telephone_call_ended(_call_id: StringName, outcome_id: StringName, note: String) -> void:
+	telephone_call_view.render_host(telephone_host, _library)
+	_update_telephone_demo_status("Ended (%s): %s" % [outcome_id, note])
+
+
+func _on_telephone_call_missed(call_id: StringName, outcome_id: StringName) -> void:
+	telephone_ring_banner.hide_ring()
+	telephone.set_ringing(false)
+	_update_telephone_demo_status("Missed %s (%s). Recoverable via telephone." % [call_id, outcome_id])
+
+
+func _on_telephone_appointment_requested(case_id: StringName) -> void:
+	if session == null:
+		return
+	if session.is_received(case_id) or session.is_deferred(case_id):
+		session.request_visit(case_id)
+	_update_telephone_demo_status("Appointment requested for %s." % case_id)
+
+
+func _sync_telephone_presentation() -> void:
+	if telephone_host == null:
+		return
+	var ringing := telephone_host.is_ringing()
+	telephone.set_ringing(ringing)
+	if ringing:
+		var call := telephone_host.active_call()
+		var summary := call.ring_summary if call else "The telephone is ringing."
+		telephone_ring_banner.show_ring(summary, telephone_host.audio_muted)
+	else:
+		telephone_ring_banner.hide_ring()
+	if telephone_host.is_call_open():
+		telephone_call_view.render_host(telephone_host, _library)
+	_update_telephone_demo_status("")
+
+
+func enable_telephone_demo(demo_save_path := "") -> void:
+	if not demo_save_path.is_empty():
+		_telephone_demo_save_path = demo_save_path
+	else:
+		_telephone_demo_save_path = _command_line_value("--telephone-demo-save=", _telephone_demo_save_path)
+	if _telephone_demo_bar != null:
+		_telephone_demo_bar.show()
+		return
+	_telephone_demo_bar = PanelContainer.new()
+	_telephone_demo_bar.name = "TelephoneDemoBar"
+	_telephone_demo_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_telephone_demo_bar.offset_top = -54
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.14, 0.12, 0.1, 0.92)
+	style.border_color = Color(0.55, 0.44, 0.28)
+	style.border_width_top = 2
+	style.set_content_margin_all(6)
+	_telephone_demo_bar.add_theme_stylebox_override("panel", style)
+	add_child(_telephone_demo_bar)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_telephone_demo_bar.add_child(row)
+
+	var time_btn := Button.new()
+	time_btn.name = "DemoTimeButton"
+	time_btn.text = "Time: Day"
+	time_btn.pressed.connect(func() -> void:
+		var next := TelephoneCallData.TIME_NIGHT if telephone_host.time_of_day == TelephoneCallData.TIME_DAY else TelephoneCallData.TIME_DAY
+		telephone_host.set_time_of_day(next)
+		time_btn.text = "Time: Night" if next == TelephoneCallData.TIME_NIGHT else "Time: Day"
+		flush_deferred_telephone())
+	row.add_child(time_btn)
+
+	var ring_btn := Button.new()
+	ring_btn.name = "DemoRingButton"
+	ring_btn.text = "Trigger Incoming Call"
+	ring_btn.pressed.connect(func() -> void:
+		var cid := &"call_demo_night_station" if telephone_host.time_of_day == TelephoneCallData.TIME_NIGHT else &"call_demo_carrow_followup"
+		var res := offer_telephone_call(cid)
+		_update_telephone_demo_status("Trigger %s -> %s" % [cid, res]))
+	row.add_child(ring_btn)
+
+	var save_btn := Button.new()
+	save_btn.name = "DemoSaveButton"
+	save_btn.text = "Save Call State"
+	save_btn.pressed.connect(func() -> void:
+		var err := telephone_host.save_to_file(_telephone_demo_save_path)
+		_update_telephone_demo_status("Saved demo state" if err == OK else "Save failed (%s)" % err))
+	row.add_child(save_btn)
+
+	var load_btn := Button.new()
+	load_btn.name = "DemoLoadButton"
+	load_btn.text = "Reload Call State"
+	load_btn.pressed.connect(func() -> void:
+		var res := telephone_host.load_from_file(_telephone_demo_save_path, _library)
+		_update_telephone_demo_status("Reloaded demo state" if res.get("ok", false) else "Reload: %s" % res.get("error", "")))
+	row.add_child(load_btn)
+
+	_telephone_demo_status = Label.new()
+	_telephone_demo_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_telephone_demo_status.add_theme_font_size_override("font_size", 15)
+	_telephone_demo_status.add_theme_color_override("font_color", Color(0.92, 0.87, 0.76))
+	_telephone_demo_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(_telephone_demo_status)
+	_update_telephone_demo_status("Ready (Day)")
+
+
+func _update_telephone_demo_status(msg: String) -> void:
+	if _telephone_demo_status == null or telephone_host == null:
+		return
+	if not msg.is_empty():
+		_telephone_demo_status.text = msg
+	elif _telephone_demo_status.text.is_empty():
+		_telephone_demo_status.text = "State: %s | Time: %s" % [telephone_host.state, telephone_host.time_of_day]

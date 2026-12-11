@@ -65,11 +65,21 @@ extends RefCounted
 ##   visitor seated the player stays in the chair, and such a view (Build 011 showed
 ##   the seated visitor instead on restart) becomes the visitor's consultation. Every
 ##   other facing and view is kept: a wall stays a wall, the chair stays the chair.
+## - `migrate_v10()` (Build 012, before day and night): adds `progress.phase` "day";
+##   every earlier build played in daytime, changing nothing else.
+## - `migrate_v11()` (Build 013, before piles and the drop box): nothing lay in a pile
+##   (each desk entry gains `"on": ""`, resting on nothing, at its own position); every
+##   package that had already come by post (its event applied) was put straight into its
+##   home then, so it counts as delivered, opened and taken out (`opened_parcels`,
+##   `unpacked_resources`): nothing appears in the drop box for an old delivery, and an
+##   event not yet applied delivers to the drop box when it is.
+## - `migrate_v12()` combines both version 12 formats, preserving existing pile,
+##   post and travel state. Where no travel was recorded, the player is in the office.
 ## Every other field, stable ID, finding and desk position is kept as it was.
 ##
 ## Every save, of whatever version, is then settled by `settle_comparison()` (the Build
 ## 012 acceptance correction, which changes what a comparison may hold but not the
-## format, so the version stays 10): a comparison is done at the working board with what
+## format): a comparison is done at the working board with what
 ## lies on the desk. A pane showing an available source not on the desk (in its storage,
 ## or the wall map) is emptied, to offer the choice again; a comparison returning to a
 ## view away from the desk (at a wall, from the notebook or the map) or opened from the
@@ -104,11 +114,13 @@ extends RefCounted
 ## open drawer view names an opened drawer, and a resource read "from" a drawer is
 ## kept in an opened one; the player faces the desk, a wall or the working board from
 ## which the open view (and the comparison's way back) is reached, and faces the desk
-## while a visitor is seated (OfficeRoom.facing_problem).
+## while a visitor is seated (OfficeRoom.facing_problem); (Build 014) every pile is
+## well formed (GameSession.pile_problem), opened parcels are arrived parcels, and a
+## resource is recorded as taken out of the drop box only if it arrived in a package.
 ##
-## Version 12 (Build 016) adds travel: `progress.visited_locations`,
+## Version 13 combines piles and post with Build 016 travel: `progress.visited_locations`,
 ## `progress.seen_features` and `progress.discoveries`, and `workspace.location`
-## ({"id", "viewpoint", "feature"}, "" for the office). `migrate_v11()` adds them empty:
+## ({"id", "viewpoint", "feature"}, "" for the office). `migrate_v12()` adds them empty:
 ## an older save is in the office, having been nowhere. A discovery must be one of the
 ## atlas's, made at a place visited; its unlocked items count as explained. Where the
 ## saved location, viewpoint or feature no longer fits the content (a place removed or
@@ -117,13 +129,14 @@ extends RefCounted
 ## nothing open (`decoded.relocated` says so). Away from the office, the office's own
 ## state must be the chair with nothing open, as leaving requires.
 
-const SAVE_VERSION := 12
+const SAVE_VERSION := 13
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
 	"explicitly_unlocked_cases", "applied_events", "received_cases", "resolved_cases",
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
-	"unlocked_drawers", "opened_drawers", "phase", "visited_locations", "seen_features", "discoveries",
+	"unlocked_drawers", "opened_drawers", "opened_parcels", "unpacked_resources", "phase",
+	"visited_locations", "seen_features", "discoveries",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections", "comparison",
@@ -189,7 +202,7 @@ static func encode(session: GameSession) -> Dictionary:
 	var desk: Array = []
 	for entry in workspace.desk:
 		desk.append({"resource_id": String(entry.resource_id), "on_desk": entry.on_desk,
-			"x": snappedf(entry.position.x, 0.0001), "y": snappedf(entry.position.y, 0.0001)})
+			"x": snappedf(entry.position.x, 0.0001), "y": snappedf(entry.position.y, 0.0001), "on": String(entry.under)})
 	var inspections := {}
 	var faces := workspace.faces()
 	var frames := workspace.frames()
@@ -230,6 +243,8 @@ static func encode(session: GameSession) -> Dictionary:
 			"deferred_cases": _strings(progress.deferred_cases),
 			"unlocked_drawers": _strings(progress.unlocked_drawers),
 			"opened_drawers": _strings(progress.opened_drawers),
+			"opened_parcels": _strings(progress.opened_parcels),
+			"unpacked_resources": _strings(progress.unpacked_resources),
 			"visited_locations": _strings(progress.visited_locations),
 			"seen_features": _sorted(progress.seen_features.keys()),
 			"discoveries": _strings(progress.discoveries),
@@ -306,7 +321,9 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 	if int(root["save_version"]) == 10:
 		root = migrate_v10(root)
 	if int(root["save_version"]) == 11:
-		root = migrate_v11(root)
+		root = migrate_v11(root, content)
+	if int(root["save_version"]) == 12:
+		root = migrate_v12(root, content)
 	root = settle_comparison(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
@@ -546,22 +563,66 @@ static func migrate_v10(root: Dictionary) -> Dictionary:
 	return data
 
 
-## Converts a version 11 save to version 12, starting in the office with no travel.
-static func migrate_v11(root: Dictionary) -> Dictionary:
+## Converts a version 11 save (Build 013 or the pre-merge Build 014 schema) to version
+## 12. Pure and deterministic: pre-014 saves gain empty pile links and post records
+## inferred from applied events; pre-013 Build 014 saves keep their existing pile/post
+## state and gain the daytime phase.
+static func migrate_v11(root: Dictionary, content: LibraryLoader.Result) -> Dictionary:
 	var data := root.duplicate(true)
 	data["save_version"] = 12
-	if data.get("progress") is Dictionary:
-		for key in ["visited_locations", "discoveries"]:
-			if not data["progress"].has(key):
-				data["progress"][key] = []
-		if not data["progress"].has("seen_features"):
-			data["progress"]["seen_features"] = []
-	if data.get("workspace") is Dictionary and not data["workspace"].has("location"):
-		data["workspace"]["location"] = {"id": "", "viewpoint": "", "feature": ""}
+	var progress: Variant = data.get("progress")
+	var has_post_state := progress is Dictionary \
+		and ((progress as Dictionary).has("opened_parcels") or (progress as Dictionary).has("unpacked_resources"))
+	if progress is Dictionary:
+		if not progress.has("phase"):
+			progress["phase"] = String(ProgressState.PHASE_DAY)
+		if not has_post_state:
+			var opened: Array = []
+			var unpacked: Array = []
+			var applied: Variant = progress.get("applied_events")
+			if applied is Array:
+				for event_id: Variant in applied:
+					var event := content.event(StringName(event_id)) if event_id is String else null
+					if event == null:
+						continue
+					for delivery in event.deliveries:
+						if delivery.is_parcel():
+							opened.append(String(delivery.id))
+						for item in delivery.contents:
+							unpacked.append(String(item))
+			progress["opened_parcels"] = opened
+			progress["unpacked_resources"] = unpacked
+	var workspace: Variant = data.get("workspace")
+	if not has_post_state and workspace is Dictionary and workspace.get("desk") is Array:
+		for entry: Variant in workspace["desk"]:
+			if entry is Dictionary and not entry.has("on"):
+				entry["on"] = ""
 	return data
 
 
-## Settles a version 12 save (written, or migrated) under the Build 012 acceptance
+## Version 12 on main had piles and post. Build 016 previews used version 12
+## for travel instead, so those saves also need the pile and post migration.
+static func migrate_v12(root: Dictionary, content: LibraryLoader.Result) -> Dictionary:
+	var progress: Variant = root.get("progress")
+	var workspace: Variant = root.get("workspace")
+	var travel_preview := progress is Dictionary and workspace is Dictionary \
+		and progress.has("visited_locations") and progress.has("seen_features") \
+		and progress.has("discoveries") and workspace.has("location") \
+		and not progress.has("opened_parcels") and not progress.has("unpacked_resources")
+	var data := migrate_v11(root, content) if travel_preview else root.duplicate(true)
+	data["save_version"] = 13
+	progress = data.get("progress")
+	if progress is Dictionary:
+		for key in ["visited_locations", "seen_features", "discoveries"]:
+			if not progress.has(key):
+				progress[key] = []
+	workspace = data.get("workspace")
+	if workspace is Dictionary and not workspace.has("location"):
+		workspace["location"] = {"id": "", "viewpoint": "", "feature": ""}
+	return data
+
+
+## Settles a save under the Build 012 acceptance
 ## correction: the comparison is done at the working board with what lies on the desk.
 ## Pure and deterministic: the input is not modified, and a save that already meets the
 ## rule comes back equal.
@@ -765,6 +826,7 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 			else:
 				progress.hints_revealed[inquiry.id] = int(count)
 
+	_decode_post(data, content, progress, errors)
 	_decode_deferred(data.get("deferred_cases"), content, progress, errors)
 	_decode_contacts(data.get("known_contacts"), content, progress, errors)
 	_decode_visits(data.get("visits"), content, progress, errors)
@@ -779,6 +841,25 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 					errors.append("the visitor for \"%s\" cannot be %s at night; visitors are received in daytime." \
 						% [case_id, "seated" if progress.visits[case_id] == ProgressState.VISIT_SEATED else "at the door"])
 	return progress
+
+
+## The post (Build 014): opened parcels are distinct parcels that have arrived (their
+## event applied); resources taken out of the drop box are distinct contents of packages
+## that have arrived.
+static func _decode_post(data: Dictionary, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> void:
+	for delivery_id in _ids(data, "opened_parcels", ["delivery"], errors):
+		var delivery := content.delivery(delivery_id)
+		if delivery == null or not delivery.is_parcel() or not progress.applied_events.has(delivery.event_id) \
+				or progress.opened_parcels.has(delivery_id):
+			errors.append("opened parcel \"%s\" is not a distinct parcel that has arrived." % delivery_id)
+		else:
+			progress.opened_parcels.append(delivery_id)
+	for resource_id in _ids(data, "unpacked_resources", ["book", "artifact"], errors):
+		var delivery := content.delivery_of(resource_id)
+		if delivery == null or not progress.applied_events.has(delivery.event_id) or progress.unpacked_resources.has(resource_id):
+			errors.append("\"%s\" is recorded as taken out of the drop box, but did not arrive in a package." % resource_id)
+		else:
+			progress.unpacked_resources.append(resource_id)
 
 
 ## Desk drawers: accessible ones are drawers of the desk whose unlock condition could
@@ -947,8 +1028,9 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 	else:
 		var seen: Dictionary[StringName, bool] = {}
 		for entry: Variant in desk:
-			var valid: bool = entry is Dictionary and (entry as Dictionary).size() == 4 and entry.get("resource_id") is String \
-				and entry.get("on_desk") is bool and ContentChecks.is_number(entry.get("x")) and ContentChecks.is_number(entry.get("y"))
+			var valid: bool = entry is Dictionary and (entry as Dictionary).size() == 5 and entry.get("resource_id") is String \
+				and entry.get("on_desk") is bool and ContentChecks.is_number(entry.get("x")) and ContentChecks.is_number(entry.get("y")) \
+				and entry.get("on") is String
 			if not valid:
 				errors.append("desk entry %s is malformed." % ContentChecks.describe(entry))
 				continue
@@ -960,7 +1042,10 @@ static func _decode_workspace(raw: Variant, content: LibraryLoader.Result, progr
 				errors.append("desk position of \"%s\" must be within 0..1." % resource_id)
 			else:
 				seen[resource_id] = true
-				workspace.desk.append(WorkspaceState.DeskEntry.new(resource_id, entry["on_desk"], at))
+				workspace.desk.append(WorkspaceState.DeskEntry.new(resource_id, entry["on_desk"], at, StringName(entry["on"])))
+		var piles := GameSession.pile_problem(workspace.desk, content)
+		if not piles.is_empty():
+			errors.append("the desk's piles are not possible: %s." % piles)
 
 	_decode_inspections(data.get("inspections"), content, progress, workspace, errors)
 

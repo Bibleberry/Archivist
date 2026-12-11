@@ -49,6 +49,9 @@ const VIEW_DRAWERS := &"drawers"
 ## always returns to VIEW_DRAWERS. A book or artifact read "from" a drawer
 ## (`open_view_from` VIEW_DRAWER) returns to its own home drawer.
 const VIEW_DRAWER := &"drawer"
+## The drop box by the door (Build 014): post that has arrived, before it is taken to
+## its home or the desk. In the seated view (no ID).
+const VIEW_DROP_BOX := &"drop_box"
 ## Panes in the comparative workspace: 0 on the left, 1 on the right.
 const COMPARE_PANES := 2
 
@@ -59,19 +62,25 @@ const MAX_SAVED_ZOOM := 64.0
 
 ## Where one available book, letter or artifact is: on the desk (at a normalized
 ## position) or in its home storage (with the position it last had on the desk).
+## `under` (Build 014) is the thing it rests on in a pile (&"" when it lies on the desk
+## itself, or is put away): a pile's members follow one another in the desk order, base
+## first, and each one's position is set by the stacking rule (DeskStacking).
 class DeskEntry:
 	extends RefCounted
 	var resource_id: StringName
 	var on_desk := false
 	var position := Vector2(0.5, 0.5)
+	var under: StringName = &""
 
-	func _init(id: StringName = &"", desk := false, at := Vector2(0.5, 0.5)) -> void:
+	func _init(id: StringName = &"", desk := false, at := Vector2(0.5, 0.5), resting_on: StringName = &"") -> void:
 		resource_id = id
 		on_desk = desk
 		position = at
+		under = resting_on
 
 	func equals(other: DeskEntry) -> bool:
-		return resource_id == other.resource_id and on_desk == other.on_desk and position.is_equal_approx(other.position)
+		return resource_id == other.resource_id and on_desk == other.on_desk and position.is_equal_approx(other.position) \
+			and under == other.under
 
 
 ## How one face of an artifact was last framed: `zoom` 1 is the whole face fitted to

@@ -33,8 +33,7 @@ func _sheet_style() -> StyleBox:
 func show_cabinet(session: GameSession) -> void:
 	_present("Specimen cabinet", "Photographs and objects are kept here. Look at one closely, or take it to the desk.")
 	_look_buttons.clear()
-	var ids := session.content.artifacts_in_storage(ArtifactData.STORAGE_CABINET).filter(
-		func(artifact_id: StringName) -> bool: return session.is_available(artifact_id))
+	var ids := session.kept_in(ArtifactData.STORAGE_CABINET)
 	if ids.is_empty():
 		_label(body, "The cabinet is empty. Things sent to the office are put here.", 22, MUTED_INK)
 	elif session.stored_resources(ArtifactData.STORAGE_CABINET).is_empty():

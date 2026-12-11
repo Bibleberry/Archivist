@@ -249,9 +249,12 @@ func _test_cabinet_and_delivery() -> void:
 	for day in [1, 2, 3]:
 		t._check(not session.advance_day(day).events.any(func(e: EventData) -> bool: return e.id == PARCEL), "no parcel on day %d" % (day + 1))
 	var day5 := session.advance_day(4)
-	t._check(day5.events.size() == 1 and day5.events[0].id == PARCEL and session.is_available(TOKEN)
-		and session.stored_resources(CABINET) == [PHOTO, TOKEN] and session.is_unread(TOKEN) and not session.is_on_desk(TOKEN),
-		"on day 5 the parcel puts the token in the cabinet, new")
+	t._check(day5.events.size() == 1 and day5.events[0].id == PARCEL and session.is_available(TOKEN) and session.in_drop_box(TOKEN)
+		and session.stored_resources(CABINET) == [PHOTO] and session.is_unread(TOKEN) and not session.is_on_desk(TOKEN),
+		"on day 5 the parcel is left in the drop box with the token in it, new")
+	t._check(not session.take_from_drop_box(TOKEN, false) and session.open_parcel(&"delivery_demo_token_parcel")
+		and session.take_from_drop_box(TOKEN, false) and session.stored_resources(CABINET) == [PHOTO, TOKEN] and session.is_unread(TOKEN),
+		"once the parcel is opened the token can be put in the cabinet, still new")
 	t._check(session.expected_arrivals().has(MABEL), "its owner is expected the same day")
 	for day in [5, 6, 7]:
 		t._check(session.advance_day(day).events.is_empty(), "the parcel never comes again (day %d)" % (day + 1))
@@ -515,9 +518,9 @@ func _test_migrations() -> void:
 	if day6.is_ok():
 		var session := GameSession.new(_library, day6.progress, day6.workspace)
 		t._check(session.progress.day == 6 and session.is_resolved(EDITH) and session.initial_events.size() == 1
-			and session.initial_events[0].id == PARCEL and session.is_available(TOKEN) and session.stored_resources(CABINET) == [PHOTO, TOKEN]
-			and session.is_unread(TOKEN) and session.started_with_changes(),
-			"Build 007, day 6: the day-5 parcel, new to this content, arrives once at the start, in the cabinet")
+			and session.initial_events[0].id == PARCEL and session.is_available(TOKEN) and session.in_drop_box(TOKEN)
+			and session.stored_resources(CABINET) == [PHOTO] and session.is_unread(TOKEN) and session.started_with_changes(),
+			"Build 007, day 6: the day-5 parcel, new to this content, arrives once at the start, in the drop box")
 		t._check(session.initial_arrivals.any(func(c: CaseData) -> bool: return c.id == MABEL)
 			and session.expected_arrivals().has(MABEL), "its owner is expected, as for any inquiry new to the content")
 		var again := _round_trip(session)
@@ -962,10 +965,13 @@ func _test_demo_inquiry_in_office() -> void:
 		await t.advance_calendar(office)
 	await t.advance_calendar(office, false, false)
 	var result := office.calendar_view.text()
-	t._check(session.progress.day == 5 and result.contains("small parcel") and result.contains("specimen cabinet"),
-		"day 5's notice says a parcel came and that it is in the specimen cabinet: %s" % result)
+	t._check(session.progress.day == 5 and result.contains("small parcel") and result.contains("drop box by the door"),
+		"day 5's notice says a parcel came and that it is in the drop box by the door: %s" % result)
 	t._click(t._centre(office.calendar_view.close_button()))
 	await t._frames(1)
+	t._check(office.drop_box.badge_text() == "Post" and office.specimen_cabinet.badge_text().is_empty()
+		and office.turn_right_button.badge_text().is_empty(), "the drop box shows post; the cabinet says nothing yet")
+	await t.fetch_post(office)
 	t._check(office.specimen_cabinet.badge_text() == "New" and office.specimen_cabinet.item_count == 2
 		and office.turn_right_button.badge_text() == "New", "the cabinet, and the way to its wall, show something new")
 	# Earlier visitors are not seen today; Mabel Hurst is.
@@ -1096,6 +1102,7 @@ func _day5_session() -> GameSession:
 	var session := GameSession.new(_library)
 	for day in [1, 2, 3, 4]:
 		session.advance_day(day)
+	t.collect_post(session)
 	return session
 
 

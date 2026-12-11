@@ -18,6 +18,8 @@ extends Control
 signal activated
 signal move_requested
 signal moved
+## The pile button on the top of a pile (Build 014): list what is in the pile.
+signal pile_requested
 
 ## Travel (in canvas units) separating a tap from a drag; generous for fingers.
 const DRAG_THRESHOLD := 14.0
@@ -32,6 +34,9 @@ var _dragging := false
 var _press_global := Vector2.ZERO
 var _grab_offset := Vector2.ZERO
 var _highlighted := false
+var _pile_button: Button
+var _pile_level := 0
+var _pile_height := 1
 
 
 func _ready() -> void:
@@ -102,6 +107,45 @@ func footprint() -> Rect2:
 	return Rect2(Vector2.ZERO, size)
 
 
+## Where it lies in a pile (Build 014): `level` from the pile's base (0), in a pile of
+## `height` (1: it lies on its own). Only the top of a pile offers its own buttons (Move,
+## Put away) and the pile's list ("Pile: n"); what lies beneath shows its edges and can
+## still be pressed or dragged out where it shows.
+func set_pile_state(level: int, height: int) -> void:
+	_pile_level = maxi(level, 0)
+	_pile_height = maxi(height, 1)
+	var top := _pile_level == _pile_height - 1
+	var actions := get_node_or_null("Actions") as Control
+	if actions:
+		actions.visible = top
+	if _pile_height > 1 and top and _pile_button == null:
+		_pile_button = Button.new()
+		_pile_button.name = "PileButton"
+		_pile_button.add_theme_font_size_override("font_size", 17)
+		_pile_button.custom_minimum_size = Vector2(84, 44)
+		_pile_button.pressed.connect(pile_requested.emit)
+		add_child(_pile_button)
+		_pile_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		_pile_button.position = Vector2(18, 6)
+	if _pile_button:
+		_pile_button.visible = _pile_height > 1 and top
+		_pile_button.text = "Pile: %d" % _pile_height
+		_pile_button.accessibility_name = "A pile of %d: list what is in it" % _pile_height
+	queue_redraw()
+
+
+func pile_button() -> Button:
+	return _pile_button if _pile_button and _pile_button.visible else null
+
+
+func pile_level() -> int:
+	return _pile_level
+
+
+func pile_height() -> int:
+	return _pile_height
+
+
 ## Marks the object as selected for placement (tap/select/place mode).
 func set_highlighted(highlighted: bool) -> void:
 	_highlighted = highlighted
@@ -109,11 +153,13 @@ func set_highlighted(highlighted: bool) -> void:
 
 
 ## Centres the object on a point in its parent's coordinates, kept fully on the desk.
-## Like a drag, placing puts it on top of anything already there.
-func place_centered_at(parent_point: Vector2) -> void:
+## Like a drag, placing puts it on top of anything already there. `announce` false
+## places it without emitting `moved` (a whole pile is being placed; the workspace says so).
+func place_centered_at(parent_point: Vector2, announce := true) -> void:
 	move_to_front()
 	_set_clamped_position(parent_point - size / 2.0)
-	moved.emit()
+	if announce:
+		moved.emit()
 
 
 func apply_normalized_position() -> void:

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "townart_demo_hollins_ford",
+  "aspect": {"x": 3, "y": 2},
+  "image": null,
+  "water": [
+    {"id": "street_creek", "label": "Sallow Creek", "width": 0.022,
+     "points": [[0.0, 0.18], [0.25, 0.2], [0.5, 0.17], [0.78, 0.22], [1.0, 0.2]]},
+    {"id": "street_mill_race", "label": "mill race", "width": 0.01,
+     "points": [[0.2, 0.2], [0.17, 0.36], [0.12, 0.55], [0.05, 0.75]]}
+  ],
+  "streets": [
+    {"id": "street_main", "label": "Main Street", "width": 0.016,
+     "points": [[0.04, 0.62], [0.3, 0.6], [0.52, 0.52], [0.8, 0.5], [0.98, 0.52]]},
+    {"id": "street_tanner", "label": "Tanner Street", "width": 0.012,
+     "points": [[0.52, 0.52], [0.62, 0.4], [0.72, 0.3], [0.78, 0.2]]},
+    {"id": "street_church", "label": "Church Lane", "width": 0.01,
+     "points": [[0.3, 0.6], [0.32, 0.4], [0.3, 0.2]]},
+    {"id": "street_depot", "label": "Depot Road", "width": 0.012,
+     "points": [[0.52, 0.52], [0.58, 0.7], [0.64, 0.95]]},
+    {"id": "street_river_walk", "label": "Lower Walk", "width": 0.008,
+     "points": [[0.58, 0.7], [0.7, 0.76], [0.9, 0.8]]}
+  ],
+  "fences": [
+    {"id": "street_long_fence", "label": "long fence", "points": [[0.1, 0.3], [0.25, 0.28]]}
+  ],
+  "bridges": [
+    {"id": "lmk_footbridge", "at": {"x": 0.79, "y": 0.205}}
+  ],
+  "landmarks": [
+    {"id": "lmk_chapel", "label": "Chapel", "at": {"x": 0.635, "y": 0.355}, "shape": "chapel"},
+    {"id": "lmk_depot", "label": "Depot", "at": {"x": 0.65, "y": 0.92}, "shape": "block"},
+    {"id": "lmk_mill", "label": "Mill", "at": {"x": 0.07, "y": 0.72}, "shape": "block"},
+    {"id": "lmk_bandstand", "label": "Bandstand", "at": {"x": 0.72, "y": 0.6}, "shape": "round"}
+  ],
+  "provenance": {"kind": "procedural_placeholder", "notes": "Drawn in code from these points by scenes/town/town_map_canvas.gd. Original to this project; replace with a painted plan by setting image."}
+}

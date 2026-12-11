@@ -181,7 +181,7 @@ func _test_save_version10() -> void:
 	var encoded := SaveCodec.encode(session)
 	t._check(SaveCodec.SAVE_VERSION >= 10 and encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["workspace"]["facing"] == "board"
 		and encoded["workspace"]["open_view"] == {"kind": "book", "id": String(HANDLING), "from": ""},
-		"version 10 (and later) records the working board as the facing, beside the book open there")
+		"version 10 and later record the working board as the facing, beside the book open there")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
 	t._check(decoded.is_ok() and decoded.migrated_from == 0 and decoded.workspace.facing == OfficeRoom.BOARD,
 		"it loads back at the board: %s" % "; ".join(decoded.errors))
@@ -224,7 +224,7 @@ func _test_migration_of_build011_saves() -> void:
 		if not decoded.is_ok():
 			continue
 		var session := GameSession.new(_library, decoded.progress, decoded.workspace)
-		var again := SaveCodec.encode(session)
+		var again: Dictionary = t.without_build014(SaveCodec.encode(session))
 		t.before_travel(again, JSON.parse_string(original)["content_version"])
 		t._check(JSON.stringify(again["workspace"]["desk"]) == JSON.stringify(raw["workspace"]["desk"]),
 			"%s: the desk (what lies there, where, in what order) is exactly as saved" % path.get_file())
@@ -811,7 +811,7 @@ func _test_build011_saves_in_office() -> void:
 	var office: HistorianOffice = await t._new_office(path)
 	t._check(office.save_notice_text().is_empty() and office.reader.is_open() and office.reader.close_button().text == "Back to desk"
 		and office.facing() == OfficeRoom.BOARD, "a Build 011 save reading from the desk reopens the book over the board, without a notice")
-	t._check(JSON.stringify(SaveCodec.encode(office.session)["workspace"]["desk"]) == JSON.stringify(raw["workspace"]["desk"]),
+	t._check(JSON.stringify(t.without_build014(SaveCodec.encode(office.session))["workspace"]["desk"]) == JSON.stringify(raw["workspace"]["desk"]),
 		"its desk is kept exactly: what lies there, where and in what order")
 	office.reader.close()
 	await t._frames(2)

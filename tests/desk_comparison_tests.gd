@@ -157,7 +157,7 @@ func _test_where_comparison_opens() -> void:
 # --- Saves -----------------------------------------------------------------------------------
 
 func _test_settling_saves() -> void:
-	t._check(SaveCodec.SAVE_VERSION == 12, "the format is version 12 with travel and day/night")
+	t._check(SaveCodec.SAVE_VERSION == 13, "save version 13 combines travel with piles and post")
 	var session := _playtest_session()
 	session.turn_to(OfficeRoom.BOARD)
 	session.compare_source(0, HANDLING)

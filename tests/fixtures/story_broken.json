@@ -1,0 +1,41 @@
+{
+	"schema_version": 1,
+	"id": "story_demo_broken",
+	"label": "Deliberately broken story manifest for validator tests",
+	"known_cases": [{"id": "case_story_demo_a", "label": "A"}],
+	"chapters": [
+		{"id": "chapter_broken_one", "label": "One", "entrance": {}},
+		{"id": "chapter_broken_two", "label": "Two", "entrance": {"in_chapter": "chapter_broken_two"},
+			"exit": {"chapter_reached": "chapter_broken_missing"}}
+	],
+	"occurrences": [
+		{"id": "occurrence_broken_unknown_case", "condition": {"required_resolved_cases": ["case_story_nobody"]},
+			"presentation": {"kind": "correspondence", "cue": "A letter."}, "text": {"heading": "Unknown"}},
+		{"id": "occurrence_broken_days", "condition": {"min_day": 5, "max_day": 2},
+			"presentation": {"kind": "knock", "cue": "A knock."}, "text": {"heading": "Days"}},
+		{"id": "occurrence_broken_flag", "condition": {"required_flags": {"never_set_anywhere": true}},
+			"presentation": {"kind": "sound", "cue": "A sound."}, "text": {"heading": "Flag"}},
+		{"id": "occurrence_broken_self", "condition": {"after_occurrence": {"id": "occurrence_broken_self", "days": 1}},
+			"presentation": {"kind": "telephone", "cue": "A ring."}, "text": {"heading": "Self"}},
+		{"id": "occurrence_broken_ping", "condition": {"after_occurrence": {"id": "occurrence_broken_pong", "days": 0}},
+			"presentation": {"kind": "telephone", "cue": "A ring."}, "text": {"heading": "Ping"}},
+		{"id": "occurrence_broken_pong", "condition": {"after_occurrence": {"id": "occurrence_broken_ping", "days": 0}},
+			"presentation": {"kind": "telephone", "cue": "A ring."}, "text": {"heading": "Pong"}},
+		{"id": "occurrence_broken_twin", "condition": {"min_day": 2},
+			"presentation": {"kind": "knock", "cue": "A knock."}, "text": {"heading": "Twin", "body": "Same."}},
+		{"id": "occurrence_broken_twin", "condition": {"min_day": 3},
+			"presentation": {"kind": "knock", "cue": "A knock."}, "text": {"heading": "Twin again"}},
+		{"id": "occurrence_broken_copy_a", "condition": {"min_day": 4},
+			"presentation": {"kind": "knock", "cue": "A knock."}, "text": {"heading": "Copy", "body": "Same."}},
+		{"id": "occurrence_broken_copy_b", "condition": {"min_day": 4},
+			"presentation": {"kind": "knock", "cue": "A knock."}, "text": {"heading": "Copy", "body": "Same."}},
+		{"id": "occurrence_broken_order_a", "condition": {"min_day": 6},
+			"presentation": {"kind": "correspondence", "cue": "A letter."}, "text": {"heading": "Order A"}},
+		{"id": "occurrence_broken_order_b", "condition": {"min_day": 6},
+			"presentation": {"kind": "telephone", "cue": "A ring."}, "text": {"heading": "Order B"}},
+		{"id": "occurrence_broken_scope", "chapter": "chapter_broken_one", "condition": {"in_chapter": "chapter_broken_two"},
+			"presentation": {"kind": "sound", "cue": "A sound."}, "text": {"heading": "Scope"}},
+		{"id": "occurrence_broken_both", "condition": {"required_open_cases": ["case_story_demo_a"], "required_resolved_cases": ["case_story_demo_a"]},
+			"presentation": {"kind": "sound", "cue": "A sound."}, "text": {"heading": "Both"}}
+	]
+}

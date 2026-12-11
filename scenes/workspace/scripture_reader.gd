@@ -43,6 +43,9 @@ const COLLECT_TEXT := "Add to findings"
 const COLLECTED_TEXT := "In findings: remove"
 const BODY_FONT_SIZES: PackedInt32Array = [20, 24, 28, 32, 38]
 const DEFAULT_FONT_STEP := 1
+## Steps from DEFAULT_FONT_STEP for the player's reading text preference (Build 022);
+## see BookReader.text_offset.
+static var text_offset := 0
 ## Movement (in canvas pixels) beyond which a press is a scroll, not a tap.
 const TAP_SLOP := 12.0
 const TESTAMENTS := {"old": "Old Testament", "new": "New Testament"}
@@ -160,6 +163,10 @@ func _ready() -> void:
 	_larger_button = _make_button("A+", "Larger text", 80)
 	_larger_button.pressed.connect(_change_font_step.bind(1))
 	header.add_child(_larger_button)
+	add_to_group(&"text_scaled")
+	_font_step = standard_font_step()
+	_smaller_button.disabled = _font_step == 0
+	_larger_button.disabled = _font_step == BODY_FONT_SIZES.size() - 1
 	_compare_button = _make_button("Compare", "Compare this chapter with another source, side by side", 150)
 	_compare_button.name = "CompareButton"
 	_compare_button.tooltip_text = "Set this chapter beside another source"
@@ -718,6 +725,15 @@ func _process(_delta: float) -> void:
 	_scrolling_to_target = true
 	_scroll.scroll_vertical = 0 if row == null or _scroll_target <= 1 else int(row.position.y)
 	_scrolling_to_target = false
+
+
+static func standard_font_step() -> int:
+	return clampi(DEFAULT_FONT_STEP + text_offset, 0, BODY_FONT_SIZES.size() - 1)
+
+
+## The reading preference changed: back to the standard step for it.
+func apply_text_offset() -> void:
+	_change_font_step(standard_font_step() - _font_step)
 
 
 func _change_font_step(delta: int) -> void:

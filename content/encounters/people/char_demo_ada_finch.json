@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "char_demo_ada_finch",
+  "name": "Ada Finch",
+  "role": "Keeps the apple stall on the market square",
+  "portraits": {"neutral": null},
+  "appearance": {
+    "skin": "#eac4a2", "hair": "#b88a4a", "hair_style": "short",
+    "headwear": "none", "hat": "#4a3a2a",
+    "coat": "#8a3f2e", "collar": "#f2ead8", "build": "slight"
+  },
+  "bio": "Has kept the apple stall for thirty years and has opinions about every road out of town.",
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"}
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "encounter_demo_mabel_in_the_square",
+  "title": "Miss Hurst in the square (demonstration)",
+  "person": "char_demo_mabel_hurst",
+  "presentation": "place",
+  "repeatable": true,
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"},
+  "beats": [
+    { "id": "spotted", "speaker": "narration",
+      "text": "Outside the draper's, a young woman is sweeping the step. She looks up and waves the broom." },
+    { "id": "hello",
+      "text": "Oh, hello! You're the one at the college office. I'm on my break, near enough. Isn't it a fine day for once?",
+      "choices": [
+        { "label": "Glance towards the river road", "next": "mill", "requires": ["fact_demo_heard_of_mill"] },
+        { "label": "Smile and let her get back to work", "next": "bye" }
+      ] },
+    { "id": "mill",
+      "text": "The old mill? Mrs Finch is always on about it. My gran said it was haunted, but my gran said that about the post office." },
+    { "id": "bye", "end": "greeted",
+      "text": "I'd better finish this step before Mr Pell sees me. Good to see you." }
+  ],
+  "revisit": [
+    { "id": "again",
+      "text": "Twice in a week! Still busy? Me too. Mind the puddle there." },
+    { "id": "again_bye", "end": "greeted_again", "speaker": "narration",
+      "text": "She goes back to her sweeping, humming." }
+  ]
+}

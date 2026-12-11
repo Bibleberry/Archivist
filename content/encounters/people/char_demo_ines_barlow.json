@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "char_demo_ines_barlow",
+  "name": "Ines Barlow",
+  "role": "Walks her dog by the river most afternoons",
+  "portraits": {"neutral": null},
+  "appearance": {
+    "skin": "#c68e6a", "hair": "#2e2420", "hair_style": "bun",
+    "headwear": "cloche", "hat": "#6b5a3a",
+    "coat": "#7a6a52", "collar": "#efe7d6", "spectacles": true, "build": "medium"
+  },
+  "bio": "A retired schoolmistress who knows the river path better than the river does.",
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"}
+}

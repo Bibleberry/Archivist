@@ -376,6 +376,8 @@ The referenced letter must exist in a real package. Both case success and delive
 }
 ```
 
+> **Chapters and story occurrences** (Build 015 prototype, not yet in the library) extend this predicate and reuse these effects: see [story_workshop.md](story_workshop.md).
+
 ## 9. Workshop: Automated and Editorial Validation
 
 Introduce validation alongside the implemented content surface, not as a separate upfront software project.

@@ -1,0 +1,87 @@
+{
+	"schema_version": 1,
+	"id": "story_demo_workshop",
+	"label": "Chapter and story event workshop (synthetic)",
+	"provenance": {
+		"origin": "Build 015 synthetic demonstration. Neutral labels only: no storyline, antagonist or revelation.",
+		"rights": "Original to this repository."
+	},
+	"notes": "Developer-facing. Chapters: one ends when inquiry A is resolved; two begins on the next day or later and ends two days in once a correspondent has written; three is open-ended. Inquiry B is research that may stay open across every chapter. Inquiry C is independent of chapters and has a recurring correspondent.",
+	"known_cases": [
+		{"id": "case_story_demo_a", "label": "Demonstration inquiry A"},
+		{"id": "case_story_demo_b", "label": "Demonstration inquiry B (long-running)"},
+		{"id": "case_story_demo_c", "label": "Demonstration inquiry C (recurring correspondent)"},
+		{"id": "case_story_demo_d", "label": "Demonstration inquiry D"}
+	],
+	"chapters": [
+		{
+			"id": "chapter_demo_first",
+			"label": "Chapter one (demonstration)",
+			"entrance": {},
+			"exit": {"required_resolved_cases": ["case_story_demo_a"]},
+			"on_enter": {"unlock_cases": ["case_story_demo_a", "case_story_demo_b", "case_story_demo_c"]}
+		},
+		{
+			"id": "chapter_demo_second",
+			"label": "Chapter two (demonstration)",
+			"entrance": {"min_day": 3},
+			"exit": {"min_days_in_chapter": 2, "required_flags": {"demo_second_letter_read": true}},
+			"on_enter": {"unlock_cases": ["case_story_demo_d"]}
+		},
+		{
+			"id": "chapter_demo_third",
+			"label": "Chapter three (demonstration)",
+			"entrance": {}
+		}
+	],
+	"occurrences": [
+		{
+			"id": "occurrence_demo_first_knock",
+			"chapter": "chapter_demo_first",
+			"condition": {"min_day": 2, "phase": "day"},
+			"presentation": {"kind": "knock", "cue": "The door shows: Knock, knock!", "sound": true},
+			"text": {"heading": "A caller at the door", "body": "A demonstration caller leaves a neutral message and goes on their way."},
+			"effects": {"set_flags": {"demo_caller_met": true}}
+		},
+		{
+			"id": "occurrence_demo_correspondent",
+			"condition": {"required_open_cases": ["case_story_demo_c"]},
+			"presentation": {"kind": "correspondence", "cue": "A letter is in the correspondence tray."},
+			"text": {"heading": "A letter from the correspondent", "body": "A demonstration correspondent writes again about inquiry C. Nothing in it is a clue."},
+			"repeat": {"limit": 3, "interval_days": 2}
+		},
+		{
+			"id": "occurrence_demo_second_letter",
+			"chapter": "chapter_demo_second",
+			"condition": {},
+			"sequence": 1,
+			"presentation": {"kind": "correspondence", "cue": "A letter is in the correspondence tray."},
+			"text": {"heading": "A letter marking a new chapter", "body": "A demonstration letter. It names no plot and asks nothing."},
+			"effects": {"set_flags": {"demo_second_letter_read": true}}
+		},
+		{
+			"id": "occurrence_demo_second_call",
+			"chapter": "chapter_demo_second",
+			"condition": {},
+			"sequence": 2,
+			"presentation": {"kind": "telephone", "cue": "The telephone is ringing.", "sound": true},
+			"text": {"heading": "A telephone call", "body": "A demonstration caller rings to say they will write. They do not say about what."}
+		},
+		{
+			"id": "occurrence_demo_delayed_parcel",
+			"condition": {"after_occurrence": {"id": "occurrence_demo_second_call", "days": 2}},
+			"presentation": {"kind": "correspondence", "cue": "A small parcel lies in the correspondence tray."},
+			"text": {"heading": "A parcel, as promised", "body": "The parcel the caller mentioned two days ago. It holds a neutral demonstration note."},
+			"effects": {"set_flags": {"demo_parcel_received": true}}
+		},
+		{
+			"id": "occurrence_demo_night_sound",
+			"condition": {"phase": "night", "chapter_reached": "chapter_demo_second"},
+			"optional": true,
+			"lifecycle": "ambient",
+			"presentation": {"kind": "sound", "cue": "An unfamiliar sound, somewhere in the building.", "sound": true},
+			"text": {"heading": "A sound in the night", "body": "A neutral, unexplained sound. Investigating it is optional."},
+			"effects": {"set_flags": {"demo_night_sound_heard": true}}
+		}
+	]
+}

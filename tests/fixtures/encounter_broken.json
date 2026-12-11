@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "encounter_test_broken",
+  "title": "A broken encounter (test fixture)",
+  "person": "char_demo_nobody",
+  "presentation": "porch",
+  "affinity": 3,
+  "information": {
+    "info_test_way": { "kind": "direction", "summary": "A way somewhere.", "subject": "place_test_somewhere" },
+    "info_test_unused": { "summary": "Never said." }
+  },
+  "beats": [
+    { "id": "start", "text": "Hello.", "next": "nowhere" },
+    { "id": "reply", "speaker": "intern", "text": "I would like to ask about the mill." },
+    { "id": "many", "text": "Choose.", "choices": [
+      { "label": "One", "next": "start" }, { "label": "Two", "next": "start" },
+      { "label": "Three", "next": "start" }, { "label": "Four", "next": "start" } ] },
+    { "id": "unlabelled", "text": "Hm.", "choices": [ { "next": "start" } ] },
+    { "id": "start", "text": "Again.", "gives": ["info_test_missing"] },
+    { "id": "silent", "text": "", "voice": "res://assets/hello.ogg" }
+  ]
+}

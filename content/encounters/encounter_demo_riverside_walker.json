@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "encounter_demo_riverside_walker",
+  "title": "A walker on the river path (demonstration)",
+  "person": "char_demo_ines_barlow",
+  "presentation": "place",
+  "stranger_label": "A woman with a small dog",
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"},
+  "beats": [
+    { "id": "approach", "speaker": "narration",
+      "text": "On the river path a woman in spectacles has stopped to let her small dog investigate a post." },
+    { "id": "remark",
+      "text": "He has to read every post, this one. Every single one. You'd think the news never changed." },
+    { "id": "opinion",
+      "text": "They want to put a new footbridge in, further up. I think it's a mistake. The old ferry steps have done well enough since before my grandmother.",
+      "choices": [
+        { "label": "Nod and walk on with her a little way", "next": "walk" },
+        { "label": "Wish her a good afternoon", "outcome": "parted" }
+      ] },
+    { "id": "walk", "discloses_name": true,
+      "text": "Barlow, since we're walking. Ines Barlow. I taught at the board school for thirty-one years, so I'm afraid I hold opinions as a matter of habit." },
+    { "id": "parting", "end": "walked",
+      "text": "This is where we turn back. Good afternoon to you." }
+  ]
+}

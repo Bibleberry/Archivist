@@ -407,8 +407,10 @@ func _ready() -> void:
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
 	if title_return_enabled:
 		_add_title_button()
+	AudioDirector.ensure_shared_buses()
 	_knock_player = AudioStreamPlayer.new()
 	_knock_player.name = "KnockSound"
+	_knock_player.bus = AudioDirector.BUS_SFX
 	_knock_player.stream = KnockSound.stream()
 	_knock_player.volume_db = -4.0
 	add_child(_knock_player)

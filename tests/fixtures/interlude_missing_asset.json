@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "interlude_demo_broken",
+  "title": "A broken sequence (validation example)",
+  "beats": [
+    { "id": "first", "image": "res://assets/interludes/road_at_dusk.png", "text": "This beat is fine." },
+    { "id": "second", "image": "res://assets/interludes/no_such_picture.png", "text": "This picture does not exist." },
+    { "id": "third", "layout": "text" },
+    { "id": "third", "image": "res://assets/interludes/lamp_window.png", "transition": "wipe", "focus": [2, 0] }
+  ],
+  "autoplay_seconds": 4
+}

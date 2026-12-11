@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "loc_test_closed",
+  "name": "Closed",
+  "arrival_viewpoint": "vp_test_closed_a",
+  "routes": [
+    "loc_office"
+  ],
+  "availability": {
+    "required_flags": {
+      "never_set_anywhere": true
+    }
+  },
+  "viewpoints": [
+    {
+      "id": "vp_test_closed_a",
+      "name": "A",
+      "features": [
+        {
+          "id": "feat_test_closed_a",
+          "kind": "fixture",
+          "label": "A thing",
+          "area": [
+            0.1,
+            0.1,
+            0.2,
+            0.2
+          ],
+          "passages": [
+            {
+              "body": "Text."
+            }
+          ],
+          "discovery": {
+            "id": "disc_test_closed",
+            "title": "T",
+            "note": "N",
+            "set_flags": {
+              "from_closed": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

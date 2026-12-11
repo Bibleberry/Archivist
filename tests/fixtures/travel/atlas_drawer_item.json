@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "atlas_test_drawer_item",
+  "home": {
+    "id": "loc_office",
+    "routes": [
+      "loc_test_drawer_item"
+    ]
+  },
+  "locations": [
+    {
+      "id": "loc_test_drawer_item",
+      "path": "res://tests/fixtures/travel/loc_test_drawer_item.json"
+    }
+  ],
+  "art": "res://tests/fixtures/travel/art_drawer_item.json"
+}

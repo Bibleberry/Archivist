@@ -12,7 +12,7 @@
     {"id": "drawer_demo_right_1", "label": "Right pedestal, first thin drawer", "bank": "right", "size": "thin", "unlock": {}},
     {"id": "drawer_demo_right_2", "label": "Right pedestal, second thin drawer", "bank": "right", "size": "thin"},
     {"id": "drawer_demo_right_3", "label": "Right pedestal, middle drawer", "bank": "right", "size": "medium"},
-    {"id": "drawer_demo_right_4", "label": "Right pedestal, upper deep drawer", "bank": "right", "size": "large"},
+    {"id": "drawer_demo_right_4", "label": "Right pedestal, upper deep drawer", "bank": "right", "size": "large", "unlock": {"required_flags": {"knows_spare_drawer_key": true}}},
     {"id": "drawer_demo_right_5", "label": "Right pedestal, bottom drawer", "bank": "right", "size": "large"}
   ],
   "provenance": {

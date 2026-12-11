@@ -81,7 +81,7 @@ func _test_storage_metadata() -> void:
 			"%s (%s) is kept in %s" % [book.id, book.type, expected])
 	t._check(_library.book(HANDLING).starts_on_desk() and not _library.book(DAYBOOK).starts_on_desk()
 		and not _library.book(LETTER).starts_on_desk(), "only the authored starting book begins on the desk")
-	t._check(_library.books_in_storage(TRAY) == [CARROW_LETTER, LETTER, &"book_demo_night_note"]
+	t._check(_library.books_in_storage(TRAY) == [CARROW_LETTER, LETTER, &"book_demo_night_note", &"book_demo_notes_town_plan", &"book_demo_notes_hall_stone"]
 		and _library.books_in_storage(SHELF) == [HANDLING, MAPS_BOOK, SURVEY, DAYBOOK, HANDBOOK, MARKS, BIBLE], "storage lists its resources in manifest order")
 
 	var base: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/books/book_demo_professor_letter.json"))

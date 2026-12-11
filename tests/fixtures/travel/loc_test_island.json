@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "loc_test_island",
+  "name": "loc_test_island",
+  "arrival_viewpoint": "vp_test_island_a",
+  "routes": [
+    "loc_office"
+  ],
+  "viewpoints": [
+    {
+      "id": "vp_test_island_a",
+      "name": "vp_test_island_a",
+      "links": [],
+      "features": [
+        {
+          "id": "feat_test_island_a",
+          "kind": "fixture",
+          "label": "A thing",
+          "area": [
+            0.1,
+            0.1,
+            0.2,
+            0.2
+          ],
+          "passages": [
+            {
+              "body": "Text."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp_test_island_b",
+      "name": "vp_test_island_b",
+      "links": [
+        {
+          "to": "vp_test_island_a",
+          "label": "Back",
+          "side": "back"
+        }
+      ],
+      "features": [
+        {
+          "id": "feat_test_island_b",
+          "kind": "fixture",
+          "label": "A thing",
+          "area": [
+            0.1,
+            0.1,
+            0.2,
+            0.2
+          ],
+          "passages": [
+            {
+              "body": "Text."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

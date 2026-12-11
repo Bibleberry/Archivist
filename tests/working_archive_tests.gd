@@ -307,7 +307,7 @@ func _test_post_content_checks() -> void:
 
 
 func _test_post_saves() -> void:
-	t._check(SaveCodec.SAVE_VERSION == 12, "Build 014 writes save version 12")
+	t._check(SaveCodec.SAVE_VERSION == 13, "save version 13 retains Build 014 piles and post")
 	# A version 10 save made before the parcel came: it is delivered to the box later.
 	var session := GameSession.new(_library)
 	for day in [1, 2]:
@@ -359,7 +359,7 @@ func _test_post_saves() -> void:
 func _test_playtest_fixture() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYTEST014))
 	var decoded := SaveCodec.decode(raw, _library) if raw is Dictionary else null
-	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 0, "the Build 014 playtest save is a valid version 12 save")
+	t._check(decoded != null and decoded.is_ok() and decoded.migrated_from == 12, "the Build 014 playtest save migrates from version 12")
 	if decoded == null or not decoded.is_ok():
 		return
 	var session := GameSession.new(_library, decoded.progress, decoded.workspace)

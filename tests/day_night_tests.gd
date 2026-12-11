@@ -238,8 +238,8 @@ func _test_saves() -> void:
 	var session := _fresh()
 	session.begin_night(1)
 	var encoded := SaveCodec.encode(session)
-	t._check(SaveCodec.SAVE_VERSION == 12 and encoded["save_version"] == 12 and encoded["progress"]["phase"] == "night",
-		"version 12 records the phase")
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["progress"]["phase"] == "night",
+		"the current version records the phase")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
 	t._check(decoded.is_ok() and decoded.progress.phase == NIGHT and decoded.migrated_from == 0, "and reads it back")
 
@@ -269,7 +269,7 @@ func _test_saves() -> void:
 
 	var cases := {
 		"an unknown phase": func(data: Dictionary) -> void: data["progress"]["phase"] = "dusk",
-		"no phase in a version 12 save": func(data: Dictionary) -> void: data["progress"].erase("phase"),
+		"no phase in a current save": func(data: Dictionary) -> void: data["progress"].erase("phase"),
 		"a visitor at the door at night": func(data: Dictionary) -> void:
 			data["progress"]["phase"] = "night"
 			data["progress"]["visits"] = [{"case_id": String(EDITH), "stage": "at_door"}],

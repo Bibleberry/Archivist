@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_notes_town_plan",
+  "type": "letter",
+  "title": "Notes: the framed town plan",
+  "author": "Your own notes (placeholder)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "storage": "correspondence",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": [
+    "demo",
+    "travel",
+    "placeholder"
+  ],
+  "pages": [
+    {
+      "id": "page_demo_notes_town_plan_1",
+      "page_number": 1,
+      "heading": "Copied at the Record Office",
+      "body": "Framed plan of the old town, by the map press (linen, ink).\n\nMarket square drawn large. Market Hall on its east side.\n\nSurveyor's margin note, copied exactly: the foundation stone \"faces the square, not the street\".\n\n(Your own notes, made at the County Record Office in the Build 016 demonstration.)",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_notes_town_plan_2",
+      "page_number": 2,
+      "heading": "Still to check",
+      "body": "Does the stone really face the square? If ever passing the Market Hall, look.",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

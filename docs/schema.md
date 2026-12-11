@@ -442,6 +442,7 @@ An explicit list of the books, maps, artifacts, characters, cases and events pre
 - `unlocked_by_default` is honoured (§8). Several maps may be listed (Build 007): the wall shows the one last looked at (at first, the first available), and the map view offers "Next map".
 - At most one `scripture_volume` (§2, §3); a second is reported and not loaded.
 - `desk` (Build 010) is an optional single entry `{"id": "desk_…", "path": "res://…json"}` (§11), loaded before the books so their drawers can be checked.
+- `atlas` (Build 016) is an optional single entry `{"id": "atlas_…", "path": "res://…json"}` (§12), loaded after the events; a broken atlas is reported and not used, so the office still works.
 - Cross-file checks: page IDs are unique across all books (a later book reusing one is not loaded), and view IDs across all artifacts (likewise); a case's visitor, evidence pages, views and Scripture passages, competing evidence (which need the library's Bible), map and pin, and the items, cases and resolved cases named by its predicate and effects must exist (otherwise the case is not loaded); the same applies to an event's predicate and effects; the reachability check (§9) then reports anything that can never become available, eligible, solvable or happen.
 
 ## 11. The Desk (`content/desk/`, Build 010)
@@ -474,7 +475,65 @@ As implemented (`engine/desk_loader.gd`; any other field is an error):
 - The reachability check (§9.2) follows drawers: a drawer whose condition never holds, and any resource kept in it (or in a drawer with no `unlock`), is reported.
 - Keys, lock picking, hidden compartments and clue chains are not part of this format.
 
-## 12. Illustrated Interludes (`content/interludes/`, Build 018)
+## 12. Places Beyond the Office (`content/locations/`, Build 016)
+
+> **Provisional.** The demonstration's two destinations, their people and what is learned there are neutral, synthetic placeholders. They decide nothing about the town's geography, how travel is presented, travel time or cost, night travel, or the story.
+
+The office is home (`loc_office`); the atlas lists the other places, each an authored, fixed-perspective environment in the same tradition as the office. A change of viewpoint within a place is a **link**; a journey to another place is a **route**. The library names its atlas with an optional `"atlas": {"id": "atlas_…", "path": "res://….json"}` entry (§10); a library without one has no travel.
+
+```json
+{
+  "schema_version": 1,
+  "id": "atlas_demo_town",
+  "home": {"id": "loc_office", "name": "The office", "routes": ["loc_demo_record_office", "loc_demo_market_hall"]},
+  "locations": [{"id": "loc_demo_record_office", "path": "res://content/locations/loc_demo_record_office.json"}],
+  "art": "res://content/locations/art_demo_placeholder.json"
+}
+```
+
+A location file (`engine/atlas_loader.gd`; any other field is an error):
+
+```json
+{
+  "schema_version": 1,
+  "id": "loc_demo_market_hall",
+  "name": "The Old Market Hall",
+  "summary": "One line for the travel list: why one might go, never what will be found.",
+  "availability": {"required_flags": {"travel_market_hall_known": true}},
+  "arrival_viewpoint": "vp_demo_market_hall_square",
+  "routes": ["loc_office", "loc_demo_record_office"],
+  "viewpoints": [
+    {
+      "id": "vp_demo_market_hall_square",
+      "name": "The square, facing the hall",
+      "description": "One line shown with the view.",
+      "links": [{"to": "vp_demo_market_hall_inside", "label": "Inside the hall", "side": "back"}],
+      "features": [
+        {
+          "id": "feat_demo_market_hall_stone",
+          "kind": "fixture",
+          "label": "Foundation stone",
+          "area": [0.4, 0.5, 0.2, 0.18],
+          "passages": [{"heading": "Cut into the stone", "body": "…"}],
+          "discovery": {"id": "disc_demo_hall_stone_notes", "title": "Your copy of the foundation stone",
+            "note": "Filed with your correspondence in the office.", "unlock_items": ["book_demo_notes_hall_stone"]}
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **IDs.** `loc_`, `vp_`, `feat_` and `disc_`, unique across the whole atlas (a save names each alone). The file must declare the ID the atlas expects.
+- **Availability.** `availability` (on a location or a feature) is the library's predicate (§8: `min_day`, `required_resolved_cases`, `required_flags`); absent means always. A closed place is not listed for travel at all, so the list never hints at what is to come; a feature that is not there (a person who comes only on market days) is simply not drawn.
+- **Routes.** `home.routes` and each location's `routes` name the home or atlas locations, never the place itself. Every location must route to `loc_office`: there is always a way home. A location no route leads to is reported.
+- **Viewpoints and links.** At least one viewpoint; `arrival_viewpoint` is one of them. A link names a viewpoint of the same place (a journey elsewhere is a route), with a `label` (where it leads) and a `side` (`left`, `right` or `back`, at most one each). Every viewpoint must be reachable from the arrival viewpoint.
+- **Features.** `kind` is `fixture` (a reference or object to examine) or `person` (with a `person_name`). `area` is `[x, y, width, height]` in the view's normalized coordinates (within 0–1); keep it below the top fifth of the view and clear of the top-right corner, where the place's name and **Leave…** sit (the tests check the demo at the base and phone-landscape sizes). `passages` are what examining shows or what the person says.
+- **Discoveries.** Optional, one per feature: something the player writes down. Its effects are the library's (§8), limited to `unlock_items` and `set_flags`: a book, letter or artifact that becomes available **in its own office home** (the player's notes are filed in the correspondence tray), and flags that open a place, a feature or a desk drawer (§11). A discovery may not unlock what a desk drawer keeps (that is found by opening the drawer) or what the library lacks. Nothing is carried as an inventory, and nothing is moved to the desk.
+- **Reachability (§9).** The check treats every discovery whose place and feature can be reached as made (discoveries only add things). It reports discoveries that can never be made, and what only travel provides is reachable through them.
+
+**Art binding** (`art`, a separate file, `engine/location_art.gd`): `{"schema_version": 1, "id": "art_…", "viewpoints": {vp_id: {"style": "interior" | "hall" | "outdoor", "wall": "#rrggbb", "ground": "#rrggbb", "accent": "#rrggbb", "image": null}}, "features": {feat_id: {"color": "#rrggbb"}}, "provenance": {…}}`. Every viewpoint must be bound; `image`, when given, is an imported texture under `res://assets/` that replaces the placeholder painter. Rules never read this file, so painted scenes replace the placeholders without touching a location file.
+## 13. Illustrated Interludes (`content/interludes/`, Build 018)
 
 Authored picture-and-text sequences shown outside ordinary play. The schema, validation rules and host contract are in [Illustrated Interludes](interludes.md). Interludes carry no effects or predicates: whatever requests one owns its consequences.
 

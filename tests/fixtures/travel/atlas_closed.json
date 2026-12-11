@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "atlas_test_closed",
+  "home": {
+    "id": "loc_office",
+    "routes": [
+      "loc_test_closed"
+    ]
+  },
+  "locations": [
+    {
+      "id": "loc_test_closed",
+      "path": "res://tests/fixtures/travel/loc_test_closed.json"
+    }
+  ],
+  "art": "res://tests/fixtures/travel/art_closed.json"
+}

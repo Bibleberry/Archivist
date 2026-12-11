@@ -13,7 +13,10 @@
     {"id": "book_demo_valley_marks", "path": "res://content/books/book_demo_valley_marks.json"},
     {"id": "book_asv_1901", "path": "res://content/books/book_asv_1901.json"},
     {"id": "book_demo_office_notice", "path": "res://content/books/book_demo_office_notice.json"},
-    {"id": "book_demo_night_note", "path": "res://content/books/book_demo_night_note.json"}
+    {"id": "book_demo_night_note", "path": "res://content/books/book_demo_night_note.json"},
+    {"id": "book_demo_notes_town_plan", "path": "res://content/books/book_demo_notes_town_plan.json"},
+    {"id": "book_demo_notes_hall_stone", "path": "res://content/books/book_demo_notes_hall_stone.json"},
+    {"id": "book_demo_mason_receipt", "path": "res://content/books/book_demo_mason_receipt.json"}
   ],
   "maps": [
     {"id": "map_demo_valley", "path": "res://content/maps/map_demo_valley.json"},
@@ -37,6 +40,7 @@
     {"id": "case_demo_grandmothers_token", "path": "res://content/cases/case_demo_grandmothers_token.json"}
   ],
   "desk": {"id": "desk_demo_professor", "path": "res://content/desk/desk_demo_professor.json"},
+  "atlas": {"id": "atlas_demo_town", "path": "res://content/locations/atlas_demo.json"},
   "events": [
     {"id": "event_demo_day_3_post", "path": "res://content/events/event_demo_day_3_post.json"},
     {"id": "event_demo_day_5_parcel", "path": "res://content/events/event_demo_day_5_parcel.json"},

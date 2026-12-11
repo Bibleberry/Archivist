@@ -54,6 +54,8 @@ class _State:
 	var expected: Dictionary[StringName, bool] = {}
 	## Desk drawers that became accessible on this path.
 	var drawers: Dictionary[StringName, bool] = {}
+	## Discoveries made away from the office on this path (Build 016).
+	var discovered: Dictionary[StringName, bool] = {}
 
 	func copy() -> _State:
 		var other := _State.new()
@@ -66,6 +68,7 @@ class _State:
 		other.applied = applied.duplicate()
 		other.expected = expected.duplicate()
 		other.drawers = drawers.duplicate()
+		other.discovered = discovered.duplicate()
 		return other
 
 	func key() -> String:
@@ -73,7 +76,9 @@ class _State:
 		expected_ids.sort()
 		var drawer_ids := drawers.keys()
 		drawer_ids.sort()
-		var parts: Array = [day, phase, resolved, applied, expected_ids, drawer_ids]
+		var discovery_ids := discovered.keys()
+		discovery_ids.sort()
+		var parts: Array = [day, phase, resolved, applied, expected_ids, drawer_ids, discovery_ids]
 		var flag_names := flags.keys()
 		flag_names.sort()
 		for flag: Variant in flag_names:
@@ -98,6 +103,14 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 			horizon = maxi(horizon, inquiry.availability.min_day)
 	for event in library.events:
 		horizon = maxi(horizon, event.availability.min_day)
+	if library.atlas:
+		for place in library.atlas.locations:
+			if place.availability:
+				horizon = maxi(horizon, place.availability.min_day)
+			for view in place.viewpoints:
+				for item in view.features:
+					if item.availability:
+						horizon = maxi(horizon, item.availability.min_day)
 	if library.desk:
 		for drawer in library.desk.drawers:
 			if drawer.unlock:
@@ -113,6 +126,7 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 	var ever_solvable: Dictionary[StringName, bool] = {}
 	var ever_applied: Dictionary[StringName, bool] = {}
 	var ever_unlocked: Dictionary[StringName, bool] = {}
+	var ever_discovered: Dictionary[StringName, bool] = {}
 	var seen: Dictionary[String, bool] = {start.key(): true}
 	var queue: Array[_State] = [start]
 	var explored := 0
@@ -128,6 +142,8 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 			ever_applied[event_id] = true
 		for drawer_id: StringName in state.drawers:
 			ever_unlocked[drawer_id] = true
+		for discovery_id: StringName in state.discovered:
+			ever_discovered[discovery_id] = true
 		var next: Array[_State] = []
 		if state.phase == ProgressState.PHASE_DAY:
 			var evening := state.copy()
@@ -203,7 +219,46 @@ static func run(library: LibraryLoader.Result) -> PackedStringArray:
 			if drawer.unlock != null and not ever_unlocked.has(drawer.id):
 				errors.append("%s: drawer %s can never become accessible: %s" % [library.desk.source_path, drawer.id,
 					_why_never(drawer.unlock, [], flag_setters, "")])
+	if library.atlas:
+		for found in library.atlas.discoveries():
+			if not ever_discovered.has(found.id):
+				var place := library.atlas.location_of_feature(library.atlas.feature_of_discovery(found.id).id)
+				errors.append("%s: discovery %s can never be made: its place or feature never becomes available." % [place.source_path, found.id])
 	return errors
+
+
+## Discoveries away from the office (Build 016) can be made at any moment their place
+## can be reached and their feature is there, and only add things, so the check makes
+## every such discovery at once (the player may also never travel; nothing in the
+## office depends on travel unless the content says so). Returns true if one changed
+## the state.
+static func _discover(library: LibraryLoader.Result, state: _State) -> bool:
+	if library.atlas == null:
+		return false
+	var reached: Array[StringName] = [AtlasLoader.HOME_ID]
+	var index := 0
+	while index < reached.size():
+		for to in library.atlas.routes_from(reached[index]):
+			var place := library.atlas.location(to)
+			if place and not reached.has(to) \
+					and (place.availability == null or place.availability.holds_for(state.day, state.resolved, state.flags, state.phase)):
+				reached.append(to)
+		index += 1
+	var changed := false
+	for location_id in reached:
+		var place := library.atlas.location(location_id)
+		if place == null:
+			continue
+		for view in place.viewpoints:
+			for item in view.features:
+				if item.discovery == null or state.discovered.has(item.discovery.id):
+					continue
+				if item.availability and not item.availability.holds_for(state.day, state.resolved, state.flags, state.phase):
+					continue
+				state.discovered[item.discovery.id] = true
+				state.apply(item.discovery.effects)
+				changed = true
+	return changed
 
 
 ## A checkpoint: applies eligible events until none is left, in the same order as
@@ -218,6 +273,8 @@ static func _settle(library: LibraryLoader.Result, state: _State) -> void:
 				state.apply(event.effects)
 				applied_one = true
 				break
+		if not applied_one:
+			applied_one = _discover(library, state)
 	for inquiry in library.cases:
 		if not state.resolved.has(inquiry.id) and _eligible(inquiry, state):
 			state.expected[inquiry.id] = true
@@ -274,6 +331,10 @@ static func _unlockers(library: LibraryLoader.Result) -> Dictionary:
 			add.call(item, event.id)
 		for case_id in event.effects.unlock_cases:
 			add.call(case_id, event.id)
+	if library.atlas:
+		for found in library.atlas.discoveries():
+			for item in found.effects.unlock_items:
+				add.call(item, found.id)
 	return sources
 
 
@@ -285,6 +346,10 @@ static func _flag_setters(library: LibraryLoader.Result) -> Dictionary:
 	for event in library.events:
 		for flag: Variant in event.effects.set_flags:
 			setters[flag] = true
+	if library.atlas:
+		for found in library.atlas.discoveries():
+			for flag: Variant in found.effects.set_flags:
+				setters[flag] = true
 	return setters
 
 

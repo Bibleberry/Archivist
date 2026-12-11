@@ -74,6 +74,13 @@ var opened_parcels: Array[StringName] = []
 ## delivered resource not listed here is still in the drop box, in its package.
 var unpacked_resources: Array[StringName] = []
 
+## Away from the office (Build 016). Places travelled to, in the order first visited.
+var visited_locations: Array[StringName] = []
+## Features the player has looked at or spoken with (a person's "New" mark clears).
+var seen_features: Dictionary[StringName, bool] = {}
+## Discoveries written down, in order. Each applied its effects once, when made.
+var discoveries: Array[StringName] = []
+
 ## Daytime: visitors are received, the telephone and the door are answered.
 const PHASE_DAY := &"day"
 ## Night (evening): unhurried solitary research. Nobody knocks; arrivals wait for the

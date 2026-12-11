@@ -114,6 +114,8 @@ To make the archive feel real:
 
 ## 5. The Office as a Persistent World
 
+**Beyond the office (accepted direction, December 10, 2026; first form in Build 016).** The office remains the home and principal research environment, but it is no longer the only place in the game: the player can travel to other locations. Each destination is an authored, fixed-perspective interactive environment in the same tradition as the office (a few fixed viewpoints, things to examine, people to speak with), never a free-roaming exploration game: no locomotion, free camera, pathfinding, open world, mandatory map screen or travel simulation. Places become reachable through authored conditions and the story. What is learned elsewhere comes home as the player's own notes, filed where such things are kept, and can open ways in the office; nothing is carried as an inventory. Leaving the office leaves it exactly as it was. Aaron authors the actual destinations, travel circumstances and narrative; how travel is presented, its time and cost, and travel at night remain undecided. This supersedes the assumption below that all play happens in one office; the fixed-camera, tactile, deduction-first principles stand.
+
 Rather than building dozens of locations, we invest deeply in **one evolving environment**. The office on Day 1 will look noticeably different from the office on Day 20 as crates arrive, shelves fill, maps acquire annotations, and ongoing research piles up on the desk.
 
 | Office Object | Functional Purpose | 

@@ -6,7 +6,7 @@ extends RefCounted
 ## night; visitors at the door asked back for the morning in their order; telephoned
 ## and deferred visitors coming in the morning; arrivals neither dropped nor doubled;
 ## workspace state kept across phases; phase predicates; the demo night event exactly
-## once, also across restarts; repeated transitions. Saves: version 11, the pure
+## once, also across restarts; repeated transitions. Saves: version 12, the pure
 ## migration of version 10, refusal of impossible night saves. Reachability with phase
 ## predicates. Office: the calendar's evening and morning, the room's light (daylight,
 ## late afternoon, lamplight) beneath every reader, no arrival at night, a restart at
@@ -238,12 +238,13 @@ func _test_saves() -> void:
 	var session := _fresh()
 	session.begin_night(1)
 	var encoded := SaveCodec.encode(session)
-	t._check(SaveCodec.SAVE_VERSION == 11 and encoded["save_version"] == 11 and encoded["progress"]["phase"] == "night",
-		"version 11 records the phase")
+	t._check(SaveCodec.SAVE_VERSION == 12 and encoded["save_version"] == 12 and encoded["progress"]["phase"] == "night",
+		"version 12 records the phase")
 	var decoded := SaveCodec.decode(JSON.parse_string(JSON.stringify(encoded)), _library)
 	t._check(decoded.is_ok() and decoded.progress.phase == NIGHT and decoded.migrated_from == 0, "and reads it back")
 
 	var v10: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(_fresh())))
+	v10 = t.without_build014(v10)
 	v10["save_version"] = 10
 	v10["progress"].erase("phase")
 	var original := JSON.stringify(v10)
@@ -259,10 +260,16 @@ func _test_saves() -> void:
 	var playtest: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/playtest_build012.json"))
 	var from_playtest := SaveCodec.decode(playtest, _library)
 	t._check(from_playtest.is_ok() and from_playtest.progress.phase == DAY, "the real Build 012 playtest save loads in daytime")
+	var build013: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/playtest_build013.json"))
+	var from_build013 := SaveCodec.decode(build013, _library) if build013 is Dictionary else null
+	t._check(from_build013 != null and from_build013.is_ok() and from_build013.migrated_from == 11
+		and from_build013.progress.phase == DAY and from_build013.workspace.desk.all(func(entry: WorkspaceState.DeskEntry) -> bool:
+			return entry.under == &""),
+		"the real Build 013 version 11 save gains empty pile links and keeps daytime")
 
 	var cases := {
 		"an unknown phase": func(data: Dictionary) -> void: data["progress"]["phase"] = "dusk",
-		"no phase in a version 11 save": func(data: Dictionary) -> void: data["progress"].erase("phase"),
+		"no phase in a version 12 save": func(data: Dictionary) -> void: data["progress"].erase("phase"),
 		"a visitor at the door at night": func(data: Dictionary) -> void:
 			data["progress"]["phase"] = "night"
 			data["progress"]["visits"] = [{"case_id": String(EDITH), "stage": "at_door"}],

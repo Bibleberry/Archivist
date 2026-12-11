@@ -217,6 +217,8 @@ func _init(library: LibraryLoader.Result, saved_progress: ProgressState = null, 
 		_discover(drawer_id)
 	_ensure_selection()
 	_lay_out_starting_desk()
+	_settle_drop_box()
+	_settle_piles()
 	_settle_panes()
 
 
@@ -278,7 +280,18 @@ func desk_resources() -> Array[StringName]:
 func stored_resources(storage: String) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for resource_id in content.books_in_storage(storage) + content.artifacts_in_storage(storage):
-		if is_available(resource_id) and not is_on_desk(resource_id):
+		if is_available(resource_id) and not is_on_desk(resource_id) and not in_drop_box(resource_id):
+			ids.append(resource_id)
+	return ids
+
+
+## Available resources whose home is `storage`, wherever they are now (in it or on the
+## desk), in manifest order; never one still in the drop box (Build 014). What a storage
+## close-up lists.
+func kept_in(storage: String) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for resource_id in content.books_in_storage(storage) + content.artifacts_in_storage(storage):
+		if is_available(resource_id) and not in_drop_box(resource_id):
 			ids.append(resource_id)
 	return ids
 
@@ -287,15 +300,23 @@ func stored_resources(storage: String) -> Array[StringName]:
 ## else; if it is already on the desk, brings it to the front. A resource returns to
 ## where it last lay on the desk; one that never has goes to a fresh spot.
 func retrieve_to_desk(resource_id: StringName) -> bool:
-	if not content.is_desk_resource(resource_id) or not is_available(resource_id):
+	if not content.is_desk_resource(resource_id) or not is_available(resource_id) or in_drop_box(resource_id):
 		return false
 	var entry := workspace.desk_entry(resource_id)
 	if entry == null:
 		entry = WorkspaceState.DeskEntry.new(resource_id, true, _first_desk_spot(resource_id))
-	elif entry.on_desk and workspace.desk.back() == entry:
+	elif entry.on_desk:
+		# Already on the desk: brought to the front, with its whole pile if it is in one.
+		var pile := _pile_entries(resource_id)
+		if workspace.desk.back() == pile.back():
+			return true
+		_bring_to_front(pile)
+		changed.emit()
 		return true
+	# Laid on the desk itself where it last lay, never into a pile.
 	workspace.desk.erase(entry)
 	entry.on_desk = true
+	entry.under = &""
 	workspace.desk.append(entry)
 	changed.emit()
 	return true
@@ -306,26 +327,281 @@ func retrieve_to_desk(resource_id: StringName) -> bool:
 func return_to_storage(resource_id: StringName) -> bool:
 	if not is_on_desk(resource_id):
 		return false
+	_detach(workspace.desk_entry(resource_id))
 	workspace.desk_entry(resource_id).on_desk = false
 	_settle_panes()
 	changed.emit()
 	return true
 
 
-## The player moved a resource on the desk (a finished drag or placement): it lies at
-## `at` (normalized, clamped to 0..1) on top of everything else.
+## The player moved a resource on the desk (a finished drag or placement) and let go
+## of it at `at` (normalized, clamped to 0..1). It leaves any pile it was in (what lay
+## above it comes down a level onto what lay beneath) and, by the stacking rule
+## (DeskStacking), either snaps neatly onto the pile it was dropped on or lies free
+## exactly where it was dropped; either way on top of everything else.
 func move_on_desk(resource_id: StringName, at: Vector2) -> bool:
 	if not is_on_desk(resource_id):
 		return false
 	var entry := workspace.desk_entry(resource_id)
 	var position := at.clamp(Vector2.ZERO, Vector2.ONE)
-	if entry.position.is_equal_approx(position) and workspace.desk.back() == entry:
+	if entry.under == &"" and _above(entry) == null and entry.position.is_equal_approx(position) \
+			and workspace.desk.back() == entry and snap_target(resource_id, position) == &"":
 		return true
+	_detach(entry)
 	workspace.desk.erase(entry)
-	entry.position = position
+	var target := snap_target(resource_id, position)
+	if target != &"":
+		_rest_on(entry, target)
+	else:
+		entry.position = position
+		workspace.desk.append(entry)
+	changed.emit()
+	return true
+
+
+# --- Piles (Build 014) ---------------------------------------------------------------
+
+## Re-aligns every pile from its base (positions are the stacking rule's, so a record
+## whose stacked positions drifted, or were written by hand, is made exact).
+## A stacked place within the save's rounding (4 decimals) of its rule place is kept as
+## stored, so loading a save changes nothing; one that drifted further is aligned again.
+func _settle_piles() -> void:
+	for entry in workspace.desk:
+		if not (entry.on_desk and entry.under == &"" and _above(entry) != null):
+			continue
+		var pile := _pile_entries(entry.resource_id)
+		for level in range(1, pile.size()):
+			var exact := DeskStacking.level_position(entry.resource_id, entry.position, level, pile[level].resource_id, content)
+			var drift := (pile[level].position - exact).abs()
+			if maxf(drift.x, drift.y) > 0.001:
+				pile[level].position = exact
+
+
+## The top of the pile that a resource dropped at `at` would snap onto, or &"" when it
+## would lie free there (see DeskStacking). The resource itself, and anything resting on
+## it, is never a target.
+func snap_target(resource_id: StringName, at: Vector2) -> StringName:
+	var dropped := DeskStacking.footprint_rect(resource_id, at, content)
+	var own: Array[WorkspaceState.DeskEntry] = []
+	if is_on_desk(resource_id):
+		own = _pile_entries(resource_id)
+	var excluded: Dictionary[StringName, bool] = {}
+	var past := false
+	for member in own:
+		past = past or member.resource_id == resource_id
+		if past:
+			excluded[member.resource_id] = true
+	for i in range(workspace.desk.size() - 1, -1, -1):
+		var other := workspace.desk[i]
+		if not other.on_desk or not is_available(other.resource_id) or excluded.has(other.resource_id):
+			continue
+		if DeskStacking.overlap(dropped, DeskStacking.footprint_rect(other.resource_id, other.position, content)) \
+				< DeskStacking.SNAP_OVERLAP:
+			continue
+		# The frontmost thing it covers decides: snap onto it, or lie free.
+		var top := _top_of(other)
+		if top != other:
+			return &""
+		var height := _pile_entries(other.resource_id).filter(
+			func(member: WorkspaceState.DeskEntry) -> bool: return not excluded.has(member.resource_id)).size()
+		if height >= DeskStacking.MAX_PILE or not DeskStacking.may_rest_on(
+				DeskStacking.kind_of(resource_id, content), DeskStacking.kind_of(other.resource_id, content)):
+			return &""
+		return other.resource_id
+	return &""
+
+
+## The resources in the pile this one is in, from its base to its top (just itself when
+## it lies on its own); empty when it is not on the desk.
+func pile_of(resource_id: StringName) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	if is_on_desk(resource_id):
+		for entry in _pile_entries(resource_id):
+			ids.append(entry.resource_id)
+	return ids
+
+
+## Whether it lies in a pile of two or more.
+func is_piled(resource_id: StringName) -> bool:
+	return pile_of(resource_id).size() > 1
+
+
+## The thing a resource rests on in its pile (&"" for none).
+func rests_on(resource_id: StringName) -> StringName:
+	var entry := workspace.desk_entry(resource_id)
+	return entry.under if entry and is_on_desk(resource_id) else &""
+
+
+## Lays a resource on top of another's pile, as a drop onto it would (refused when the
+## stacking rule does not allow it there). The touch and keyboard alternative to a drag.
+func stack_on(resource_id: StringName, target_id: StringName) -> bool:
+	if not is_on_desk(resource_id) or not is_on_desk(target_id) or pile_of(target_id).has(resource_id):
+		return false
+	var top := _top_of(workspace.desk_entry(target_id))
+	if pile_of(target_id).size() >= DeskStacking.MAX_PILE or not DeskStacking.may_rest_on(
+			DeskStacking.kind_of(resource_id, content), DeskStacking.kind_of(top.resource_id, content)):
+		return false
+	var entry := workspace.desk_entry(resource_id)
+	_detach(entry)
+	workspace.desk.erase(entry)
+	_rest_on(entry, top.resource_id)
+	changed.emit()
+	return true
+
+
+## Takes a resource out of its pile and lays it on the desk beside the pile (to its
+## right where there is room, else its left), on top of everything. What lay above it
+## comes down a level. Refused for something not in a pile.
+func take_off_pile(resource_id: StringName) -> bool:
+	if not is_piled(resource_id):
+		return false
+	var pile := _pile_entries(resource_id)
+	var base := pile[0]
+	var entry := workspace.desk_entry(resource_id)
+	var at := DeskStacking.beside(base.resource_id, base.position, resource_id, content)
+	_detach(entry)
+	workspace.desk.erase(entry)
+	entry.position = at
 	workspace.desk.append(entry)
 	changed.emit()
 	return true
+
+
+## Moves a resource to the top of its own pile (what lay above it comes down a level).
+## Refused for something not in a pile; already on top changes nothing.
+func raise_in_pile(resource_id: StringName) -> bool:
+	if not is_piled(resource_id):
+		return false
+	var pile := _pile_entries(resource_id)
+	if pile.back().resource_id == resource_id:
+		return true
+	if not can_raise(resource_id):
+		return false
+	var entry := workspace.desk_entry(resource_id)
+	_detach(entry)
+	workspace.desk.erase(entry)
+	var remaining := _pile_entries(pile[0].resource_id if pile[0] != entry else pile[1].resource_id)
+	_rest_on(entry, remaining.back().resource_id)
+	changed.emit()
+	return true
+
+
+## Whether "To the top" may put this member on top of its pile: it must be allowed to
+## rest on the current top (a book never goes onto a letter or photograph).
+func can_raise(resource_id: StringName) -> bool:
+	if not is_piled(resource_id):
+		return false
+	var top: StringName = pile_of(resource_id).back()
+	return top == resource_id or DeskStacking.may_rest_on(DeskStacking.kind_of(resource_id, content),
+		DeskStacking.kind_of(top, content))
+
+
+## Moves a whole pile (the one this resource is in) so that its base lies at `at`; its
+## order and alignment are kept, and it comes to the front. Nothing snaps.
+func move_pile(resource_id: StringName, at: Vector2) -> bool:
+	if not is_on_desk(resource_id):
+		return false
+	var pile := _pile_entries(resource_id)
+	pile[0].position = at.clamp(Vector2.ZERO, Vector2.ONE)
+	_bring_to_front(pile)
+	_relevel(pile[0])
+	changed.emit()
+	return true
+
+
+func _top_of(entry: WorkspaceState.DeskEntry) -> WorkspaceState.DeskEntry:
+	var top := entry
+	var next := _above(top)
+	while next != null:
+		top = next
+		next = _above(top)
+	return top
+
+
+## What rests directly on `entry`, or null.
+func _above(entry: WorkspaceState.DeskEntry) -> WorkspaceState.DeskEntry:
+	for other in workspace.desk:
+		if other.on_desk and other.under == entry.resource_id and other != entry:
+			return other
+	return null
+
+
+## The pile `resource_id` is in, base first.
+func _pile_entries(resource_id: StringName) -> Array[WorkspaceState.DeskEntry]:
+	var base := workspace.desk_entry(resource_id)
+	var guard := 0
+	while base.under != &"" and workspace.desk_entry(base.under) != null and guard < workspace.desk.size():
+		base = workspace.desk_entry(base.under)
+		guard += 1
+	var pile: Array[WorkspaceState.DeskEntry] = [base]
+	var next := _above(base)
+	while next != null and pile.size() <= workspace.desk.size():
+		pile.append(next)
+		next = _above(next)
+	return pile
+
+
+## Takes an entry out of its pile: what rested on it now rests on what it rested on (or
+## on the desk, keeping its place, when it was the base), and the pile is re-aligned.
+func _detach(entry: WorkspaceState.DeskEntry) -> void:
+	var above := _above(entry)
+	var below := entry.under
+	entry.under = &""
+	if above == null:
+		return
+	above.under = below
+	_relevel(_pile_entries(above.resource_id)[0])
+
+
+## Puts `entry` (already out of the desk order) on top of the pile whose top is
+## `top_id`; the pile comes to the front with it, aligned.
+func _rest_on(entry: WorkspaceState.DeskEntry, top_id: StringName) -> void:
+	var pile := _pile_entries(top_id)
+	_bring_to_front(pile)
+	entry.under = top_id
+	entry.on_desk = true
+	workspace.desk.append(entry)
+	_relevel(pile[0])
+
+
+## Moves these entries, in this order, to the front of the desk.
+func _bring_to_front(entries: Array[WorkspaceState.DeskEntry]) -> void:
+	for member in entries:
+		workspace.desk.erase(member)
+	workspace.desk.append_array(entries)
+
+
+## Sets every level of a pile to its place from its base (DeskStacking.level_position).
+func _relevel(base: WorkspaceState.DeskEntry) -> void:
+	var pile := _pile_entries(base.resource_id)
+	for level in range(1, pile.size()):
+		pile[level].position = DeskStacking.level_position(base.resource_id, base.position, level, pile[level].resource_id, content)
+
+
+## Why a desk record's piles are impossible, or "" (shared with SaveCodec): a resting
+## entry lies on the desk on something lying there just before it in the desk order
+## (among things on the desk), which nothing else rests on and which it may rest on, in a
+## pile of at most MAX_PILE.
+static func pile_problem(desk: Array[WorkspaceState.DeskEntry], library: LibraryLoader.Result) -> String:
+	var previous: WorkspaceState.DeskEntry = null
+	var height: Dictionary[StringName, int] = {}
+	for entry in desk:
+		if not entry.on_desk:
+			if entry.under != &"":
+				return "\"%s\" is put away, but rests on \"%s\"" % [entry.resource_id, entry.under]
+			continue
+		if entry.under == &"":
+			height[entry.resource_id] = 1
+		elif previous == null or previous.resource_id != entry.under:
+			return "\"%s\" rests on \"%s\", which does not lie just beneath it" % [entry.resource_id, entry.under]
+		elif not DeskStacking.may_rest_on(DeskStacking.kind_of(entry.resource_id, library), DeskStacking.kind_of(entry.under, library)):
+			return "\"%s\" cannot rest on \"%s\"" % [entry.resource_id, entry.under]
+		else:
+			height[entry.resource_id] = height.get(entry.under, 1) + 1
+			if height[entry.resource_id] > DeskStacking.MAX_PILE:
+				return "a pile is higher than %d" % DeskStacking.MAX_PILE
+		previous = entry
+	return ""
 
 
 ## Records the whole desk layout after a completed desk action (never during a
@@ -338,7 +614,10 @@ func set_desk_layout(entries: Array[WorkspaceState.DeskEntry]) -> bool:
 		if not content.is_desk_resource(entry.resource_id) or not is_available(entry.resource_id) or seen.has(entry.resource_id):
 			return false
 		seen[entry.resource_id] = true
-		layout.append(WorkspaceState.DeskEntry.new(entry.resource_id, entry.on_desk, entry.position.clamp(Vector2.ZERO, Vector2.ONE)))
+		layout.append(WorkspaceState.DeskEntry.new(entry.resource_id, entry.on_desk, entry.position.clamp(Vector2.ZERO, Vector2.ONE),
+			entry.under))
+	if not pile_problem(layout, content).is_empty():
+		return false
 	var same := layout.size() == workspace.desk.size()
 	for i in layout.size():
 		same = same and layout[i].equals(workspace.desk[i])
@@ -477,13 +756,109 @@ func _unlock_drawers() -> Array[StringName]:
 	return unlocked
 
 
+# --- The post and the drop box (Build 014) ------------------------------------------
+
+## Whether a package has arrived (its event has been applied).
+func is_delivered(delivery: DeliveryData) -> bool:
+	return delivery != null and progress.applied_events.has(delivery.event_id)
+
+
+## Whether a resource is still in the drop box by the door, in the package it came in.
+func in_drop_box(resource_id: StringName) -> bool:
+	return is_in_drop_box(resource_id, content, progress)
+
+
+## Shared with SaveCodec and view_problem: delivered and not yet taken out.
+static func is_in_drop_box(resource_id: StringName, library: LibraryLoader.Result, facts: ProgressState) -> bool:
+	var delivery := library.delivery_of(resource_id)
+	return delivery != null and facts.applied_events.has(delivery.event_id) \
+		and not facts.unpacked_resources.has(resource_id)
+
+
+## Packages in the drop box (arrived, with something still in them), in the order they
+## arrived and then as authored.
+func drop_box_packages() -> Array[DeliveryData]:
+	var list: Array[DeliveryData] = []
+	for event_id in progress.applied_events:
+		var event := content.event(event_id)
+		if event == null:
+			continue
+		for delivery in event.deliveries:
+			if not package_contents(delivery).is_empty():
+				list.append(delivery)
+	return list
+
+
+## What is still in a package, in authored order (including the unseen contents of an
+## unopened parcel).
+func package_contents(delivery: DeliveryData) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	if is_delivered(delivery):
+		for resource_id in delivery.contents:
+			if in_drop_box(resource_id):
+				ids.append(resource_id)
+	return ids
+
+
+## Whether a package's contents can be seen and taken out: a letter always, a parcel
+## once opened.
+func is_package_open(delivery: DeliveryData) -> bool:
+	return delivery != null and (not delivery.is_parcel() or progress.opened_parcels.has(delivery.id))
+
+
+## Whether anything in the drop box has not been taken out yet (the door's mark).
+func has_post_waiting() -> bool:
+	return not drop_box_packages().is_empty()
+
+
+## The player opens a parcel in the drop box: its contents can now be seen and taken
+## out. Nothing is read, inspected, collected or moved. Refused for anything that is not
+## an arrived parcel still holding something; opening it again changes nothing.
+func open_parcel(delivery_id: StringName) -> bool:
+	var delivery := content.delivery(delivery_id)
+	if delivery == null or not delivery.is_parcel() or package_contents(delivery).is_empty():
+		return false
+	if progress.opened_parcels.has(delivery_id):
+		return true
+	progress.opened_parcels.append(delivery_id)
+	changed.emit()
+	return true
+
+
+## Takes a resource out of the drop box: to its own home (`to_desk` false: the shelf,
+## the tray or the cabinet), or onto the desk, on top of everything. It can be taken
+## only from an open package; it leaves the box once and is then in exactly one place.
+## Nothing is read or looked at (a letter stays unread).
+func take_from_drop_box(resource_id: StringName, to_desk: bool) -> bool:
+	if not in_drop_box(resource_id) or not is_package_open(content.delivery_of(resource_id)):
+		return false
+	progress.unpacked_resources.append(resource_id)
+	if to_desk:
+		retrieve_to_desk(resource_id)
+	changed.emit()
+	return true
+
+
+## A resource delivered but already in the office some other way (lying on the desk
+## after a content update, say) is not in the drop box as well: it counts as taken out.
+## Returns true if anything was settled.
+func _settle_drop_box() -> bool:
+	var settled := false
+	for delivery in content.deliveries():
+		for resource_id in delivery.contents:
+			if in_drop_box(resource_id) and workspace.desk_entry(resource_id) != null and workspace.desk_entry(resource_id).on_desk:
+				progress.unpacked_resources.append(resource_id)
+				settled = true
+	return settled
+
+
 # --- Encounters and reading context ------------------------------------------------
 
 ## Records that the player is looking at a page: the book and page become
 ## encountered and the book's reading position moves there.
 func record_page_viewed(book_id: StringName, page_id: StringName) -> bool:
 	var book := content.book(book_id)
-	if book == null or not is_available(book_id) or book.index_of_page(page_id) < 0:
+	if book == null or not is_available(book_id) or book.index_of_page(page_id) < 0 or in_drop_box(book_id):
 		return false
 	var dirty := _encounter_page(book_id, page_id)
 	if workspace.page_for(book_id) != page_id:
@@ -524,7 +899,7 @@ func has_read_chapter(passage: ScriptureCorpus.Passage) -> bool:
 ## not collecting: no findings change.
 func record_face_viewed(artifact_id: StringName, view_id: StringName) -> bool:
 	var artifact := content.artifact(artifact_id)
-	if artifact == null or not is_available(artifact_id) or artifact.view(view_id) == null:
+	if artifact == null or not is_available(artifact_id) or artifact.view(view_id) == null or in_drop_box(artifact_id):
 		return false
 	var dirty := _encounter_face(artifact_id, view_id)
 	if workspace.face_for(artifact_id) != view_id:
@@ -1305,6 +1680,12 @@ func _process_events() -> Array[EventData]:
 		for event in content.events:
 			if progress.applied_events.has(event.id) or not event.availability.holds(progress):
 				continue
+			# A package's content already in the office (unlocked before by something
+			# else) is not delivered a second time: it stays where it is.
+			for delivery in event.deliveries:
+				for resource_id in delivery.contents:
+					if is_available(resource_id) and not progress.unpacked_resources.has(resource_id):
+						progress.unpacked_resources.append(resource_id)
 			progress.applied_events.append(event.id)
 			unlocked = _apply_effects(event.effects) or unlocked
 			applied.append(event)
@@ -1527,7 +1908,7 @@ func set_open_view(kind: StringName, resource_id: StringName = &"", from: String
 		return false
 	if kind in [WorkspaceState.VIEW_NONE, WorkspaceState.VIEW_NOTEBOOK, WorkspaceState.VIEW_SHELF,
 			WorkspaceState.VIEW_INBOX, WorkspaceState.VIEW_TELEPHONE, WorkspaceState.VIEW_CABINET, WorkspaceState.VIEW_COMPARE,
-			WorkspaceState.VIEW_DRAWERS]:
+			WorkspaceState.VIEW_DRAWERS, WorkspaceState.VIEW_DROP_BOX]:
 		resource_id = &""
 	if kind == WorkspaceState.VIEW_COMPARE and workspace.open_view != kind:
 		return open_comparison_view()
@@ -1591,6 +1972,8 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 			var book := library.book(resource_id)
 			if book == null or not facts.available_resources.has(resource_id):
 				return "not an available book"
+			if is_in_drop_box(resource_id, library, facts):
+				return "it is still in the drop box, not yet taken out"
 			if from == WorkspaceState.VIEW_NONE \
 					or (from == WorkspaceState.VIEW_SHELF and book.storage == BookData.STORAGE_BOOKSHELF) \
 					or (from == WorkspaceState.VIEW_INBOX and book.storage == BookData.STORAGE_CORRESPONDENCE) \
@@ -1602,6 +1985,8 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 		WorkspaceState.VIEW_ARTIFACT:
 			if library.artifact(resource_id) == null or not facts.available_resources.has(resource_id):
 				return "not an available artifact"
+			if is_in_drop_box(resource_id, library, facts):
+				return "it is still in the drop box, not yet taken out"
 			if from == WorkspaceState.VIEW_NONE or (from == WorkspaceState.VIEW_CABINET \
 					and library.artifact(resource_id).storage == ArtifactData.STORAGE_CABINET) \
 					or (from == WorkspaceState.VIEW_NOTEBOOK and seated == &""):
@@ -1638,6 +2023,10 @@ static func view_problem(kind: StringName, resource_id: StringName, from: String
 			if not facts.unlocked_drawers.has(resource_id) or not facts.opened_drawers.has(resource_id):
 				return "that drawer is not an accessible drawer that was opened"
 			return "" if from == WorkspaceState.VIEW_NONE else "an open drawer returns to the drawers"
+		WorkspaceState.VIEW_DROP_BOX:
+			if seated != &"":
+				return "the drop box by the door is not looked into while a visitor is seated"
+			return "" if from == WorkspaceState.VIEW_NONE else "the drop box returns to the seated view"
 		WorkspaceState.VIEW_DOORWAY:
 			if resource_id == &"" or facts.visits.get(resource_id, &"") != VISIT_AT_DOOR:
 				return "no visitor with that inquiry is at the door"

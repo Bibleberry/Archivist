@@ -302,8 +302,10 @@ func _test_delivery_and_events() -> void:
 		"on day 3 the post delivers the letter, with no inquiry received or resolved")
 	t._check(session.progress.applied_events == [POST] and session.progress.story_flags.get("demo_professor_letter_arrived") == true,
 		"the event is recorded once with its flag")
-	t._check(session.record_page_viewed(LETTER, P_ODDMENTS) and session.progress.encountered_evidence.has(P_ODDMENTS),
-		"after delivery the letter can be read")
+	t._check(not session.record_page_viewed(LETTER, P_ODDMENTS) and session.in_drop_box(LETTER),
+		"delivered, the letter is in the drop box by the door, not yet readable")
+	t._check(session.take_from_drop_box(LETTER, false) and session.record_page_viewed(LETTER, P_ODDMENTS)
+		and session.progress.encountered_evidence.has(P_ODDMENTS), "taken out of the drop box, the letter can be read")
 	t._check(session.advance_day(3).events.is_empty(), "day 4 applies nothing again")
 	var day5 := session.advance_day(4)
 	t._check(day5.events.size() == 1 and day5.events[0].id == PARCEL and session.is_available(TOKEN) and unlocks[0] == 2,
@@ -641,9 +643,9 @@ func _test_calendar_in_office() -> void:
 		if i == 0:
 			view.close()
 	t._check(advances[0] == 1 and office.session.progress.day == 3, "a touch tap confirms exactly once")
-	t._check(view.text().contains("letter from the professor") and view.text().contains("tray on the rear wall") and not office.is_on_desk(LETTER)
-		and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE) == [LETTER],
-		"day 3 says the post came and where the letter is: in the tray, not on the desk")
+	t._check(view.text().contains("letter from the professor") and view.text().contains("drop box by the door") and not office.is_on_desk(LETTER)
+		and office.session.in_drop_box(LETTER) and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE).is_empty(),
+		"day 3 says the post came and where it is: in the drop box by the door, not yet in the tray or on the desk")
 	view.close()
 	office.open_board()
 	office.open_book(HANDLING)
@@ -853,10 +855,15 @@ func _test_letter_arrives_in_office() -> void:
 	var office: HistorianOffice = await t._new_office(path)
 	t._check(not office.session.is_available(LETTER) and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE).is_empty()
 		and office.correspondence_tray.badge_text().is_empty(), "the professor's letter is not in the office on day 1; the tray is empty")
-	await _advance(office)
-	await _advance(office)
+	await _advance(office, false)
+	await _advance(office, false)
+	t._check(office.session.in_drop_box(LETTER) and office.drop_box.badge_text() == "Post"
+		and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE).is_empty() and office.correspondence_tray.badge_text().is_empty()
+		and office.turn_around_button.badge_text().is_empty(), "on day 3 the post is in the drop box by the door; the tray, and the way to it, say nothing yet")
+	await t.fetch_post(office)
 	t._check(not office.is_on_desk(LETTER) and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE) == [LETTER]
-		and office.correspondence_tray.badge_text().contains("1 unread"), "on day 3 the letter is in the tray, unread, with no inquiry received")
+		and office.correspondence_tray.badge_text().contains("1 unread") and office.drop_box.badge_text().is_empty(),
+		"put in the tray from the drop box, the letter is there, unread, with no inquiry received")
 	t._check(office.is_marked_new(LETTER) and office.session.is_unread(LETTER) and not office.is_marked_new(DAYBOOK),
 		"the letter is unread; the starting books are not new")
 	t._check(office.turn_around_button.badge_text() == "New" and office.turn_left_button.badge_text().is_empty()
@@ -1009,8 +1016,10 @@ func _test_two_inquiry_loop_at_size(window_size: Vector2i) -> void:
 		t._click(t._to_window(t._centre(advance)))
 		await t._frames(1)
 		t._click(t._to_window(t._centre(office.calendar_view.close_button())))
+	await t._frames(1)
+	await t.fetch_post(office)
 	t._check(office.session.progress.day == 3 and office.session.stored_resources(BookData.STORAGE_CORRESPONDENCE) == [LETTER],
-		"two days pass by touch and click at %s" % window_size)
+		"two days pass by touch and click at %s, and the post is fetched from the drop box" % window_size)
 
 	await t.arrive_all(office)
 	for case_id: StringName in [HENRY, EDITH]:
@@ -1108,6 +1117,7 @@ func _two_open_on_day_3() -> GameSession:
 	session.advance_day(1)
 	t.take_on(session, HENRY)
 	session.advance_day(2)
+	t.collect_post(session)
 	return session
 
 
@@ -1178,10 +1188,13 @@ func _fixture(cases: Array, events: Array) -> LibraryLoader.Result:
 	return library
 
 
-## Ends the day through the calendar, with clicks: the evening, then the next day.
-func _advance(office: HistorianOffice) -> void:
+## Ends the day through the calendar, then begins the next day; unless `fetch` is false,
+## takes any post from the drop box to where it is kept (Build 014), as a player would.
+func _advance(office: HistorianOffice, fetch := true) -> void:
 	await t.advance_calendar(office)
 	await t._frames(1)
+	if fetch and office.session.has_post_waiting():
+		await t.fetch_post(office)
 
 
 ## Day 2: Edith, then Henry, received through the door (Edith stays selected).

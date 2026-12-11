@@ -32,8 +32,7 @@ func _sheet_style() -> StyleBox:
 func show_inbox(session: GameSession) -> void:
 	_present("Correspondence", "Letters are kept here. Press one to read it, or take it to the desk.")
 	_letters.clear()
-	var ids := session.content.books_in_storage(BookData.STORAGE_CORRESPONDENCE).filter(
-		func(book_id: StringName) -> bool: return session.is_available(book_id))
+	var ids := session.kept_in(BookData.STORAGE_CORRESPONDENCE)
 	if ids.is_empty():
 		_label(body, "The tray is empty. Letters that arrive are put here.", 22, MUTED_INK)
 	elif session.stored_resources(BookData.STORAGE_CORRESPONDENCE).is_empty():

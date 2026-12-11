@@ -7,7 +7,10 @@
     "unlock_cases": [],
     "set_flags": {"demo_token_parcel_arrived": true}
   },
-  "arrival_notice": "A small parcel came with the morning post: something wrapped in tissue, with no letter.",
+  "arrival_notice": "A small parcel came with the morning post: no letter came with it.",
+  "deliveries": [
+    {"id": "delivery_demo_token_parcel", "kind": "parcel", "label": "A small parcel in brown paper, tied with string", "contents": ["artifact_demo_wooden_token"]}
+  ],
   "provenance": {
     "kind": "fictional_in_world",
     "editorial_status": "synthetic_demo"

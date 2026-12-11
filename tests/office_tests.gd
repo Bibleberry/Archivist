@@ -167,8 +167,11 @@ func _test_storage_rules() -> void:
 	# Correspondence: unread is a state of the letter, not of where it lies.
 	session.advance_day(1)
 	var day3 := session.advance_day(2)
-	t._check(day3.events.size() == 1 and session.stored_resources(TRAY) == [LETTER] and not session.is_on_desk(LETTER) and session.is_unread(LETTER),
-		"the post puts the professor's letter in the tray, unread")
+	t._check(day3.events.size() == 1 and session.in_drop_box(LETTER) and session.stored_resources(TRAY).is_empty()
+		and not session.retrieve_to_desk(LETTER) and session.is_unread(LETTER),
+		"the post leaves the professor's letter in the drop box, unread; nothing takes it to the desk from its tray")
+	t._check(session.take_from_drop_box(LETTER, false) and session.stored_resources(TRAY) == [LETTER] and not session.is_on_desk(LETTER)
+		and session.is_unread(LETTER), "put in the tray from the drop box, it is there, still unread")
 	session.retrieve_to_desk(LETTER)
 	t._check(session.is_on_desk(LETTER) and session.is_unread(LETTER), "on the desk it is still unread")
 	session.return_to_storage(LETTER)
@@ -298,6 +301,7 @@ func _test_both_inquiries_through_the_lifecycle() -> void:
 			t.take_on(session, case_id)
 			session = _round_trip(session)
 		session.advance_day(2)
+		t.collect_post(session)
 		session = _round_trip(session)
 		_view_and_collect(session, EDITH, [P_SPRING, P_RETURN])
 		_view_and_collect(session, HENRY, [P_FAIR, P_ODDMENTS])
@@ -603,6 +607,10 @@ func _test_tray_in_office(window_size: Vector2i) -> void:
 		await t._frames(1)
 		office.calendar_view.advance_button().pressed.emit()
 		office.calendar_view.close()
+	await t._frames(1)
+	t._check(t._inside(office.drop_box.get_global_rect(), screen) and office.drop_box.badge_text() == "Post"
+		and office.turn_around_button.badge_text().is_empty(), "on day 3 the drop box by the door says post has come at %s" % window_size)
+	await t.fetch_post(office)
 	var tray := office.correspondence_tray
 	t._check(office.turn_around_button.badge_text() == "New", "on day 3 the way to the rear wall says something new is there at %s" % window_size)
 	await t.go_to(office, tray)

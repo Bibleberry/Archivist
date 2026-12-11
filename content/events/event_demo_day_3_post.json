@@ -8,6 +8,9 @@
     "set_flags": {"demo_professor_letter_arrived": true}
   },
   "arrival_notice": "The morning post brought a letter from the professor.",
+  "deliveries": [
+    {"id": "delivery_demo_professor_letter", "kind": "letter", "label": "An envelope addressed in the professor's hand", "contents": ["book_demo_professor_letter"]}
+  ],
   "provenance": {
     "kind": "fictional_in_world",
     "editorial_status": "synthetic_demo"

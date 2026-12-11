@@ -66,6 +66,14 @@ var unlocked_drawers: Array[StringName] = []
 ## before, and nothing in a drawer is available unless the drawer is listed here.
 var opened_drawers: Array[StringName] = []
 
+## Post (Build 014). A package (DeliveryData) arrives in the drop box by the door when
+## its event is applied, so which packages have arrived is `applied_events` itself.
+## Parcels the player has opened, in that order (a letter needs no opening):
+var opened_parcels: Array[StringName] = []
+## Resources taken out of the drop box (to their home or the desk), in that order. A
+## delivered resource not listed here is still in the drop box, in its package.
+var unpacked_resources: Array[StringName] = []
+
 ## Daytime: visitors are received, the telephone and the door are answered.
 const PHASE_DAY := &"day"
 ## Night (evening): unhurried solitary research. Nobody knocks; arrivals wait for the

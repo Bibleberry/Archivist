@@ -265,6 +265,12 @@ Under the hood, the game distinguishes four kinds of facts, not four successive 
 
 Track only what gameplay can observe. A connection can remain meaningful across inquiries, and resolving one inquiry must not mark a shared resource globally resolved. These internal records are not a player-visible progress meter. No forced evidence click order or arbitrary exact set of documents when alternative authored evidence supports the same conclusion.
 
+### Build 014: the working archive (implemented)
+
+- **Stacking is a tidy, deterministic snap, never physics.** Closed books stack on books; letters and photographs rest on books or on each other; a dimensional object neither takes nor rests on anything. A drop snaps only when it mostly covers what is beneath (at least half); otherwise it lies exactly where dropped, so free arrangement is always possible. Piles are at most six high, offset a small step per level so each edge stays visible and pressable.
+- **Nothing is forced.** There is no tidy-up, no sorting, no count of piles or post. A pile's list gives touch-friendly *To the top*, *Take off*, *Put away* and *Move the whole pile*.
+- **The post comes to the door.** Deliveries wait in a drop box until the player takes them out, opening a parcel first. Taking something out puts it in its home or on the desk; neither counts as reading or finding anything.
+
 ## 7. Technical & Architectural Foundation
 
 ### Engineering Philosophy

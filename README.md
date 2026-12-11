@@ -166,6 +166,20 @@ Saves record the day, which deliveries have happened (so nothing arrives twice),
 
 If the save cannot be read, the office restores the backup and says so. If neither file can be used, or the save comes from a newer version or different content, nothing is changed: you choose **Play without saving** (the files stay exactly as they are) or **Start over** (the old files are moved aside, not deleted). If any old file cannot be moved aside, Start over saves nothing, puts back what it moved, and tells you where every file is; you can try again or play without saving. The bottom bar reports when saving is off or a save failed.
 
+### Playtesting the working archive (Build 014)
+
+A short check (about ten minutes, spoiler-free). It starts from a prepared save in a new slot, so your ordinary progress is never touched: day 5, seated, nothing open, the professor's letter and a still-wrapped parcel in the drop box by the door, and a pile of three on the desk.
+
+Run `godot --headless --path . --import` once after pulling (new scripts). Copy `tests/fixtures/playtest_build014.json` into the save folder (see [Saving](#saving)) as `playtest014.json`, then run `godot --path . -- --save=user://playtest014.json`. To start again, copy it once more (delete `playtest014.backup.json` too). The generator is `tools/make_playtest_build014.gd`.
+
+1. Seated, the door shows a small box marked **Post**. Click or tap it: an envelope and a wrapped parcel are listed; nothing inside the parcel is named.
+2. **Open the parcel**: its contents appear. Nothing has been read or found.
+3. **Take to desk** for the letter; **Put in the cabinet** for the token. The box is empty; the cabinet shows *New*. Escape or *Back* returns to the chair.
+4. Turn to the working board. The pile of three shows only its top's buttons, plus **Pile: 3**. Press the edge of a lower book that shows above the top: it opens.
+5. Drag a book mostly over another: it snaps neatly one step off. Drag it only slightly over: it lies exactly where dropped. A book dropped on a letter or photograph, or anything on the token, lies free.
+6. **Pile: n** lists the pile top-down with **Open**, **To the top**, **Take off** and **Put away**, and **Move the whole pile** (then tap where it should go). Everything works by tap as well as by mouse.
+7. Back in the chair the desk shows the same things, in the same order and places. Quit and relaunch: everything, including an open drop box, is exactly as left.
+
 ### Playtesting the ringing telephone (Build 019)
 
 A short, spoiler-free check (about five minutes) using an isolated save and synthetic host triggers so your ordinary progress is never touched:
@@ -277,7 +291,6 @@ A short acceptance path (about ten minutes); it gives no answers and needs no in
 6. **Save and reload at night.** Quit while reading at the board; run the same command: still night, still reading, nothing repeated.
 7. **The next day.** Press the calendar and turn to Day 4: daylight returns, and visitors (including anyone you telephoned) arrive again. Close a second evening: nothing should repeat from the first.
 8. **Reduced motion.** Run once with `-- --reduced-motion` added: the evening should fall at once.
-
 ### Playtesting the working desktop (Build 012)
 
 A short check (about ten minutes); it gives no answers and needs no inquiry solved. It starts from a prepared save in a new slot, so your ordinary progress is never touched:

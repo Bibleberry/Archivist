@@ -10,4 +10,7 @@ var effects: Effects
 ## Player-facing line shown when the event happens, e.g. what the post brought. It
 ## should say what arrived, never why it matters. May be empty.
 var arrival_notice: String
+## Packages this event leaves in the drop box (Build 014); empty: what it unlocks goes
+## straight to its home, as before.
+var deliveries: Array[DeliveryData] = []
 var source_path: String

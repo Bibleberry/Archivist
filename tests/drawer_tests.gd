@@ -363,7 +363,7 @@ func _test_migration_of_build009_saves() -> void:
 		t._check(session.progress.unlocked_drawers == [CENTRE, RIGHT_1] and session.progress.opened_drawers.is_empty()
 			and not session.is_available(NOTICE) and not session.is_available(WIPER) and not session.started_with_changes(),
 			"%s: the accessible drawers can be opened, nothing is found or opened for the player, and loading writes nothing" % path.get_file())
-		var again := SaveCodec.encode(session)
+		var again: Dictionary = t.without_build014(SaveCodec.encode(session))
 		again["save_version"] = 7
 		again["content_version"] = "demo-6"
 		again["progress"].erase("unlocked_drawers")

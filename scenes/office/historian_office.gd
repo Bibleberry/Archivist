@@ -3036,12 +3036,14 @@ func _setup_telephone_prototype() -> void:
 	_ring_player.name = "TelephoneRingSound"
 	_ring_player.stream = TelephoneRingSound.ring_stream()
 	_ring_player.volume_db = -6.0
+	_ring_player.bus = AudioDirector.BUS_SFX  # Build 029: the effects volume and audio-off apply
 	add_child(_ring_player)
 
 	_click_player = AudioStreamPlayer.new()
 	_click_player.name = "TelephoneClickSound"
 	_click_player.stream = TelephoneRingSound.click_stream()
 	_click_player.volume_db = -6.0
+	_click_player.bus = AudioDirector.BUS_SFX
 	add_child(_click_player)
 
 	telephone_ring_banner = TelephoneRingBanner.new()

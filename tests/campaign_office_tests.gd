@@ -115,6 +115,8 @@ func _test_ring_over_book() -> void:
 		and office.reader.is_open() and not office.world.banner.visible,
 		"the telephone rings over the open book; one banner (the ring's), the book undisturbed")
 	t._check(office.world.tick() == &"", "it rings once: a second look presents nothing more")
+	t._check(String((office.find_child("TelephoneRingSound", true, false) as AudioStreamPlayer).bus) == AudioDirector.BUS_SFX
+		and String(office._knock_player.bus) == AudioDirector.BUS_SFX, "the ring and the knock sound on the effects bus (its volume and audio-off apply)")
 	await _click(office.telephone_ring_banner.answer_button())
 	t._check(office.telephone_call_view.is_open() and not office.reader.is_open(), "answered with a press: the call is open")
 	for _step in 12:

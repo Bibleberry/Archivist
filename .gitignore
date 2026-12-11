@@ -7,3 +7,6 @@
 
 # Python bytecode from tools/
 __pycache__/
+
+# Story Studio (labs/story_studio) playtest exports installed into the game (never tracked)
+/studio_playtest/

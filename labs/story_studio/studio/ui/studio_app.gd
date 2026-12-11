@@ -9,6 +9,7 @@ extends Control
 ##
 ## Command line (after `--`): --open=<workspace>, --sample (open the sample as an
 ## unsaved copy), --game=<game folder>, --select=<id>, --tab=overview|preview,
+## --find=<day>:<day|night> (preview: find an ordinary way to that moment),
 ## --screenshot=<png> (save the window once laid out, then quit).
 
 const SAMPLE := "res://samples/miniature_campaign.storystudio.json"
@@ -75,6 +76,10 @@ func _ready() -> void:
 	_validate_now()
 	if args.has("select"):
 		select(str(args["select"]))
+	if args.has("find"):
+		var parts := str(args["find"]).split(":")
+		tabs.current_tab = 1
+		preview.find_way(int(parts[0]), parts[1] if parts.size() > 1 else "day")
 	if args.has("screenshot"):
 		_screenshot = str(args["screenshot"])
 		_take_screenshot.call_deferred()

@@ -163,7 +163,11 @@ func choice(parent: Control, label: String, dict: Dictionary, key: String, optio
 		optional := false, tooltip := "", labels := {}) -> OptionButton:
 	var row := _row(parent, label, tooltip)
 	var button := OptionButton.new()
+	button.fit_to_longest_item = false
+	button.clip_text = true
 	button.tooltip_text = tooltip
+	button.clip_text = true
+	button.custom_minimum_size.x = 120
 	var values: PackedStringArray = []
 	if optional:
 		values.append("")
@@ -265,7 +269,7 @@ func id_list(parent: Control, label: String, dict: Dictionary, key: String, grou
 			var chip := HBoxContainer.new()
 			var name := Button.new()
 			var shown: String = host.name_of(value)
-			name.text = shown if shown.length() <= 38 else shown.left(36) + "…"
+			name.text = shown if shown.length() <= 30 else shown.left(28) + "…"
 			name.tooltip_text = value + "\n(click to go to it)"
 			name.flat = false
 			name.pressed.connect(func() -> void: host.select(value))
@@ -323,6 +327,8 @@ func flags(parent: Control, label: String, dict: Dictionary, key: String, erase_
 			name_edit.tooltip_text = "Flag name (snake_case). Press Enter to rename."
 			row.add_child(name_edit)
 			var kind := OptionButton.new()
+			kind.fit_to_longest_item = false
+			kind.clip_text = true
 			for option in ["true", "false", "text"]:
 				kind.add_item(option)
 			var value: Variant = values[flag]
@@ -384,6 +390,7 @@ func condition(parent: Control, title: String, data: Dictionary, key: String, al
 	if nullable:
 		var none := CheckBox.new()
 		none.text = none_text
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		none.button_pressed = not data.has(key) or data[key] == null
 		none.toggled.connect(func(on: bool) -> void:
 			if on:

@@ -37,10 +37,10 @@ var _save_name := ""
 
 func _init(app: Object) -> void:
 	host = app
-	split_offset = 520
 	var left_scroll := ScrollContainer.new()
 	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left_scroll.custom_minimum_size.x = 460
+	left_scroll.custom_minimum_size.x = 380
+	left_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(left_scroll)
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -101,7 +101,7 @@ func _init(app: Object) -> void:
 	_want_open = _picklist(lists, "Open (taken on, unresolved)")
 	_want_flags = _picklist(lists, "Flags set (true)")
 	_want_happened = _picklist(lists, "Occurrences happened")
-	var jump_row := HBoxContainer.new()
+	var jump_row := HFlowContainer.new()
 	left.add_child(jump_row)
 	var find := Button.new()
 	find.text = "Find a way there"
@@ -118,7 +118,7 @@ func _init(app: Object) -> void:
 	game_title.text = "In the accepted game"
 	game_title.add_theme_color_override("font_color", ACCENT)
 	left.add_child(game_title)
-	var game_row := HBoxContainer.new()
+	var game_row := HFlowContainer.new()
 	left.add_child(game_row)
 	_save_button = Button.new()
 	_save_button.text = "Make a game save for this point"
@@ -138,6 +138,8 @@ func _init(app: Object) -> void:
 	_log.scroll_following = true
 	_log.selection_enabled = true
 	_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_log.size_flags_stretch_ratio = 1.1
+	_log.custom_minimum_size.x = 320
 	_log.meta_clicked.connect(func(meta: Variant) -> void: host.select(str(meta)))
 	add_child(_log)
 
@@ -152,7 +154,7 @@ func _picklist(parent: Control, title: String) -> ItemList:
 	box.add_child(label)
 	var list := ItemList.new()
 	list.select_mode = ItemList.SELECT_MULTI
-	list.custom_minimum_size = Vector2(210, 96)
+	list.custom_minimum_size = Vector2(170, 96)
 	box.add_child(list)
 	return list
 
@@ -385,7 +387,12 @@ func _show() -> void:
 		var step: StudioExplorer.Move = option[0]
 		var button := Button.new()
 		button.text = step.label
+		if step.kind == "action":
+			var parts := step.target.split(":", true, 1)
+			button.text = step.label.replace(parts[1], host.name_of(parts[1])) if parts.size() > 1 else step.label
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size.x = 200
 		if not step.accepted:
 			button.add_theme_color_override("font_color", SYNTHETIC)
 			button.tooltip_text = "Provisional: the accepted game has no such action yet."
@@ -416,6 +423,13 @@ func _goal_matches(s: StudioExplorer.State, day: int, phase: String, want_resolv
 		if not s.happened.has(id):
 			return false
 	return true
+
+
+## Scenario jump by ordinary steps to `day`/`phase` with the facts chosen in the lists.
+func find_way(day: int, phase: String) -> void:
+	_day.value = day
+	_phase.selected = 0 if phase == "day" else 1
+	_find_way()
 
 
 func _find_way() -> void:

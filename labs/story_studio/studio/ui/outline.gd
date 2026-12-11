@@ -19,7 +19,7 @@ var _refreshing := false
 
 func _init(app: Object) -> void:
 	host = app
-	custom_minimum_size.x = 300
+	custom_minimum_size.x = 270
 	var campaign := Button.new()
 	campaign.text = "Campaign settings"
 	campaign.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -31,6 +31,8 @@ func _init(app: Object) -> void:
 	label.text = "Chapter"
 	filter_row.add_child(label)
 	chapter_filter = OptionButton.new()
+	chapter_filter.fit_to_longest_item = false
+	chapter_filter.clip_text = true
 	chapter_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chapter_filter.item_selected.connect(func(_i: int) -> void:
 		refresh()
@@ -40,6 +42,8 @@ func _init(app: Object) -> void:
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tree.hide_root = true
 	tree.select_mode = Tree.SELECT_ROW
+	tree.set_column_clip_content(0, true)
+	tree.custom_minimum_size.x = 240
 	tree.item_selected.connect(_on_selected)
 	add_child(tree)
 	var buttons := HFlowContainer.new()

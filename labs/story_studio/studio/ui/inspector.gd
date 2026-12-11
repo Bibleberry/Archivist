@@ -20,7 +20,7 @@ func _init(app: Object) -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	custom_minimum_size.x = 470
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	size_flags_stretch_ratio = 0.62
+	size_flags_stretch_ratio = 0.5
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 8)
@@ -107,6 +107,7 @@ func _header() -> void:
 	id_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	id_label.add_theme_color_override("font_color", StudioForm.MUTED)
 	id_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	id_label.clip_text = true
 	id_row.add_child(id_label)
 	var refs := Label.new()
 	refs.text = "named in %d place%s" % [host.workspace.reference_count(record.id), "" if host.workspace.reference_count(record.id) == 1 else "s"]
@@ -130,6 +131,8 @@ func _chapter_choice(parent: Control) -> void:
 	label.custom_minimum_size.x = StudioForm.LABEL_WIDTH
 	row.add_child(label)
 	var choice := OptionButton.new()
+	choice.fit_to_longest_item = false
+	choice.clip_text = true
 	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choice.tooltip_text = "Organisation only in accepted main (it has no chapters): the item still happens when its condition holds. Add an 'in chapter' condition to tie it to the chapter (provisional)."
 	var ids: PackedStringArray = [""]
@@ -167,12 +170,19 @@ func _event() -> void:
 	label.custom_minimum_size.x = StudioForm.LABEL_WIDTH
 	row.add_child(label)
 	var choice := OptionButton.new()
+	choice.fit_to_longest_item = false
+	choice.clip_text = true
 	var values: PackedStringArray = [""]
-	choice.add_item("automatic (post if it delivers a letter, else notice)")
+	choice.add_item("automatic (post or notice)")
+	choice.set_item_tooltip(0, "Post when it delivers a letter, otherwise a notice.")
+	choice.clip_text = true
+	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for option in StudioSchema.PRESENTATIONS:
 		values.append(option)
 		var accepted := StudioSchema.ACCEPTED_PRESENTATIONS.has(option)
-		choice.add_item(option + ("" if accepted else "  (pending: %s)" % StudioSchema.PRESENTATION_OWNER.get(option, "a future build")))
+		choice.add_item(option + ("" if accepted else "  (pending)"))
+		if not accepted:
+			choice.set_item_tooltip(choice.item_count - 1, "Pending: %s" % StudioSchema.PRESENTATION_OWNER.get(option, "a future build"))
 	choice.selected = maxi(0, values.find(record.presentation))
 	choice.item_selected.connect(func(index: int) -> void:
 		record.presentation = values[index]

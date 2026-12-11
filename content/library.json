@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "library_demo_office",
-  "content_version": "demo-7",
+  "content_version": "demo-8",
   "books": [
     {"id": "book_demo_handling_old_books", "path": "res://content/books/book_demo_handling_old_books.json"},
     {"id": "book_demo_reading_old_maps", "path": "res://content/books/book_demo_reading_old_maps.json"},
@@ -12,7 +12,8 @@
     {"id": "book_demo_herodian_handbook", "path": "res://content/books/book_demo_herodian_handbook.json"},
     {"id": "book_demo_valley_marks", "path": "res://content/books/book_demo_valley_marks.json"},
     {"id": "book_asv_1901", "path": "res://content/books/book_asv_1901.json"},
-    {"id": "book_demo_office_notice", "path": "res://content/books/book_demo_office_notice.json"}
+    {"id": "book_demo_office_notice", "path": "res://content/books/book_demo_office_notice.json"},
+    {"id": "book_demo_night_note", "path": "res://content/books/book_demo_night_note.json"}
   ],
   "maps": [
     {"id": "map_demo_valley", "path": "res://content/maps/map_demo_valley.json"},
@@ -38,6 +39,7 @@
   "desk": {"id": "desk_demo_professor", "path": "res://content/desk/desk_demo_professor.json"},
   "events": [
     {"id": "event_demo_day_3_post", "path": "res://content/events/event_demo_day_3_post.json"},
-    {"id": "event_demo_day_5_parcel", "path": "res://content/events/event_demo_day_5_parcel.json"}
+    {"id": "event_demo_day_5_parcel", "path": "res://content/events/event_demo_day_5_parcel.json"},
+    {"id": "event_demo_night_note", "path": "res://content/events/event_demo_night_note.json"}
   ]
 }

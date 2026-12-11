@@ -319,7 +319,7 @@ func _test_save_version8() -> void:
 	session.retrieve_to_desk(WIPER)
 	t._check(session.set_open_view(DRAWER, CENTRE), "the open drawer is a view that can be recorded")
 	var encoded := SaveCodec.encode(session)
-	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["content_version"] == "demo-7"
+	t._check(encoded["save_version"] == SaveCodec.SAVE_VERSION and encoded["content_version"] == "demo-8"
 		and encoded["progress"]["unlocked_drawers"] == ["drawer_demo_centre", "drawer_demo_right_1"]
 		and encoded["progress"]["opened_drawers"] == ["drawer_demo_centre"]
 		and encoded["workspace"]["open_view"] == {"kind": "drawer", "id": "drawer_demo_centre", "from": ""},
@@ -368,6 +368,7 @@ func _test_migration_of_build009_saves() -> void:
 		again["content_version"] = "demo-6"
 		again["progress"].erase("unlocked_drawers")
 		again["progress"].erase("opened_drawers")
+		again["progress"].erase("phase")  # Build 013
 		again["workspace"].erase("facing")
 		# A comparison is settled at the desk (SaveCodec.settle_comparison): that is the
 		# only other change.

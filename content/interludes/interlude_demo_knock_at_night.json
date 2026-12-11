@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "interlude_demo_knock_at_night",
+  "title": "A knock at night (demonstration event)",
+  "allow_back": false,
+  "allow_skip": false,
+  "repeatable": true,
+  "end": { "label": "Take the letter to the desk" },
+  "provenance": { "kind": "synthetic", "note": "Invented for the Build 018 demonstration; no place, person or event of the story." },
+  "tags": ["demo", "event"],
+  "beats": [
+    {
+      "id": "knock",
+      "image": "res://assets/interludes/door_in_the_dark.png",
+      "transition": "cut",
+      "text": "Three knocks, sharp and close together. Nobody is expected at this hour."
+    },
+    {
+      "id": "storm",
+      "image": "res://assets/interludes/storm_over_hills.png",
+      "transition": "cut",
+      "fit": "cover",
+      "focus": [0.65, 0.4],
+      "caption": "Lightning over the hills.",
+      "text": "The door opens on rain and wind. There is no one on the step."
+    },
+    {
+      "id": "letter",
+      "image": "res://assets/interludes/sealed_letter.png",
+      "transition": "dissolve",
+      "caption": "A sealed letter.",
+      "speaker": "Written on the cover",
+      "text": "\"For the archivist. Not to be opened before morning.\""
+    },
+    {
+      "id": "after",
+      "layout": "text",
+      "tone": "night",
+      "transition": "fade",
+      "text": "The seal is unbroken. The letter goes on the desk, beside the work already there."
+    }
+  ]
+}

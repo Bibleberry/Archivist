@@ -1,0 +1,37 @@
+{
+  "schema_version": 2,
+  "id": "BadAudio",
+  "cues": [
+    {
+      "id": "cue_missing_wav",
+      "kind": "sfx",
+      "bus": "SFX",
+      "asset": "res://assets/audio/sfx/does_not_exist.wav"
+    },
+    {
+      "id": "cue_missing_wav",
+      "kind": "sfx",
+      "bus": "UnknownBus",
+      "asset": "res://icon.svg",
+      "volume_db": 40.0,
+      "max_polyphony": 0,
+      "duck_music_db": 5.0,
+      "unsupported_field": true
+    },
+    {
+      "id": "wrong_prefix",
+      "kind": "dialogue",
+      "bus": "Master",
+      "asset": null
+    }
+  ],
+  "contexts": [
+    {
+      "id": "ctx_broken",
+      "label": "",
+      "music_cue": "cue_nonexistent",
+      "ambience_cue": "cue_missing_wav",
+      "crossfade_seconds": -2.0
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "book_demo_night_note",
+  "type": "letter",
+  "title": "A Note under the Door",
+  "author": "The night porter (placeholder correspondence)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "storage": "correspondence",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": [
+    "demo",
+    "correspondence",
+    "placeholder",
+    "night"
+  ],
+  "pages": [
+    {
+      "id": "page_demo_night_note_lamp",
+      "page_number": 1,
+      "heading": "Seen the Lamp Lit",
+      "body": "To whoever is working late in the professor's room,\n\nI saw your lamp from the yard on my round and did not like to knock. The outer gate is locked at ten, but the side door by the stairs stays on the latch for anyone still at their books. Mind the third step; it is loose.\n\nThere is tea in the porter's lodge if the night is long.\n\nW. Tilley, night porter",
+      "illustration": null,
+      "linked_scripture": []
+    },
+    {
+      "id": "page_demo_night_note_postscript",
+      "page_number": 2,
+      "heading": "Postscript",
+      "body": "P.S. If you hear the stairs creak after midnight, it is only the building settling. It has been settling for ninety years.\n\n(This note is invented for the archive's demonstration of the evening. It stands in for an occasional night-time occurrence and commits to nothing about the story.)",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

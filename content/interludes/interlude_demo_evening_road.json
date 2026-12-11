@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "interlude_demo_evening_road",
+  "title": "The evening road (demonstration recollection)",
+  "allow_back": true,
+  "allow_skip": false,
+  "repeatable": true,
+  "end": { "label": "Return to the desk" },
+  "provenance": { "kind": "synthetic", "note": "Invented for the Build 018 demonstration; no place, person or event of the story." },
+  "tags": ["demo", "recollection"],
+  "beats": [
+    {
+      "id": "road",
+      "image": "res://assets/interludes/road_at_dusk.png",
+      "transition": "fade",
+      "caption": "A road at dusk.",
+      "text": "The light went the colour of old paper, and the road ran on ahead of us between the hills."
+    },
+    {
+      "id": "lamp",
+      "image": "res://assets/interludes/lamp_window.png",
+      "transition": "dissolve",
+      "fit": "cover",
+      "focus": [0.42, 0.5],
+      "caption": "A lit window.",
+      "speaker": "A remembered voice",
+      "text": "\"Leave the lamp in the window,\" someone said. \"Whoever is late will find the way by it.\""
+    },
+    {
+      "id": "reflection",
+      "layout": "text",
+      "tone": "night",
+      "transition": "dissolve",
+      "text": "Some evenings come back whole, long after the rest of a year has gone. This is a long passage on purpose, written to show how the reader treats text that will not fit at once on a small landscape screen.\n\nNothing here hurries the reader along. The page waits. If the words run past the bottom of the panel, the first press of Next scrolls down to the rest, and only when everything has been seen does Next turn to the following page. A mouse wheel, a dragged finger, the arrow keys or Page Down all scroll it too.\n\nThe road went on past the last farm and over the shoulder of the hill. Below it the river was already in shadow; above it the sky still held a little of the day. There was a smell of cut grass and woodsmoke, and somewhere a gate that would not quite shut.\n\nThat is all the memory holds, and it is enough."
+    },
+    {
+      "id": "morning",
+      "image": "res://assets/interludes/harbour_morning.png",
+      "transition": "fade",
+      "caption": "A harbour in the morning.",
+      "text": "And then, as memories do, it was morning somewhere else entirely."
+    }
+  ]
+}

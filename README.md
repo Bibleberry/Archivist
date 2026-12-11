@@ -10,6 +10,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Chapters and story occurrences (Build 015 workshop prototype)](docs/story_workshop.md)
 - [Town map and discovered directions (Build 020 prototype)](docs/town_map.md)
 - [Illustrated interludes](docs/interludes.md) (Build 018)
+- [The filing cabinet of completed inquiries](docs/filing_cabinet.md) (Build 028)
 - [The sound of Archivist](docs/audio.md) (Build 021)
 - [The intern's journal](docs/journal.md) (Build 024)
 - [The Correspondent laboratory](labs/correspondent/README.md) (Build 026, standalone prototype)
@@ -22,7 +23,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 
 Godot 4.7.2 (stable), typed GDScript. The project opens and runs at the repository root.
 
-- Run the game: `godot --path .` (or open the project in the editor and press Play). This uses the ordinary save slot (see [Saving](#saving)).
+- Run the game: `godot --path .` (or open the project in the editor and press Play). It opens at the title screen (see [The title screen and save slots](#the-title-screen-and-save-slots-build-017)); slot 1 is the ordinary save slot (see [Saving](#saving)).
 - First run after cloning: `godot --headless --path . --import` (imports the map and object artwork and registers script classes).
 - Object and plate artwork: the SVG sources in `assets/artifacts/source/` and `assets/illustrations/source/` are rendered to the committed images by `godot --headless --path . --script res://tools/render_artwork.gd` (then `--import`). Only needed after editing a source; see the `README.md` in each asset folder for rights.
 - Headless checks: `godot --headless --path . --script res://tests/run_tests.gd` (exit code 0 on success). The tests write only under `user://test_runs/`, delete it afterwards, and fail if the ordinary save slot changed.
@@ -36,13 +37,16 @@ Command-line options (after `--`):
 
 | Option | Effect |
 |---|---|
-| `--save=user://name.json` | Use this save slot instead of the ordinary one. |
-| `--no-save` | Play without reading or writing any save. |
+| `--save=user://name.json` | Use this save slot instead of the ordinary one. Skips the title screen. |
+| `--no-save` | Play without reading or writing any save. Skips the title screen (as do `--library=`, `--book=` and `--artifact=`). |
+| `--slot-folder=user://folder/` | Keep the title screen's slots in that folder instead of the save folder, to try the menu without touching your saves. |
 | `--library=res://path/to/library.json` | Load other content. Not saved unless `--save=` is also given, so test content never touches your ordinary save. |
 | `--book=res://path/to/book.json` | Show a single book. Not saved unless `--save=` is also given. |
 | `--artifact=res://path/to/artifact.json` | Put a single artifact in the specimen cabinet (available whatever its file says), for checking its art and faces. Not saved unless `--save=` is also given. |
 | `--arrival-seconds=N` | A visitor's whole arrival, from their profile appearing at the window to their knock (default 7.5: a pass of up to 3.5 seconds, then 4 seconds). |
 | `--fast-arrivals` | The same, 2 seconds, for playtesting. |
+| `--telephone-demo` | Show the Build 019 synthetic telephone host bar (Day/Night toggle, incoming call trigger, isolated call-state save/reload). |
+| `--telephone-demo-save=user://name.json` | Isolated file for `--telephone-demo` call state (default `user://telephone_demo_state.json`). |
 | `--reduced-motion` | No animated transitions: the twilight passes at once into lamplight, and turning in the room is instant. Overrides the Reduce motion option for this run without changing it. |
 | `--preferences=user://name.cfg` | Use this preferences file instead of the ordinary one (see [Options](#options-build-022)). |
 
@@ -97,6 +101,28 @@ Everything works with a mouse or a touch screen. Keyboard focus and Escape are e
 - **More than one inquiry.** Each received inquiry keeps its own findings, place and hints. Pages you add and places you choose go to the inquiry named in the reader ("Findings for: …") and on the map ("For: …"); **Switch inquiry** there, or **Work on this inquiry** in the notebook, changes it. The same page can be added to more than one inquiry. Presenting findings to a visitor always presents that visitor's inquiry.
 - **Research notebook (green, below the calendar).** Lists received inquiries with each visitor's portrait, what was asked, where each visitor is, and, separately under **Not yet heard**, people you asked to come another time (how to reach them, nothing about their question), and which inquiry research is going to. Your findings show the book, page heading and the opening of each page's text, plus the chosen place; **Remove** and **Clear place** edit them. **Ask for a hint** reveals one authored hint at a time. Nothing in the notebook shows which pages or place are correct.
 
+### The title screen and save slots (Build 017)
+
+The game opens at the title: **Continue** (shown when there is a game to resume; it names the slot and its day), **New game**, **Load game** (when any slot holds something) and **Quit** (desktop only). Escape, or Android's back, steps back.
+
+- **Slots.** Three independent slots. Slot 1 is the ordinary save every earlier build used (`save_slot_1.json`), recognized as it is; slots 2 and 3 are `save_slot_2.json` and `save_slot_3.json` beside it, each with its own backup and recovery exactly as in [Saving](#saving). Each slot shows its name (or "Slot N"), the day, daytime or evening, and when it was saved; nothing about the inquiries.
+- **New game.** With no saves it asks for an optional name and begins in slot 1. Otherwise it lists the slots: **Begin here** on an empty one, **Replace…** on a used one, which always asks first and then moves the old files aside (`*.reset.json`), never deleting them. If they cannot be moved, nothing is started and it says so. A new game writes no file until its first action.
+- **Load game.** **Open** plays a slot; **Rename** changes its name (shown only in the menu). A slot whose latest save is damaged but has a good backup says so; opening it restores the backup with the usual notice. A slot that cannot be read at all, or comes from a newer version or other content, says so plainly; opening it offers the usual choice (play without saving, or start over), and nothing changes until you choose.
+- **Continue** resumes the slot played last, or else the most recently saved one that can be resumed.
+- **Back to the title.** The **Title** button near the room's top-left corner (beside Options at the chair, and also available at a wall or the board) saves anything pending and returns to the title. If that save fails you stay in the office and choose **Stay in the office** or **Leave without saving** (your earlier save stays on disk).
+- Looking at the menu writes nothing. The names and the slot played last are kept in `slots.json` in the save folder, a menu file separate from the saves; if it is lost or damaged the slots simply show as "Slot N".
+- Developer launches (`--save=`, `--no-save`, `--library=`, `--book=`, `--artifact=`, the prepared playtest saves) and running `scenes/office/historian_office.tscn` directly skip the title, as before, and have no Title button.
+
+**Trying it without touching your saves** (about ten minutes, no answers given):
+
+1. Run `godot --headless --path . --import`, then `godot --headless --path . --script res://tools/make_title_demo.gd`. This prepares `user://title_demo/` only: slot 1 "Demo morning" (day 3), slot 2 with a damaged save and a good backup, slot 3 empty. Re-run it to start again.
+2. Run `godot --path . -- --slot-folder=user://title_demo/`. Continue should name "Demo morning, Day 3, daytime". Open **Load game**: slot 2 should say its backup will be restored.
+3. Continue; do something (open a book, close for the evening); press **Title**. The menu should show the new state. Close the window and run the command again: Continue still resumes it.
+4. **New game** → **Begin here** on slot 3, give it a name, do something, return. **Replace…** on slot 1: Cancel should change nothing.
+5. Open slot 2: the office restores the backup and says so. Return; slot 2 is now ordinary.
+6. Switch between slots a few times: each keeps its own day and desk.
+7. Run once with `--resolution 800x360` (and by touch, if you can), and once with `-- --reduced-motion` (the dust in the light stops).
+
 ### Options (Build 022)
 
 Press **Options** at the top left of the seated view, or **F10** at any time (also over an open book), for sound, motion, reading text and the window. Changes apply at once and are saved a moment later. **Back** or Escape returns to exactly what was open. They are the player's preferences on this computer, not part of a game: every save slot uses them and no save is changed. They are kept in `preferences.cfg` beside the saves (see [Saving](#saving)).
@@ -139,6 +165,18 @@ The ordinary slot is `user://save_slot_1.json`. On Linux that is `~/.local/share
 Saves record the day, which deliveries have happened (so nothing arrives twice), what is on the desk and what is put away, which letters are unread, each inquiry's findings, the inquiry research is going to, which visitors are expected, at the door or seated, who you asked to come another time, whose contact details you have, and the view that was open (including an answered door). A visitor's walk past the window is not saved: after a restart it simply happens again, once. Saves from Build 003 and Build 004 load with everything they held: an open inquiry's visitor is at home with their contact known, so you can telephone them. Saves from Build 005 load too: a visitor who was seated is still in the chair, and one waiting at the door is met in the doorway when you answer it. Saves from Build 006 load with everything they held, and the Bible is on the shelf, unread, opening at Genesis 1; nothing is marked read or collected for you. Saves also record which Bible chapters you have read (a passage can be added only from a chapter you have opened), the passages in each inquiry's findings, and where the Bible was open. Since Build 008 they also record which faces of photographs and objects you have looked at, the faces in each inquiry's findings, and for each object the face last shown and how each face was enlarged. Saves from Build 007 load with everything they held; the photograph and the new handbook simply appear (in the cabinet and on the shelf), not looked at, and the parcel comes by the morning post on day 5 (at once, if the save is already past it). Since Build 009 they also record the last pair compared (each side's source, its place in it, and how a photograph or object was enlarged there) and, while the comparison is open, where closing it returns; a restart reopens it. Saves from Build 008 load with everything they held and nothing compared. Since Build 011 they also record which way you face (your chair or one of the three walls); a restart puts you there, inside whatever was open. Since Build 012 that can be the working board; a book or object opened from the desk is open over the board. Saves from Build 011 load with the desk exactly as it was (what lies there, where, in what order); one that was reading from the desk reopens over the board. Since the Build 012 correction a comparison holds only what lies on the desk, without a new save version: a save that was comparing from a wall, the notebook, the map or the former reading stand reopens what the comparison would have returned to, and a side that showed something not on the desk offers the choice again; findings and everything read are kept. Saves from Build 010 load facing the wall where their open view belongs (reading at the shelf: the left wall), or the chair; nothing is found, read or moved for you. The first new save writes the new format and keeps the older file as the backup. A build never overwrites a save from a newer version.
 
 If the save cannot be read, the office restores the backup and says so. If neither file can be used, or the save comes from a newer version or different content, nothing is changed: you choose **Play without saving** (the files stay exactly as they are) or **Start over** (the old files are moved aside, not deleted). If any old file cannot be moved aside, Start over saves nothing, puts back what it moved, and tells you where every file is; you can try again or play without saving. The bottom bar reports when saving is off or a save failed.
+
+### Playtesting the ringing telephone (Build 019)
+
+A short, spoiler-free check (about five minutes) using an isolated save and synthetic host triggers so your ordinary progress is never touched:
+
+1. Run `godot --path . -- --no-save --telephone-demo --fast-arrivals` (or `--save=user://playtest019.json` if you want to keep office state too).
+2. **Incoming call during study.** Open any book on the desk and turn to a second page. Press **Trigger Incoming Call** on the bottom demo bar. Note the synthesized twin-bell ring and the top banner (which never discloses who is calling), while your book stays open underneath.
+3. **Answer, identity disclosure, and resume.** Press **Answer**. Note the lifted-receiver illustration and `"Voice on the line"` before the caller identifies herself; advance with **Continue** (or Enter), choose an option, finish the call, and press **Hang up & return**. Your book should reopen at the exact page you were reading.
+4. **Decline and recover.** Trigger another incoming call and press **Let ring**. The call is recorded as missed without blocking progress.
+5. **Night call & blocking policy.** Toggle **Time: Day** to **Time: Night** and press **Trigger Incoming Call** to hear the late-evening goods-shed call. Also try answering the door to seat a visitor, then trigger a call: it defers silently until the consultation ends, then rings.
+6. **Outgoing call.** Once a visitor has left their contact details (for example, ask a visitor at the door to come another time), turn around to the rear wall, open **Telephone**, and press **Telephone conversation: Call Northfold 3 (Henry Ashdown)** to place an authored outgoing call and arrange a visit.
+7. **Accessibility & isolated save/reload.** Test **A− / A+** and **Mute** in the call view, **Save Call State** / **Reload Call State** mid-call on the demo bar, and narrow phone-landscape (`godot --path . --resolution 800x360 -- --no-save --telephone-demo`).
 
 ### Playtesting the town map (Build 020, isolated prototype)
 
@@ -222,6 +260,10 @@ A standalone demonstration, separate from the office and its saves ([details](do
 7. **Broken content, keyboard and narrow window.** **Broken example** lists what is wrong with an invalid encounter. Escape steps away from a conversation; 1–3 take actions. Run with `--resolution 800x360` (before `res://…`): everything should be readable and pressable.
 
 Automated checks are in `tests/town_encounter_tests.gd` (run with the other headless checks).
+
+### Trying the filing cabinet (Build 028)
+
+A standalone, read-only demonstration of completed inquiries, separate from the office and its saves ([details, contract and walk-through](docs/filing_cabinet.md)). Run `godot --headless --path . --import` once after pulling, then `godot --path . res://scenes/filing_cabinet/filing_cabinet_demo.tscn` (add `--resolution 800x360` before `res://…` for narrow landscape). Press a drawer, a folder, then a cited source; its way back (or Escape) returns to the same dossier. It reads the synthetic sample in `content/filing_cabinet_sample/` and writes nothing. Automated checks are in `tests/filing_cabinet_tests.gd`.
 
 ### Playtesting the day and the night (Build 013)
 

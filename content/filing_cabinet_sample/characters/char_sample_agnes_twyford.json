@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "char_sample_agnes_twyford",
+  "name": "Agnes Twyford",
+  "role": "Retired schoolmistress",
+  "portraits": {
+    "neutral": null
+  },
+  "appearance": {
+    "skin": "#f0cfb4",
+    "hair": "#c9c4bb",
+    "hair_style": "bun",
+    "headwear": "cloche",
+    "hat": "#6b4a5a",
+    "coat": "#6b4a5a",
+    "collar": "#f4ede0",
+    "spectacles": true,
+    "build": "slight"
+  },
+  "bio": "Agnes Twyford: retired schoolmistress. A synthetic person written for the filing cabinet demonstration.",
+  "contact": {
+    "via": "The schoolhouse, Northfold",
+    "number": "Northfold 7",
+    "instructions": "The new mistress keeps messages on the schoolroom desk until Agnes calls."
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

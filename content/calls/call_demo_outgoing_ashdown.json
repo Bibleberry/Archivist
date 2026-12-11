@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "id": "call_demo_outgoing_ashdown",
+  "title": "Call Northfold 3 (Henry Ashdown)",
+  "direction": "outgoing",
+  "character_id": "char_demo_henry_ashdown",
+  "initial_caller_known": true,
+  "unknown_label": "Northfold Post Office",
+  "time_window": "any",
+  "ring_summary": "Calling Northfold 3.",
+  "completion_outcome": "ashdown_word_left",
+  "completion_note": "Word left at Northfold post office for Henry Ashdown.",
+  "decline_outcome": "outgoing_cancelled",
+  "recoverable_via_outgoing": true,
+  "beats": [
+    {
+      "id": "beat_dial",
+      "speaker": "operator",
+      "speaker_label": "Exchange Operator",
+      "text": "You ask the exchange for Northfold 3. After a brief click on the line, the postmistress answers."
+    },
+    {
+      "id": "beat_postmistress",
+      "speaker": "caller",
+      "speaker_label": "Northfold Postmistress (for Henry Ashdown)",
+      "text": "Post office, Northfold. Oh, it is the professor's assistant! Mr. Ashdown stopped by before heading back to the mill — he asked whether you had checked the old measures."
+    },
+    {
+      "id": "beat_choice",
+      "speaker": "caller",
+      "speaker_label": "Northfold Postmistress (for Henry Ashdown)",
+      "text": "Shall I send a boy up the hill to ask Mr. Ashdown to come into the office?",
+      "choices": [
+        {
+          "id": "send_boy",
+          "label": "Ask her to send word for Mr. Ashdown to come in",
+          "next_beat_id": "beat_sent",
+          "outcome_id": "ashdown_visit_requested",
+          "requests_appointment_case_id": "case_demo_honest_measure"
+        },
+        {
+          "id": "leave_note",
+          "label": "Thank her and say you are still comparing the records",
+          "next_beat_id": "beat_wait",
+          "outcome_id": "ashdown_deferred_politely"
+        }
+      ]
+    },
+    {
+      "id": "beat_sent",
+      "speaker": "caller",
+      "speaker_label": "Northfold Postmistress (for Henry Ashdown)",
+      "text": "I will send a boy up to the mill straightaway. Expect Mr. Ashdown at your door.",
+      "ends_call": true
+    },
+    {
+      "id": "beat_wait",
+      "speaker": "caller",
+      "speaker_label": "Northfold Postmistress (for Henry Ashdown)",
+      "text": "Very good. Give the exchange a ring whenever you are ready to see him.",
+      "ends_call": true
+    }
+  ]
+}

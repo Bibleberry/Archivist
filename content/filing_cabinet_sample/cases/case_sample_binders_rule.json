@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "case_sample_binders_rule",
+  "title": "The Binder's Rule",
+  "visitor_id": "char_sample_edna_quill",
+  "delivery_method": "visitor",
+  "availability": {
+    "min_day": 1
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "task_summary": "What was the rule about opening an old volume that Edna Quill's husband always repeated?",
+  "opening_dialogue": "My husband was a bookbinder. He had a rule about opening old books that he said every assistant should know, and I have forgotten the words. Is it written anywhere?",
+  "doorway_dialogue": "Good morning. I have a question for the professor, if he has a moment.",
+  "waiting_dialogue": "You sent for me, so here I am. Show me what you found.",
+  "validation": {
+    "type": "identification",
+    "solutions": [
+      {
+        "required_evidence": [
+          "page_demo_handling_opening"
+        ],
+        "establish_connections": [
+          "connection_sample_binders_rule_found"
+        ]
+      }
+    ]
+  },
+  "hints": [
+    {
+      "tier": 1,
+      "text": "A guide for new assistants might begin with opening a book."
+    }
+  ],
+  "on_success": {
+    "dialogue": "Those are his very words. I can hear him saying them.",
+    "unlock_items": [],
+    "unlock_cases": [],
+    "set_flags": {}
+  },
+  "on_failure": {
+    "dialogue": "I am not sure that is it yet. Shall we keep looking?"
+  }
+}

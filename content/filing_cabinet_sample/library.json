@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "id": "library_sample_filing_cabinet",
+  "content_version": "sample-1",
+  "books": [
+    {
+      "id": "book_demo_handling_old_books",
+      "path": "res://content/books/book_demo_handling_old_books.json"
+    },
+    {
+      "id": "book_demo_reading_old_maps",
+      "path": "res://content/books/book_demo_reading_old_maps.json"
+    },
+    {
+      "id": "book_demo_valley_survey_notebook",
+      "path": "res://content/books/book_demo_valley_survey_notebook.json"
+    },
+    {
+      "id": "book_demo_herodian_handbook",
+      "path": "res://content/books/book_demo_herodian_handbook.json"
+    },
+    {
+      "id": "book_demo_valley_marks",
+      "path": "res://content/books/book_demo_valley_marks.json"
+    },
+    {
+      "id": "book_asv_1901",
+      "path": "res://content/books/book_asv_1901.json"
+    }
+  ],
+  "maps": [
+    {
+      "id": "map_demo_valley",
+      "path": "res://content/maps/map_demo_valley.json"
+    },
+    {
+      "id": "map_demo_herodian_palestine",
+      "path": "res://content/maps/map_demo_herodian_palestine.json"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "artifact_demo_mounted_photograph",
+      "path": "res://content/artifacts/artifact_demo_mounted_photograph.json"
+    }
+  ],
+  "characters": [
+    {
+      "id": "char_sample_ruth_pellow",
+      "path": "res://content/filing_cabinet_sample/characters/char_sample_ruth_pellow.json"
+    },
+    {
+      "id": "char_sample_silas_morrow",
+      "path": "res://content/filing_cabinet_sample/characters/char_sample_silas_morrow.json"
+    },
+    {
+      "id": "char_sample_agnes_twyford",
+      "path": "res://content/filing_cabinet_sample/characters/char_sample_agnes_twyford.json"
+    },
+    {
+      "id": "char_sample_walter_brede",
+      "path": "res://content/filing_cabinet_sample/characters/char_sample_walter_brede.json"
+    },
+    {
+      "id": "char_sample_edna_quill",
+      "path": "res://content/filing_cabinet_sample/characters/char_sample_edna_quill.json"
+    },
+    {
+      "id": "char_sample_clara_fenn",
+      "path": "res://content/filing_cabinet_sample/characters/char_sample_clara_fenn.json"
+    }
+  ],
+  "cases": [
+    {
+      "id": "case_sample_ferry_tally",
+      "path": "res://content/filing_cabinet_sample/cases/case_sample_ferry_tally.json"
+    },
+    {
+      "id": "case_sample_northeast_tetrarch",
+      "path": "res://content/filing_cabinet_sample/cases/case_sample_northeast_tetrarch.json"
+    },
+    {
+      "id": "case_sample_unnamed_photograph",
+      "path": "res://content/filing_cabinet_sample/cases/case_sample_unnamed_photograph.json"
+    },
+    {
+      "id": "case_sample_moving_names",
+      "path": "res://content/filing_cabinet_sample/cases/case_sample_moving_names.json"
+    },
+    {
+      "id": "case_sample_binders_rule",
+      "path": "res://content/filing_cabinet_sample/cases/case_sample_binders_rule.json"
+    },
+    {
+      "id": "case_sample_post_office_clock",
+      "path": "res://content/filing_cabinet_sample/cases/case_sample_post_office_clock.json"
+    }
+  ]
+}

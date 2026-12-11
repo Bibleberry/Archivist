@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "char_sample_edna_quill",
+  "name": "Edna Quill",
+  "role": "Bookbinder's widow",
+  "portraits": {
+    "neutral": null
+  },
+  "appearance": {
+    "skin": "#e6bf9e",
+    "hair": "#8a8178",
+    "hair_style": "bun",
+    "headwear": "none",
+    "coat": "#4b5b45",
+    "collar": "#ece6d8",
+    "build": "medium"
+  },
+  "bio": "Edna Quill: bookbinder's widow. A synthetic person written for the filing cabinet demonstration.",
+  "contact": {
+    "via": "The bindery, Market Town",
+    "number": "Market 9",
+    "instructions": "Her lodger takes in messages and leaves them on the hall table."
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "char_sample_clara_fenn",
+  "name": "Clara Fenn",
+  "role": "Clerk at the Northfold post office",
+  "portraits": {
+    "neutral": null
+  },
+  "appearance": {
+    "skin": "#c99a78",
+    "hair": "#3a2a20",
+    "hair_style": "short",
+    "headwear": "none",
+    "coat": "#7a3e3a",
+    "collar": "#f2ebdd",
+    "build": "slight"
+  },
+  "bio": "Clara Fenn: clerk at the northfold post office. A synthetic person written for the filing cabinet demonstration.",
+  "contact": {
+    "via": "The post office at Northfold",
+    "number": "Northfold 1",
+    "instructions": "Clara is usually at the counter herself."
+  },
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  }
+}

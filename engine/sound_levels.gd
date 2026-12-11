@@ -7,7 +7,7 @@ extends RefCounted
 ## nothing: it sets the level and mute of whichever of those buses exist and skips the
 ## rest. Master always exists. For a sound whose bus is missing, `route` sends it to
 ## Master with that bus's level folded into the player's own volume, so a setting can
-## still take effect (the office's knock, while there is no SFX bus on main).
+## still take effect when a sound's bus is unavailable.
 
 
 static func has_bus(bus: StringName) -> bool:

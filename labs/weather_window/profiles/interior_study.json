@@ -1,0 +1,22 @@
+{
+	"id": "interior_study",
+	"kind": "interior",
+	"test_material": true,
+	"seed": 7,
+	"rain_density": 150,
+	"window": {
+		"rect": [760, 110, 340, 430],
+		"mask": "res://assets/study_window_mask.png",
+		"mullions": [1, 2]
+	},
+	"plates": {
+		"overcast": "res://assets/court_overcast_plate.png",
+		"rain": "res://assets/court_rain_plate.png"
+	},
+	"plate_suppresses": ["clouds", "foliage"],
+	"layers": {"rain": 1.0, "clouds": 0.8, "mist": 0.9, "droplets": 1.0, "spill": 1.0},
+	"hotspots": [
+		{"id": "letter", "label": "Letter", "rect": [250, 452, 150, 70]},
+		{"id": "window", "label": "Window", "rect": [860, 560, 140, 52]}
+	]
+}

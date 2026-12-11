@@ -1,0 +1,295 @@
+{
+  "format": "archivist_story_studio",
+  "version": 1,
+  "campaign": {
+    "title": "Broken on purpose (test fixture)",
+    "slug": "broken_test",
+    "library_id": "library_studio_broken_test",
+    "content_version": "studio-broken-1",
+    "horizon_days": 4,
+    "include_bible": false,
+    "notes": "A test fixture with deliberate mistakes, for the validator and exporter tests. Synthetic; no story content."
+  },
+  "records": [
+    {
+      "kind": "event",
+      "id": "event_broken_fine",
+      "notes": "Independent and valid: the supported subset still exports.",
+      "data": {
+        "availability": {
+          "min_day": 1
+        },
+        "effects": {
+          "set_flags": {
+            "broken_fine_happened": true
+          }
+        },
+        "arrival_notice": "A test notice that is fine and exports. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_waits_missing",
+      "notes": "Missing dependency.",
+      "data": {
+        "availability": {
+          "required_resolved_cases": [
+            "case_broken_missing"
+          ]
+        },
+        "effects": {
+          "set_flags": {
+            "broken_waited": true
+          }
+        },
+        "arrival_notice": "Waits on an inquiry that does not exist. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_loop_a",
+      "notes": "Cycle with loop B: each waits for the other.",
+      "data": {
+        "availability": {
+          "required_flags": {
+            "broken_b_done": true
+          }
+        },
+        "effects": {
+          "set_flags": {
+            "broken_a_done": true
+          }
+        },
+        "arrival_notice": "Loop A. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_loop_b",
+      "notes": "Cycle with loop A.",
+      "data": {
+        "availability": {
+          "required_flags": {
+            "broken_a_done": true
+          }
+        },
+        "effects": {
+          "set_flags": {
+            "broken_b_done": true
+          }
+        },
+        "arrival_notice": "Loop B. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_impossible",
+      "notes": "Impossible window (max_day is provisional).",
+      "data": {
+        "availability": {
+          "min_day": 5,
+          "max_day": 2
+        },
+        "effects": {
+          "set_flags": {
+            "broken_never": true
+          }
+        },
+        "arrival_notice": "From day 5 until day 2. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "Event Broken Name",
+      "data": {
+        "availability": {
+          "min_day": 1
+        },
+        "effects": {
+          "set_flags": {
+            "broken_named": true
+          }
+        },
+        "arrival_notice": "A malformed ID. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_twice",
+      "data": {
+        "availability": {
+          "min_day": 1
+        },
+        "effects": {
+          "set_flags": {
+            "broken_twice_one": true
+          }
+        },
+        "arrival_notice": "First of two with the same ID. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_twice",
+      "data": {
+        "availability": {
+          "min_day": 1
+        },
+        "effects": {
+          "set_flags": {
+            "broken_twice_two": true
+          }
+        },
+        "arrival_notice": "Second of two with the same ID. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_unknown_field",
+      "data": {
+        "availability": {
+          "min_day": 1
+        },
+        "effects": {
+          "set_flags": {
+            "broken_unknown": true
+          }
+        },
+        "arrival_notice": "Carries a field the game does not know. (Synthetic.)",
+        "surprise": {
+          "kept": "exactly"
+        },
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        }
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_red",
+      "notes": "Same moment as blue: the outcome depends on list order.",
+      "data": {
+        "availability": {
+          "min_day": 2
+        },
+        "effects": {
+          "set_flags": {
+            "broken_colour": "red"
+          }
+        },
+        "arrival_notice": "Sets the colour red. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_blue",
+      "data": {
+        "availability": {
+          "min_day": 2
+        },
+        "effects": {
+          "set_flags": {
+            "broken_colour": "blue"
+          }
+        },
+        "arrival_notice": "Sets the colour blue. (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "event_broken_after_reading",
+      "data": {
+        "availability": {
+          "after_action": {
+            "action": "read_page",
+            "target": "page_demo_survey_lake"
+          }
+        },
+        "effects": {
+          "set_flags": {
+            "broken_read": true
+          }
+        },
+        "arrival_notice": "After reading a page (provisional trigger). (Synthetic.)",
+        "provenance": {
+          "kind": "fictional_in_world",
+          "editorial_status": "synthetic_demo"
+        },
+        "tags": [
+          "studio_test"
+        ]
+      }
+    }
+  ]
+}

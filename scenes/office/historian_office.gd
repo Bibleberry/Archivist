@@ -401,8 +401,10 @@ func _ready() -> void:
 	_dismiss_button.pressed.connect(_dismiss_diagnostics)
 	for i in _save_notice_buttons.size():
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
+	AudioDirector.ensure_shared_buses()
 	_knock_player = AudioStreamPlayer.new()
 	_knock_player.name = "KnockSound"
+	_knock_player.bus = AudioDirector.BUS_SFX
 	_knock_player.stream = KnockSound.stream()
 	_knock_player.volume_db = KNOCK_DB
 	add_child(_knock_player)

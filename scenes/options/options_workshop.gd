@@ -5,9 +5,9 @@ extends Control
 ##
 ##   godot --path . res://scenes/options/options_workshop.tscn
 ##
-## It adds a demonstration bus layout (Music, Ambience, SFX sending to Master) for
-## this scene only, because the production layout belongs to the audio director
-## (Build 021); the office never adds buses. Its sounds are synthesized here (a short
+## It adds any missing demonstration buses (Music, Ambience, SFX sending to Master)
+## for this scene only; the production layout belongs to the audio director
+## (Build 021). Its sounds are synthesized here (a short
 ## arpeggio, soft noise and the office's knock): no recorded or third-party audio.
 ## It uses the same preferences file as the game, so what you set here is what the
 ## office uses, and the next launch of either shows it again. No game save is read or

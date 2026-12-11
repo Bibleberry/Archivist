@@ -202,11 +202,13 @@ func _test_overrides() -> void:
 # --- Audio ---------------------------------------------------------------------------
 
 func _test_sound_levels() -> void:
+	var original_layout := AudioServer.generate_bus_layout()
+	AudioServer.bus_count = 1
 	var prefs := Preferences.new()
 	prefs.set_volume(&"Master", 50)
 	prefs.set_volume(&"SFX", 25)
 	var missing := SoundLevels.apply(prefs)
-	t._check(missing == ([&"Music", &"Ambience", &"SFX"] as Array[StringName]), "the main project has only Master: the others are reported missing, not created")
+	t._check(missing == ([&"Music", &"Ambience", &"SFX"] as Array[StringName]), "missing buses are reported, not created")
 	t._check(AudioServer.bus_count == 1 and is_equal_approx(AudioServer.get_bus_volume_db(0), linear_to_db(0.5)),
 		"Master takes its level")
 	var player := AudioStreamPlayer.new()
@@ -229,9 +231,7 @@ func _test_sound_levels() -> void:
 	for bus in added:
 		AudioServer.remove_bus(AudioServer.get_bus_index(bus))
 	player.free()
-	SoundLevels.apply(Preferences.new())
-	AudioServer.set_bus_mute(0, false)
-	AudioServer.set_bus_volume_db(0, 0.0)
+	AudioServer.set_bus_layout(original_layout)
 
 
 # --- Office --------------------------------------------------------------------------
@@ -250,7 +250,9 @@ func _test_office_options() -> void:
 	var office: HistorianOffice = await t._new_office(path)
 	t._check(office.player_preferences.store.path == PlayerPreferences.default_path, "tests use their own preferences file")
 	var knock := office.get_node("KnockSound") as AudioStreamPlayer
-	t._check(is_equal_approx(knock.volume_db, HistorianOffice.KNOCK_DB + linear_to_db(0.5)) and knock.bus == &"Master",
+	var sfx := AudioServer.get_bus_index(&"SFX")
+	t._check(knock.bus == &"SFX" and is_equal_approx(knock.volume_db, HistorianOffice.KNOCK_DB)
+		and sfx >= 0 and is_equal_approx(AudioServer.get_bus_volume_db(sfx), linear_to_db(0.5)),
 		"the knock at the door follows the sound effects level")
 	await t.open_board(office)
 	t._check(office.open_book(HANDLING), "the book opens from the board")
@@ -276,7 +278,7 @@ func _test_office_options() -> void:
 	t._check(office.reader.body_font_size() == BookReader.BODY_FONT_SIZES[1], "a new reading size applies to the open reader at once")
 	await t.click_visible(options.mute_button(&"SFX"))
 	await t._frames(1)
-	t._check(knock.volume_db <= -80.0, "muting sound effects silences the knock")
+	t._check(AudioServer.is_bus_mute(sfx), "muting sound effects silences the knock")
 	await t.click_visible(options.motion_button())
 	await t._frames(1)
 	t._check(office.office_light.reduced_motion and office.get("_reduced_motion") == true, "reduced motion applies to the light and to turning")
@@ -405,6 +407,8 @@ func _test_narrow_and_keyboard() -> void:
 
 
 func _test_workshop() -> void:
+	var original_layout := AudioServer.generate_bus_layout()
+	AudioServer.bus_count = 1
 	var seeded := Preferences.new()
 	seeded.set_volume(&"Music", 40)
 	seeded.muted[&"Ambience"] = true
@@ -436,6 +440,7 @@ func _test_workshop() -> void:
 	workshop.queue_free()
 	await t._frames(1)
 	t._check(AudioServer.bus_count == 1, "closing the workshop removes its demo buses")
+	AudioServer.set_bus_layout(original_layout)
 	_remove(PlayerPreferences.default_path)
 
 

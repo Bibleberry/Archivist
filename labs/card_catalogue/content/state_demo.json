@@ -1,0 +1,92 @@
+{
+	"id": "state_demo",
+	"note": "What the player can legitimately know at the start of the demonstration: a stand-in for the game's progress and desk state.",
+	"available": [
+		"bk_coastal_grammar",
+		"bk_lamp_typology",
+		"bk_lamp_typology_2",
+		"bk_weights",
+		"bk_road_survey",
+		"bk_seal_handbook",
+		"bk_ohara_letters",
+		"bk_well_cisterns",
+		"bk_anon_travels",
+		"bk_anon_glossary",
+		"bk_pottery_1",
+		"bk_pottery_2",
+		"bk_bronze",
+		"bk_epigraphy",
+		"bk_epigraphy_adv",
+		"bk_harbours",
+		"bk_grain",
+		"bk_scribes",
+		"bk_terraces",
+		"bk_dyes",
+		"bk_calendars",
+		"bk_gazetteer",
+		"bk_numbers",
+		"bk_tents",
+		"bk_mosaic",
+		"bk_shepherds",
+		"bk_coins",
+		"bk_inks",
+		"jn_field_1907",
+		"jn_field_1909",
+		"mc_museum_small",
+		"lt_quist_1",
+		"lt_unsigned",
+		"lt_varga",
+		"cl_gazette",
+		"ob_weight_disc",
+		"ob_lamp",
+		"ob_seal",
+		"ph_gate",
+		"bk_wind",
+		"bk_cart",
+		"bk_bead",
+		"bk_ivory",
+		"bk_olive",
+		"bk_cairns",
+		"bk_reading_room",
+		"bk_eel",
+		"bk_zinc",
+		"bk_quarry",
+		"bk_parcel_atlas",
+		"bk_parcel_gems"
+	],
+	"drawers_found": [],
+	"parcels": [
+		{
+			"id": "parcel_demo_1",
+			"label": "A parcel from the river office",
+			"opened": false,
+			"contents": [
+				"bk_parcel_atlas",
+				"bk_parcel_gems"
+			]
+		}
+	],
+	"on_desk": [
+		"bk_epigraphy",
+		"lt_varga"
+	],
+	"unread": [
+		"lt_varga"
+	],
+	"demo_steps": [
+		{
+			"label": "Open the left pedestal drawer",
+			"drawer": "drawer_left_1",
+			"items": [
+				"dr_left_ledger",
+				"dr_left_letters"
+			]
+		},
+		{
+			"label": "A later arrival on the bookshelf",
+			"items": [
+				"bk_later_bridges"
+			]
+		}
+	]
+}

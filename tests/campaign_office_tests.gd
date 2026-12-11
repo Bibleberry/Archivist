@@ -9,7 +9,7 @@ extends RefCounted
 ## town plan, finding a place heard of, an ordinary conversation there; an interlude
 ## played over an open map and the map back; the journal listing what was heard; the
 ## filing cabinet holding the resolved inquiry; the weekday calendar; the weather in
-## the window; and the phone-landscape size. Headless: it proves behaviour and layout
+## the window; the card catalogue and its "Find it"; and the phone-landscape size. Headless: it proves behaviour and layout
 ## bounds, not how anything looks or sounds.
 
 const CAMPAIGN := "res://content/campaign/library.json"
@@ -37,6 +37,7 @@ func run() -> void:
 	await _test_town_plan_and_place_conversation()
 	await _test_interlude_journal_archive()
 	await _test_phone_landscape()
+	await _test_catalogue()
 
 
 func _office(save := "", size := Vector2i.ZERO) -> HistorianOffice:
@@ -320,4 +321,84 @@ func _test_phone_landscape() -> void:
 	await _click(office.writing_case_view.close_button())
 	for b in office.world_buttons.get_children():
 		t._check(view.encloses((b as Control).get_global_rect()), "%s is on screen at phone size" % (b as Button).text)
+	await t._free(office)
+
+
+## The card catalogue (Build 023 laboratory, integrated): cards only for what can be
+## known, filed by title and author, searched, and "Find it" turning to the place.
+func _test_catalogue() -> void:
+	var office := await _office(t.save_slot("campaign_catalogue"))
+	var session := office.session
+	var before := JSON.stringify(SaveCodec.encode(session))
+	t._check(office.world_buttons.find_child("WorldCatalogue", false, false) != null, "the seated view offers the catalogue")
+	await _click(office.world_buttons.find_child("WorldCatalogue", false, false))
+	var view := office.catalogue_view
+	t._check(view.is_open() and office.is_world_view_open(), "the catalogue opens over the office")
+	var shown := view.shown_cards()
+	t._check(shown.has(&"book_demo_valley_survey_notebook") and shown.has(&"artifact_demo_mounted_photograph")
+		and not shown.has(&"book_demo_carrow_letter") and not shown.has(&"artifact_demo_wooden_token"),
+		"cards for what is known only: nothing yet to come is listed")
+	t._check(view.displayed_text().contains("Kept: the bookshelf") and view.displayed_text().contains("On your desk now"),
+		"each card says where the thing is kept, or that it is on the desk")
+	await _click(view._file_buttons[Catalogue.AUTHOR])
+	t._check(view.file == Catalogue.AUTHOR and view.displayed_text().contains("An unnamed surveyor")
+		and view.displayed_text().contains("filed by title only"), "the authors file, with the unattributed noted")
+	view.search("valley")
+	t._check(view.shown_cards() == ([&"book_demo_valley_marks", &"book_demo_valley_survey_notebook"] as Array[StringName]),
+		"a search finds titles by a word, in title order")
+	view.search("surveyor")
+	t._check(view.shown_cards() == ([&"book_demo_valley_survey_notebook"] as Array[StringName]), "and by an author's word")
+	view.search("josephus kingdoms")
+	t._check(view.shown_cards() == ([&"book_demo_herodian_handbook"] as Array[StringName]), "every word must match")
+	view.search("zzz")
+	t._check(view.shown_cards().is_empty() and view.displayed_text().contains("No card matches"), "no match says so")
+	t._check(JSON.stringify(SaveCodec.encode(session)) == before, "the catalogue changes nothing in the game")
+
+	view.search("survey")
+	await _click(view.find_button(&"book_demo_valley_survey_notebook"))
+	var spine := office.shelf_view.spine_for(&"book_demo_valley_survey_notebook")
+	t._check(not view.is_open() and office.shelf_view.is_open() and office.facing() == OfficeRoom.wall_of(WorkspaceState.VIEW_SHELF)
+		and spine != null and spine.has_focus(), "\"Find it\": turned to the bookshelf, the book in focus")
+	await _click(office.shelf_view.close_button())
+	await t.back_to_chair(office)
+
+	office.open_catalogue()
+	view.search("photograph")
+	await _click(view.find_button(&"artifact_demo_mounted_photograph"))
+	t._check(office.cabinet_view.is_open() and office.cabinet_view.look_button(&"artifact_demo_mounted_photograph").has_focus(),
+		"an object: the specimen cabinet, with it in focus")
+	await _click(office.cabinet_view.close_button())
+	await t.back_to_chair(office)
+
+	office.open_catalogue()
+	view.search("handling")
+	await _click(view.find_button(&"book_demo_handling_old_books"))
+	t._check(office.facing() == OfficeRoom.BOARD and office.desk_object_for(&"book_demo_handling_old_books").has_focus(),
+		"on the desk: the working board, with it in focus")
+	await t.back_to_chair(office)
+
+	for day in range(1, 5):
+		session.begin_night(day)
+		session.advance_day(day)
+	var token := &"artifact_demo_wooden_token"
+	var parcel := _library.delivery_of(token)
+	t._check(session.in_drop_box(token) and parcel.is_parcel() and not Catalogue.is_known(session, token)
+		and not Catalogue.build(session).search("token").has(token), "something still sealed in a parcel has no card")
+	session.open_parcel(parcel.id)
+	t._check(Catalogue.is_known(session, token) and Catalogue.build(session).whereabouts(token).begins_with("In the drop box"),
+		"once the parcel is open it has a card: in the drop box")
+	t._check(office.find_in_room(token) and office.drop_box_view.is_open() and office.drop_box_view.home_button(token).has_focus(),
+		"\"Find it\": the drop box, with it in focus")
+	await _click(office.drop_box_view.home_button(token))
+	await _click(office.drop_box_view.close_button())
+	t._check(office.find_in_room(token) and office.cabinet_view.is_open() and office.cabinet_view.look_button(token).has_focus(),
+		"put away, it is found in the specimen cabinet")
+	await _click(office.cabinet_view.close_button())
+	await t.back_to_chair(office)
+	var letter := &"book_demo_professor_letter"
+	t._check(session.in_drop_box(letter) and Catalogue.is_known(session, letter), "a letter in the drop box is in plain sight: it has a card")
+	session.take_from_drop_box(letter, false)
+	t._check(office.find_in_room(letter) and office.inbox_view.is_open() and office.inbox_view.letter_button(letter).has_focus(),
+		"a letter is found in the correspondence tray")
+	t._check(not office.find_in_room(&"book_demo_carrow_letter"), "nothing unknown can be found")
 	await t._free(office)

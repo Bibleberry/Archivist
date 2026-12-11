@@ -267,6 +267,7 @@ var _telephone_demo_save_path := "user://telephone_demo_state.json"
 var world: WorldPresenter
 var writing_case_view: WritingCaseView
 var archive_view: ArchiveView
+var catalogue_view: CatalogueView
 var town_plan_sheet: TownPlanSheet
 var journal_panel: JournalPanel
 var world_buttons: VBoxContainer
@@ -668,7 +669,7 @@ func is_modal_open() -> bool:
 ## filing cabinet, town plan or journal).
 func is_world_view_open() -> bool:
 	return world != null and (world.is_presenting() or writing_case_view.is_open() or archive_view.is_open()
-		or town_plan_sheet.is_open() or journal_panel.visible)
+		or catalogue_view.is_open() or town_plan_sheet.is_open() or journal_panel.visible)
 
 
 ## A fade between the doorway, the seated visitor and the empty chair is under way.
@@ -3397,6 +3398,13 @@ func _setup_world() -> void:
 	archive_view.back_requested.connect(func() -> void: archive_view.show_archive(session))
 	archive_view.closed.connect(_on_world_view_closed)
 
+	catalogue_view = CatalogueView.new()
+	catalogue_view.name = "CatalogueView"
+	add_child(catalogue_view)
+	catalogue_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	catalogue_view.find_requested.connect(find_in_room)
+	catalogue_view.closed.connect(_on_world_view_closed)
+
 	town_plan_sheet = TownPlanSheet.new()
 	add_child(town_plan_sheet)
 	town_plan_sheet.go_requested.connect(func(location_id: StringName) -> void:
@@ -3424,7 +3432,8 @@ func _setup_world() -> void:
 	_office_objects.add_child(world_buttons)
 	for entry: Array in [["Journal", "Your journal: notes and what you have heard", open_journal],
 			["Letters", "The writing case: write to people you know of", open_writing_case],
-			["Archive", "The filing cabinet of completed inquiries", open_archive]]:
+			["Archive", "The filing cabinet of completed inquiries", open_archive],
+			["Catalogue", "The card catalogue: everything you know of, by title and author", open_catalogue]]:
 		if entry[0] == "Letters" and session.content.correspondence == null:
 			continue
 		var b := Button.new()
@@ -3473,6 +3482,62 @@ func open_archive() -> bool:
 		return false
 	_set_office_interactive(false)
 	archive_view.show_archive(session)
+	return true
+
+
+## The card catalogue (Build 023 laboratory, integrated): cards built from the session.
+func open_catalogue() -> bool:
+	if catalogue_view == null or session.is_away() or is_modal_open():
+		return false
+	_set_office_interactive(false)
+	catalogue_view.show_catalogue(session)
+	return true
+
+
+## "Find it" from the catalogue: closes it and turns to where the thing is now (the
+## desk, the drop box) or is kept (its fixture's wall and close-up, or its drawer, if
+## that can be opened), with focus, visibly, on the thing. Nothing is taken, read or
+## moved, and no time passes. False when the place cannot be opened from here.
+func find_in_room(resource_id: StringName) -> bool:
+	if session == null or not Catalogue.is_known(session, resource_id):
+		return false
+	if catalogue_view.is_open():
+		catalogue_view.hide()
+		_on_world_view_closed()
+	if is_modal_open() or not turn_to(OfficeRoom.DESK):
+		return false
+	var target: Control = null
+	if session.is_on_desk(resource_id):
+		if not open_board(resource_id):
+			return false
+		target = desk_object_for(resource_id)
+	elif session.in_drop_box(resource_id):
+		if not open_drop_box():
+			return false
+		target = drop_box_view.home_button(resource_id)
+	else:
+		var storage := session.home_storage(resource_id)
+		if storage == DeskData.STORAGE:
+			if not open_desk_drawers() or not open_drawer(session.home_drawer(resource_id)):
+				return false
+			target = drawer_view.open_button(resource_id)
+		else:
+			if not turn_to(OfficeRoom.wall_of_storage(storage)):
+				return false
+			match storage:
+				BookData.STORAGE_BOOKSHELF:
+					if open_shelf():
+						target = shelf_view.spine_for(resource_id)
+				BookData.STORAGE_CORRESPONDENCE:
+					if open_inbox():
+						target = inbox_view.letter_button(resource_id)
+				ArtifactData.STORAGE_CABINET:
+					if open_cabinet():
+						target = cabinet_view.look_button(resource_id)
+			if target == null:
+				return false
+	if target != null and target.is_visible_in_tree():
+		target.grab_focus()
 	return true
 
 

@@ -105,6 +105,8 @@ func _run() -> void:
 	await preferences.run()
 	var interludes := InterludeTests.new(self)
 	await interludes.run()
+	var town := TownEncounterTests.new(self)
+	await town.run()
 	var journal := JournalTests.new(self)
 	await journal.run()
 	var audio := AudioTests.new(self)

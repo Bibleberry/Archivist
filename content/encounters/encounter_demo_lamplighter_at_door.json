@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "encounter_demo_lamplighter_at_door",
+  "title": "The lamplighter at the door (demonstration)",
+  "person": "char_demo_wilfred_nye",
+  "presentation": "door",
+  "stranger_label": "A man with a lamplighter's pole",
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"},
+  "beats": [
+    { "id": "knock", "speaker": "narration",
+      "text": "A broad man in a green coat stands on the landing, a long brass-hooked pole leaning against the wall beside him." },
+    { "id": "greeting", "discloses_name": true,
+      "text": "Evening. Nye — Wilfred Nye, I do the lamps along this street. Saw the light under your door and thought I'd say good evening, seeing the professor's room has someone in it again.",
+      "choices": [
+        { "label": "Invite him in", "next": "seated" },
+        { "label": "Ask him to call another time", "outcome": "deferred" }
+      ] },
+    { "id": "seated", "speaker": "narration",
+      "text": "He takes the visitor's chair as if he has sat in it before, his cap on his knee." },
+    { "id": "weather",
+      "text": "Wind's turning to the east. That means fog by the river by Thursday, and fog means I'm out twice as long. The professor used to say the lamps were the only honest clocks in town." },
+    { "id": "not_a_question",
+      "text": "No, I've nothing for you to look into. Maybe one day — there's an old lamp-post by the chapel with letters on it nobody can read. But not tonight. Tonight I only wanted to see a face in the window." },
+    { "id": "goodbye", "end": "talked",
+      "text": "I'll leave you to it. Mind you keep the lamp trimmed." }
+  ]
+}

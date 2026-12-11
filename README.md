@@ -179,6 +179,20 @@ A standalone demonstration, separate from the office and its saves ([details](do
 
 Automated checks for all of this are in `tests/interlude_tests.gd` (run with the other headless checks).
 
+### Trying encounters in town (Build 025)
+
+A standalone demonstration, separate from the office and its saves ([details](docs/encounters.md)). About ten minutes; the people are fictional placeholders and nothing in it belongs to the story.
+
+1. Run `godot --headless --path . --import` once after pulling. Then `godot --path . res://scenes/encounter/encounter_demo.tscn`. It saves only to `user://encounter_demo/demo_save.json`; add `-- --encounter-save=user://encounter_demo/another.json` for a fresh slot. **Reset** starts over.
+2. **A visitor at the door.** In the study, pick a document and scroll part way. Press **A knock at the door**, read on (Continue, Enter or Space), then **Ask him to call another time**: you are back on the same document and scroll, and nothing counts as finished. Press **He calls again**: he is at the door again, with **Earlier** showing only what was already said. Invite him in (or press 1) and talk to the end. A further knock does not replay it.
+3. **A boundary.** Press **Write a note…**, then knock: it waits until the note is put down.
+4. **Someone away from home.** Go to the **River** and **Walk along the path**. She is described, not named, until she gives her name; if you wish her good afternoon at once, she stays unnamed. Midway, press **Reload** (or close the window and run the command again): the conversation resumes on the same line.
+5. **Something heard.** At the **Market**, stop at the apple stall and follow the conversation. **Things heard** lists what she said, and the way to the mill as *heard of, not located*.
+6. **An acquaintance.** At the market, **Pass the draper's shop**: Miss Hurst (the same person who may bring the office an inquiry) now has an extra action about the mill because you heard of it. Try again: not today. **Next day**, pass again: a short second greeting, not the first conversation repeated. **People met** lists each person apart from their meetings.
+7. **Broken content, keyboard and narrow window.** **Broken example** lists what is wrong with an invalid encounter. Escape steps away from a conversation; 1–3 take actions. Run with `--resolution 800x360` (before `res://…`): everything should be readable and pressable.
+
+Automated checks are in `tests/town_encounter_tests.gd` (run with the other headless checks).
+
 ### Playtesting the day and the night (Build 013)
 
 A short acceptance path (about ten minutes); it gives no answers and needs no inquiry solved. It starts from a prepared save in a new slot, so your ordinary progress is never touched:

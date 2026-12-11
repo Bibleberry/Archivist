@@ -120,6 +120,10 @@ extends Control
 
 ## Emitted when the player inspects a map location. This is not a findings answer.
 signal location_selected(map_id: StringName, pin_id: StringName)
+## Emitted when the player leaves for the title screen (Build 017), after any pending
+## save was written (or the player chose to leave without it). Only offices started
+## from the title offer this (`title_return_enabled`).
+signal title_requested
 
 const DEFAULT_LIBRARY_PATH := "res://content/library.json"
 const DEFAULT_SAVE_PATH := "user://save_slot_1.json"
@@ -165,6 +169,15 @@ static var ordinary_slot_allowed := true
 ## overrides are not saved to the ordinary slot unless this is changed explicitly.
 @export var save_path := DEFAULT_SAVE_PATH
 
+## Set by the title screen before the office enters the tree (Build 017): shows the
+## "Title" control and allows return_to_title(). Off for direct and test launches.
+var title_return_enabled := false
+## Content already loaded by the title screen, used instead of reading the default
+## library again. Ignored when the command line overrides the content.
+var preloaded_library: LibraryLoader.Result
+## The "Title" control (null unless title_return_enabled).
+var title_button: Button
+var _leaving := false
 var session: GameSession
 var autosaver: Autosaver
 ## Null when this session is not saved.
@@ -412,6 +425,8 @@ func _ready() -> void:
 	_dismiss_button.pressed.connect(_dismiss_diagnostics)
 	for i in _save_notice_buttons.size():
 		_save_notice_buttons[i].pressed.connect(_on_save_notice_pressed.bind(i))
+	if title_return_enabled:
+		_add_title_button()
 	AudioDirector.ensure_shared_buses()
 	_knock_player = AudioStreamPlayer.new()
 	_knock_player.name = "KnockSound"
@@ -1468,7 +1483,54 @@ func _load_library() -> LibraryLoader.Result:
 	var single_artifact := _command_line_value("--artifact=", artifact_path)
 	if not single_artifact.is_empty():
 		return LibraryLoader.single_artifact(single_artifact)
-	return LibraryLoader.load_file(_command_line_value("--library=", library_path))
+	var path := _command_line_value("--library=", library_path)
+	if preloaded_library != null and path == DEFAULT_LIBRARY_PATH:
+		return preloaded_library
+	return LibraryLoader.load_file(path)
+
+
+# --- Returning to the title (Build 017) --------------------------------------------
+
+## A small control in the room's top-left corner, beneath every close-up and notice,
+## so it is reachable from the chair, the walls and the board, never mid-reading.
+func _add_title_button() -> void:
+	title_button = Button.new()
+	title_button.name = "TitleButton"
+	title_button.text = "Title"
+	title_button.tooltip_text = "Save and return to the title screen"
+	title_button.custom_minimum_size = Vector2(88, 44)
+	title_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	title_button.position = Vector2(120, 8)
+	add_child(title_button)
+	move_child(title_button, _save_status.get_index())
+	title_button.pressed.connect(return_to_title)
+
+
+## Writes anything pending and leaves for the title. A save that fails keeps the player
+## in the office with a choice; nothing is lost silently. Returns true if it left.
+func return_to_title() -> bool:
+	if not title_return_enabled or _leaving or is_transitioning() or _save_notice.visible:
+		return false
+	if autosaver.enabled:
+		autosaver.flushing.emit()
+		# Also retry a save that failed earlier and has had no action since.
+		var error := autosaver.save_now() if autosaver.is_pending() or autosaver.last_error != OK else OK
+		if error != OK:
+			_show_save_notice("Could not save",
+				"Your latest progress could not be saved (%s). Your earlier progress is still on disk.\n\nIf you leave now, what you did since the last successful save is lost." % error_string(error),
+				["Stay in the office", "Leave without saving"], [Callable(), _leave_for_title])
+			return false
+	_leave_for_title()
+	return true
+
+
+func _leave_for_title() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	# Nothing more is written by this office: the title owns the slots from here.
+	autosaver.enabled = false
+	title_requested.emit()
 
 
 ## Decides where (and whether) to save, loads the slot and creates the session.

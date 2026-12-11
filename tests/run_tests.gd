@@ -107,6 +107,8 @@ func _run() -> void:
 	await day_night.run()
 	var preferences := PreferencesTests.new(self)
 	await preferences.run()
+	var title := TitleTests.new(self)
+	await title.run()
 	var interludes := InterludeTests.new(self)
 	await interludes.run()
 	var town := TownEncounterTests.new(self)

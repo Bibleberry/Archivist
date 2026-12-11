@@ -10,3 +10,6 @@ __pycache__/
 
 # Bookmaker trial artwork (tools/bookmaker): staged copies, never committed
 /assets/bookmaker_trial/
+
+# Story Studio (labs/story_studio) playtest exports installed into the game (never tracked)
+/studio_playtest/

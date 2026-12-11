@@ -2,6 +2,8 @@
 
 > **Status:** Foundation and playable Audio Workshop (Build 021). Issue: Bibleberry/Archivist#58.
 >
+> **Build 029:** in the integrated game, one `AudioDirector` (in `WorldPresenter`) follows the world's context (day, evening, away, special event) and plays authored sound occurrences with their captions. The office's knock and telephone ring use the SFX bus, so the volume options and audio-off apply. See [integration.md](integration.md).
+>
 > **Creative boundary:** The developer will compose the game's soundtrack himself. This system establishes the underlying mixer, bus layout, data-driven cue/context architecture, and neutral engineering test fixtures—**not** a musical genre, instrumentation, or final soundtrack. Silence is a first-class authored choice.
 
 ## Pieces

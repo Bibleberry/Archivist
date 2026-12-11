@@ -1,6 +1,8 @@
 # The Intern's Journal (Build 024)
 
 > **Status:** prototype, isolated from ordinary play. Issue: Bibleberry/Archivist#61.
+>
+> **Build 029:** integrated. The journal is saved in the one game save (`journal`, version 14) and opens from the seated view (**Journal**) in a library with the integrated systems; what people say in conversation is listed in it. See [integration.md](integration.md). The demonstration below still runs on its own.
 
 A personal research notebook: the player writes down whatever they notice, remember, suspect or want to come back to, whether or not it belongs to an inquiry. It is not the research notebook (received inquiries and their findings), not a case record, not a contact directory and not a history of story occurrences (Build 015). Writing a note never collects evidence, proposes a place, solves or presents anything, unlocks anything or passes time. Nothing in it is generated: no summaries, deductions, task lists or suggestions.
 

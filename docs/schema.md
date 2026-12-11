@@ -358,7 +358,7 @@ The referenced letter must exist in a real package. Both case success and delive
 
 `engine/availability.gd`, `engine/effects.gd`, `engine/event_loader.gd`, `engine/game_session.gd`:
 
-- **Days.** The game starts on day 1. The day changes only when the player confirms the next day at the office calendar, by exactly one, and never because of an inquiry's state. Since Build 013 each day has a daytime and an evening (`progress.phase`): the calendar first offers **Close for the evening**, then, at night, **Turn to Day N**. Nothing has a deadline: open and declined inquiries, findings and books are unchanged by a new day.
+- **Days.** The game starts on day 1. The day changes only when the player confirms the next day at the office calendar, by exactly one, and never because of an inquiry's state. Since Build 013 each day has a daytime and an evening (`progress.phase`): the calendar first offers **Close for the evening**, then, at night, **Turn to** the next weekday (Build 029, #81: the player sees weekdays, never the day count). Nothing has a deadline: open and declined inquiries, findings and books are unchanged by a new day.
 - **Predicates.** `min_day`, `required_resolved_cases`, `required_flags` and (Build 013) `phase`, all of which must hold; any other field is an error. An empty predicate holds at once. `phase` is `"day"` or `"night"`: the predicate holds only in that phase of the day; without it, in either. It is meant mainly for events (a night-only occurrence); a case or drawer may use it too, and simply becomes expected or accessible at a checkpoint in that phase.
 - **Eligibility.** A case is eligible when it has been explicitly unlocked (an `unlock_cases` effect) or its predicate holds. Eligible is not received. Explicit unlocks are saved until receipt.
 - **Visits (Build 005).** Visitor presence is separate from inquiry state. At each checkpoint below, every eligible visitor case not yet received and not already visiting becomes *expected* (`arriving`); once expected, it stays so even if its predicate later stops holding. The office presents one arrival at a time, first come first served, and only at the desk; the knock makes the visitor *at the door*. Answering the door (Build 006) opens the doorway, which changes nothing; inviting them in seats them (*seated*, one at a time). At the initial consultation the player takes on the inquiry (it is received, the visitor's contact becomes known, and they go home) or says "Not now". Asking a first-time visitor to come another time, from the doorway or the chair, makes the case *deferred*: the visit ends, the contact becomes known, and the case is listed in `deferred_cases` until it is received. A deferred case is not expected again on its own; a telephone call (an initial consultation request) makes it expected once, and it is still not received until taken on in the chair. An open inquiry's visitor is *away* (no visit record) until the player asks them back by telephone, which makes them expected again; a request while they are expected, at the door or seated changes nothing, and resolved inquiries, or questions never heard and never deferred, are not offered. A returning visitor asked at the door to come another time goes home with the inquiry open and callable. At a return consultation, presenting findings (right, wrong or empty) or "Not yet" ends the visit. Saved: the ordered visit records, the deferred cases (save version 4) and the known contacts; nothing about the transient window and knock presentation, which simply starts again after a restart.
@@ -375,8 +375,6 @@ The referenced letter must exist in a real package. Both case success and delive
   "arrival_notice": "The morning post brought a letter from the professor."
 }
 ```
-
-> **Chapters and story occurrences** (Build 015 prototype, not yet in the library) extend this predicate and reuse these effects: see [story_workshop.md](story_workshop.md).
 
 ### 8.x Deliveries (Build 014)
 
@@ -396,6 +394,20 @@ An event may declare `deliveries`: the packages its unlocks arrive in, by the dr
 - `contents`: book or artifact IDs from the same event's `effects.unlock_items`, not available by default, in no other package.
 
 A packaged thing is in the drop box from the event until the player takes it out, to its home (tray, cabinet or shelf) or to the desk, once. Unlocks not in any package arrive as before. Content with no `deliveries` behaves exactly as in earlier builds.
+
+### 8.y The one predicate (Build 029)
+
+`engine/availability.gd` is the only condition vocabulary in the game. It is used by cases, events, drawers, places, story chapters and occurrences, calls, encounters, correspondence recipients and requests, and weather rules. Build 015's separate story condition was retired into it. Besides `min_day`, `required_resolved_cases`, `required_flags` and `phase`, a predicate may hold:
+
+- `max_day` (0 = no upper bound): the day count is at most this.
+- `required_open_cases`: each case received and not yet resolved.
+- `in_chapter`: that chapter is the current one. `chapter_reached`: it has been entered (chapters only move forward). `min_days_in_chapter`: at least that many days since the current chapter began.
+- `after_occurrence: {"id": "occurrence_…", "days": N}`: that occurrence was acknowledged at least N days ago.
+- `at_place`: the player is at that place (`loc_office` is the office).
+
+Days are an internal scheduling count. They appear in predicates and saves, never in the ordinary player interface. No key makes the story move by elapsed time alone: chapter exits name what must have happened, and `min_days_in_chapter` is a minimum, never a deadline.
+
+Every package arrives through the one drop box: an event's `deliveries`, a story letter (§14) or a correspondence reply (§14). A letter in the drop box can be seen; a parcel's contents are hidden until it is opened. Opening a reply or story letter applies its effects once.
 
 ## 9. Workshop: Automated and Editorial Validation
 
@@ -443,6 +455,8 @@ An explicit list of the books, maps, artifacts, characters, cases and events pre
 - At most one `scripture_volume` (§2, §3); a second is reported and not loaded.
 - `desk` (Build 010) is an optional single entry `{"id": "desk_…", "path": "res://…json"}` (§11), loaded before the books so their drawers can be checked.
 - `atlas` (Build 016) is an optional single entry `{"id": "atlas_…", "path": "res://…json"}` (§12), loaded after the events; a broken atlas is reported and not used, so the office still works.
+- `succeeds` (Build 029) is an optional list of earlier library ids. A save of one of those libraries opens in this library (`migrated_from_library`), keeping everything that still resolves. The campaign `succeeds` `library_demo_office`, so slots saved before Build 029 continue in it.
+- `calls`, `encounters` and `interludes` (lists), and `town`, `correspondence`, `weather` and `story` (single entries), are the integrated systems (Build 029, §14, `engine/integrated_content.gd`). Each is optional. A file with a broken reference is reported and not used, and the rest of the library still loads. A library without them plays exactly as before.
 - Cross-file checks: page IDs are unique across all books (a later book reusing one is not loaded), and view IDs across all artifacts (likewise); a case's visitor, evidence pages, views and Scripture passages, competing evidence (which need the library's Bible), map and pin, and the items, cases and resolved cases named by its predicate and effects must exist (otherwise the case is not loaded); the same applies to an event's predicate and effects; the reachability check (§9) then reports anything that can never become available, eligible, solvable or happen.
 
 ## 11. The Desk (`content/desk/`, Build 010)
@@ -540,3 +554,96 @@ Authored picture-and-text sequences shown outside ordinary play. The schema, val
 ## 13. The Town Plan (`content/town/`, Build 020 prototype)
 
 The town travel map is separate from the scholarly maps of §5: it records where destinations are, not evidence. Its format (places with acceptance regions, direction sources and their deduce or transfer policy, artwork kept apart, and the mock host's bindings), its validation and its contract for travel are in [town_map.md](town_map.md). It is an isolated prototype and is not loaded through `library.json`.
+
+
+## 14. The Integrated Systems (Build 029)
+
+These files are named by the library manifest (§10). They are loaded and cross-checked by `engine/integrated_content.gd`, and they use the one predicate (§8.y) and the one effect vocabulary (§8). The game's working example is `content/campaign/`; see [integration.md](integration.md) for how they behave in play.
+
+### Story: chapters and occurrences (`story`, `engine/story/`)
+
+```json
+{
+  "schema_version": 1, "id": "story_campaign_demo", "label": "…",
+  "chapters": [
+    {"id": "chapter_campaign_two", "label": "The market and the river",
+     "entrance": {"min_day": 3},
+     "exit": {"required_resolved_cases": ["case_demo_honest_measure"], "min_days_in_chapter": 1},
+     "on_enter": {"set_flags": {"campaign_second_chapter": true}}}
+  ],
+  "occurrences": [
+    {"id": "occurrence_campaign_carrow_rings", "chapter": "chapter_campaign_one",
+     "condition": {"required_open_cases": ["case_demo_kells_crossing"]},
+     "presentation": {"kind": "telephone", "cue": "The telephone is ringing.", "sound": true,
+                      "call": "call_demo_carrow_followup"},
+     "text": {"heading": "A call from the lake road", "body": "…"}}
+  ]
+}
+```
+
+**Chapters**
+
+- At least one chapter is required. Chapter keys: `id`, `label`, `entrance` (required), `exit` and `on_enter`.
+- The story starts in the first chapter. It moves to the next chapter when the current one's `exit` and the next one's `entrance` both hold. Chapters only move forward, and they never move because days pass alone.
+
+**Occurrences**
+
+- Occurrence keys: `id`, `chapter`, `condition` (required), `sequence`, `presentation`, `text` (`heading` required, `body`), `lifecycle` (`acknowledge` or `ambient`), `optional`, `effects` and `repeat`.
+- An occurrence with a `chapter` becomes due only while that chapter is current. Once due, it stays due until presented and acknowledged, even in later chapters.
+- `presentation.kind` is one of the following, and `cue` (required) is its visual text:
+  - `correspondence`: optional `delivery`, a package (§8.x) that arrives in the drop box;
+  - `knock`: optional `encounter`, a door conversation;
+  - `telephone`: optional `call`;
+  - `sound`: optional `audio`, a `cue_…` from the audio manifest;
+  - `interlude`: required `interlude`.
+- Effects apply once, on acknowledgement (ambient: when presented).
+
+### Telephone calls (`calls`, `engine/telephone_call_data.gd`)
+
+These are Build 019's call files. Incoming calls are presented by a `telephone` occurrence. Outgoing calls (`direction: "outgoing"`, naming the `character_id` called) are offered in the telephone's directory once available. A call's `effects` and the chosen outcome's effects apply once, when it is completed. The caller is the library's character, the same person as at the door.
+
+### Encounters (`encounters`, `engine/encounter_data.gd`)
+
+These are Build 025's conversation files. Their people are the library's characters. A door encounter is played by a `knock` occurrence. A place encounter is reached from a feature at a place in the atlas (§12). What is said may add to heard information and to the town plan. Effects apply once, when the conversation ends.
+
+### Interludes (`interludes`)
+
+These are Build 018's interlude files (see [interludes.md](interludes.md)), played by an `interlude` occurrence. The exact context is restored afterwards.
+
+### The town plan (`town`, `engine/town/town_map.gd`)
+
+This is Build 020's town plan, with its places tied to atlas locations. A place is **heard of** from conversation or documents. It becomes **located** once its position is established on the plan, and **visitable** once located and available.
+
+### Correspondence (`correspondence`, `engine/correspondence/correspondence_book.gd`)
+
+```json
+{
+  "schema_version": 1, "id": "corr_campaign_writing_case",
+  "recipients": [{"id": "rcp_campaign_university", "name": "The University Library", "address": "…",
+                  "media": ["letter", "telegram"], "known_when": {"chapter_reached": "chapter_campaign_two"}}],
+  "requests": [{"id": "req_campaign_university_query", "recipient": "rcp_campaign_university",
+                "medium": "letter", "intention": "Ask the university what it holds", "summary": "…",
+                "reply": {"after_mornings": 7, "sender": "The University Library", "kind": "document",
+                          "delivery": {"id": "delivery_campaign_university_reply", "kind": "parcel",
+                                       "label": "…", "contents": ["book_campaign_university_reply"]},
+                          "effects": {}}}]
+}
+```
+
+- A recipient is listed once `known_when` holds, and a request once `eligible_when` holds.
+- A reply arrives `after_mornings` mornings after sending (1–60; never at once), as a real package in the drop box. Its contents must be library books or artifacts that are not available by default. Several replies may be pending at once.
+- The reply's `effects` apply once, when it is first opened.
+- The Build 026 laboratory's format is still read: `after_checkpoints` counts mornings, and `all_flags` becomes required flags. An inline `document` is refused with an explanation, because a reply's letter must be a library book.
+
+### Weather (`weather`, `engine/weather/weather_book.gd`)
+
+```json
+{"schema_version": 1, "id": "weather_campaign_rules", "rules": [
+  {"id": "weather_campaign_river_mist", "weather": "mist", "places": ["loc_campaign_river_path"]},
+  {"id": "weather_campaign_second_night_rain", "weather": "light_rain",
+   "availability": {"chapter_reached": "chapter_campaign_two", "phase": "night"}}]}
+```
+
+- The first rule that holds, for the place the player is in, gives the weather; with none, it is clear.
+- `weather` is a preset (`clear`, `still`, `overcast`, `light_rain`, `heavy_rain`, `wind_rain`, `mist`) or `{condition, intensity, wind, still}`.
+- Weather is presentation only and independent of the phase of the day. It is never saved, no predicate can name it, and it never covers a book, map or object being read or examined.

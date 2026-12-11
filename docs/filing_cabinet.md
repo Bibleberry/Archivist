@@ -2,6 +2,8 @@
 
 Completed inquiries stay part of the professor's working archive. Build 028 adds a read-only archive contract and an isolated, playable filing cabinet close-up that browses resolved inquiries, opens a dossier, revisits its cited sources in the game's own readers and returns to the same dossier. It is a standalone demonstration: the office, its save slot and the save format are unchanged.
 
+> **Build 029:** integrated. Archive records are saved in the one game save (`progress.archive_records`, version 14), and the cabinet opens from the seated view (**Archive**) in a library with the integrated systems, dated by weekday. See [integration.md](integration.md).
+
 ## Trying it
 
 ```sh

@@ -1,6 +1,8 @@
 # Town map and discovered directions (Build 020, issue #57)
 
 > **Status:** isolated prototype. It has its own scene, state and save slot, and does not touch `GameSession`, `SaveCodec` or the office. All the geography, names and directions are synthetic placeholders.
+>
+> **Build 029:** integrated. A library names its town plan (schema §14), `GameSession` owns its knowledge (`progress.town`), and **Go out…** on the office door opens it: heard of, located and visitable places, and travel to them. See [integration.md](integration.md). The prototype scene below still runs on its own.
 
 ## What the player does
 

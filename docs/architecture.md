@@ -239,7 +239,7 @@ Do not require a case for opening a book, inspecting an artifact or reading a le
 
 ## 6. Save File Architecture
 
-Use one versioned local JSON save under `user://save_slot_1.json` initially. The example illustrates distinct records, not a complete runtime fixture:
+Use one versioned local JSON save under `user://save_slot_1.json` initially (Build 029: `SaveCodec` writes version 14; see §9).  The example illustrates distinct records, not a complete runtime fixture:
 
 ```json
 {
@@ -338,3 +338,27 @@ Use synthetic or rights-cleared content and placeholder art. Test whether explor
 - [Exporting for iOS](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_ios.html)
 
 These links describe engine capabilities; confirm version-specific behavior against the pinned release during implementation.
+
+## 9. The One Game (Build 029)
+
+Build 029 ([#84](https://github.com/Bibleberry/Archivist/issues/84)) joined the December 10 builds and laboratories into one game. [integration.md](integration.md) is the full account: launching, acceptance, source-PR disposition, verification and limitations. In architectural terms:
+
+- **One authority.** `GameSession` owns every durable fact. Besides the office, that includes:
+  - the story (`StoryDirector` over `ProgressState.story`);
+  - calls (completed and missed);
+  - encounters (`EncounterState`);
+  - interludes (`InterludeState`);
+  - the town plan's knowledge (`TownKnowledge`);
+  - correspondence (`CorrespondenceState`);
+  - the post (`delivered_packages`, `opened_post`);
+  - the filing cabinet's records (`CaseArchive`);
+  - heard information;
+  - the journal (`JournalState`).
+
+  Scenes request actions and render state. `WorldPresenter` (`scenes/office/world_presenter.gd`) holds no game state of its own.
+- **One clock, one checkpoint.** Time moves only by explicit actions (close for the evening, turn to the next morning). Every time step, and every action with effects, runs `GameSession._checkpoint()`: events, then the story's chapters and occurrences (story letters go to the drop box), then correspondence replies due, then what the town plan learns, repeated until nothing changes; then visitors and drawers. There is no other scheduler. Chapters move only on authored conditions, never on elapsed days alone. The player sees weekdays, not day numbers (`CalendarText`, #81).
+- **One predicate, one effect vocabulary.** `Availability` (schema §8.y) and `Effects` (schema §8) serve every system. `IntegratedContent` loads the integrated manifest entries and checks every cross-reference (schema §14).
+- **One save.** `SaveCodec` version 14, with one autosaver (the office's). Migration from every accepted version is deterministic and invents nothing. A library may `succeed` another, so slot saves continue across content (schema §10). Title slots, preferences (`preferences.cfg`) and playtest folders remain separate files.
+- **One presentation of the world.** At quiet moments `WorldPresenter` asks the session for the next occurrence and presents it: a ring, a knock, a sound, an interlude or a note, each with a visual alternative. It restores the exact context afterwards and resumes what was under way after a restart. One `AudioDirector` follows the world (day, evening, away, special event) on the four shared buses. The office's knock and ring use the effects bus, so preferences and audio-off apply.
+- **World fixtures.** The journal, writing case, filing cabinet (`ArchiveView`), card catalogue (`CatalogueView` over `engine/catalogue/`), and town plan (`TownPlanSheet`) are office sheets opened from provisional buttons in the seated view or from the door. The catalogue and the weather are derived, never saved.
+- **Libraries without the integrated systems** (the classic `content/library.json`) play exactly as before: no world buttons, banners or town plan.

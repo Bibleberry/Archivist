@@ -1,5 +1,7 @@
 # Build 026 laboratory — The Correspondent
 
+> **Build 029:** this laboratory's model is integrated into the game (`engine/correspondence/`, the writing case in the office, replies through the one drop box; schema §14). The game still reads this lab's format. The lab remains as a workbench. See the game's [docs/integration.md](../../docs/integration.md).
+
 A standalone Godot 4.7 project for trying out **outgoing correspondence**: the player writes to someone they legitimately know of, picks one of the authored things to ask, reviews the letter or telegram, dispatches it, and a reply comes back on a later day. The reply goes into a **drop box** and is read only when the player opens it. It is not part of the game. It has no autoloads, and its save is its own file (`user://correspondent.json`); `labs/.gdignore` keeps the game project from importing anything here. No production code or save format changed.
 
 The unspeaking protagonist never writes free text or says invented lines. Each request is an authored *intention*, such as "Ask for a copy of an old register entry", with an authored summary of what the letter says.

@@ -12,11 +12,13 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 12 and reads versions 1 to 12.
+## Save-format policy: this build writes version 14 and reads versions 1 to 14.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 12 save. Nothing is
-## written while loading; the next autosave writes version 12, and the older file
-## becomes the backup.
+## functions; the result is then validated like any version 14 save. Nothing is
+## written while loading; the next autosave writes version 14, and the older file
+## becomes the backup. A save of a library that the loaded library `succeeds` (its
+## manifest names the earlier library's id) is read as this library's
+## (`migrated_from_library`), so classic slot saves continue in the campaign.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
 ##   (what Build 003 treated as the active inquiry).

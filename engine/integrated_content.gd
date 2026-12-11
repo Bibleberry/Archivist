@@ -1,7 +1,7 @@
 class_name IntegratedContent
 extends RefCounted
 ## Loads the library manifest entries of the systems that joined the one game in
-## Build 029 (docs/schema.md §10, docs/architecture.md §12) and checks every reference
+## Build 029 (docs/schema.md §10, docs/architecture.md §9) and checks every reference
 ## between them and the rest of the library. Each entry is optional:
 ##
 ##   "calls":          [{"id": "call_…",      "path": "res://….json"}]   telephone

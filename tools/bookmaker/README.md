@@ -81,6 +81,20 @@ godot --headless --path . --script res://tools/bookmaker/demo/game_trial.gd -- -
 
 A letter on its own in a `--book=` trial must be **Available from the start**: alone, nothing would ever deliver it. In the library it normally arrives by an event or an inquiry (schema §8–9).
 
+## Using a document in the game (Build 029)
+
+The Bookmaker's output is an ordinary library book, so it enters the game the way every book does:
+
+1. Copy the exported JSON (and any staged artwork) into the content folder and list it under `books` in the library manifest. For a letter that arrives later, set `unlocked_by_default: false`.
+2. Say how it arrives, in one of three ways:
+   - in a story letter: a `correspondence` occurrence's `delivery`;
+   - in an event's `deliveries`;
+   - in a correspondence reply's `delivery` (schema §8, §14).
+
+   It then comes through the drop box, sealed in its envelope or parcel until opened.
+
+`tests/campaign_tests.gd` (`_test_bookmaker_letter_in_the_campaign`) proves this path: a letter made with `BookmakerDraft` is listed in a copy of the campaign, delivered by a story occurrence, opened and read in the game. Original documents belong in `/private/` (ignored by git and excluded from exports) or outside the repository, never in `content/`.
+
 ## What is checked
 
 From the game, via `BookLoader.parse_dictionary`: IDs (form, prefix, duplicates), types, page numbers, storage, drawer and place rules, captions without pictures, Scripture reference form, and that every illustration is an imported picture under `res://assets/`. The Bookmaker adds: artwork files that are missing, damaged, in an unsupported format or under 1024 pixels on the long edge; plates that would collide with each other or with an existing game picture; book and page IDs already used in `content/library.json`; page numbers out of step with the page order; Scripture references the 1901 ASV does not have (`ScriptureCorpus.resolve`); fields the game would ignore (kept, and warned about); tabs and Windows line endings (kept, and noted). A document with errors is not exported.

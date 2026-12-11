@@ -210,7 +210,7 @@ The distinction does not establish that research is forbidden during the day or 
 
 - **Entering the evening.** In daytime the calendar offers **Close for the evening**. It is always available except while a visitor sits across the desk (a consultation is never cut short); it never asks that any inquiry be received, resolved or presented, or that anything be read. When nobody is left to come today (no visitor expected, at the door or seated), the room takes on a faint late-afternoon cast and the calendar notes that the day's callers have come and gone: a cue, not a push; the evening never begins by itself. Anyone still waiting at the door is asked to come back in the morning, and anyone expected comes in the morning, in the same order; nothing about their inquiry, deferral or contact changes.
 - **The night.** A short twilight passes into lamplight (at once with `--reduced-motion`). Nobody knocks or passes the window; the telephone still takes messages, and those telephoned come in the morning. Everything else works as by day: reading, inspecting, comparing, the notebook, the drawers, taking things to the desk. There is no timer: the night lasts until the player turns the calendar to the next day.
-- **Next day.** At night the calendar offers **Turn to Day N**; the morning post and new visitors arrive as before.
+- **Next day.** At night the calendar offers **Turn to** the next morning (named by its weekday since Build 029); the morning post and new visitors arrive as before.
 - **Night events.** One-shot events may be restricted to the night (`"phase": "night"` in their availability). The demonstration has one, deliberately modest and early: on the first evening of day 3 or later, a note from the night porter is pushed under the door and appears, unread, in the correspondence tray. It happens once, is told on the evening sheet without saying why it matters, and is placeholder content.
 - **Look.** Daylight, late afternoon, twilight and lamplight are placeholder treatments of the same room and window (a multiplied shade, a warm pool of lamplight, a changing sky). The working board, under the lamp, is darkened least; books, letters, objects, the Bible, maps, comparisons, the notebook and every notice are drawn above the light and are unchanged at night.
 
@@ -266,6 +266,19 @@ Under the hood, the game distinguishes four kinds of facts, not four successive 
 4. **Resolved:** A particular inquiry or discovery has been established.
 
 Track only what gameplay can observe. A connection can remain meaningful across inquiries, and resolving one inquiry must not mark a shared resource globally resolved. These internal records are not a player-visible progress meter. No forced evidence click order or arbitrary exact set of documents when alternative authored evidence supports the same conclusion.
+
+### Chapters and Rhythm (issue #81; implemented in Build 029)
+
+**Chapters govern progression; mornings and evenings govern rhythm.**
+
+- The story moves from chapter to chapter only on what the author names: an inquiry resolved, something learned, a minimum time spent in the chapter. It never moves just because days have passed, and a minimum is never a deadline.
+- The rhythm of play is the morning and the evening: visitors and the post come in the morning, research and quiet occurrences happen in the evening.
+- The player sees weekdays and the time of day ("Tuesday evening"), never an accumulating day number. Authoring and debugging tools may show the count.
+- Something unanswered is not lost. A knock let pass, a call missed or a letter unopened waits and comes again, in a later chapter if need be.
+- Occurrences (a call, a knock, a letter, a sound, an illustrated interlude) arrive at quiet moments. They never take over a conversation or a consultation, and an interlude waits while a book or map is open.
+- The proposed safeguard against long inactivity in #81 is deliberately **not** implemented.
+
+Ordinary encounters, telephone conversations and letters the player writes are narrative instruments, not quest or reputation systems. Nothing about them is scored. The demonstration campaign (`content/campaign/`) is a neutral engineering fixture, not story. See [integration.md](integration.md).
 
 ### Build 014: the working archive (implemented)
 

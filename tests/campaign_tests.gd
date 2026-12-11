@@ -60,6 +60,7 @@ func run() -> void:
 	_test_classic_saves_continue()
 	_test_playtest_scenarios()
 	_test_private_material_stays_out()
+	_test_bookmaker_letter_in_the_campaign()
 
 
 ## Plays a visitor case to resolution with its first solution.
@@ -472,3 +473,55 @@ func _test_private_material_stays_out() -> void:
 			line = line.substr(0, line.find("\n"))
 			excluded = excluded and line.contains("private/*") and line.contains("studio_playtest/*") and line.contains("tests/*")
 	t._check(excluded, "every export preset excludes the private workspace, studio exports and tests")
+
+
+func _test_bookmaker_letter_in_the_campaign() -> void:
+	# Authoring to game: a letter written with the Bookmaker's own draft model, exported
+	# as the game reads it, joins the campaign's library and is delivered by a story
+	# occurrence; the game delivers it, sealed, and reading it takes the occurrence in.
+	# Staged where authoring tools stage for the game: studio_playtest/ (ignored by Git,
+	# by the editor's import (.gdignore) and by exports), removed afterwards.
+	var folder := "res://studio_playtest/test_bookmaker_campaign/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	FileAccess.open(folder + ".gdignore", FileAccess.WRITE).close()
+	var draft := BookmakerDraft.create("letter", "campaign_bookmaker_note", "A note from the lending library")
+	draft.set_field("author", "The lending library (synthetic)")
+	draft.set_field("unlocked_by_default", false)
+	draft.set_page_field(0, "heading", "Overdue")
+	draft.set_page_field(0, "body", "A synthetic placeholder letter written in the Bookmaker for the integrated campaign.")
+	var book_path := folder + "book_campaign_bookmaker_note.json"
+	var file := FileAccess.open(book_path, FileAccess.WRITE)
+	file.store_string(draft.export_text())
+	file.close()
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CAMPAIGN))
+	(manifest["books"] as Array).append({"id": draft.doc_id(), "path": book_path})
+	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(String(manifest["story"]["path"])))
+	(story["occurrences"] as Array).append({
+		"id": "occurrence_campaign_bookmaker_note", "chapter": "chapter_campaign_one", "condition": {"min_day": 2},
+		"presentation": {"kind": "correspondence", "cue": "A letter is in the drop box.",
+			"delivery": {"id": "delivery_campaign_bookmaker_note", "kind": "letter", "label": "A letter from the lending library",
+				"contents": [draft.doc_id()]}},
+		"text": {"heading": "A letter from the lending library", "body": "Synthetic placeholder."},
+	})
+	var story_path := folder + "story_campaign_demo.json"
+	file = FileAccess.open(story_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(story, "\t"))
+	file.close()
+	manifest["story"]["path"] = story_path
+	var library := LibraryLoader.parse_dictionary(manifest, "bookmaker campaign")
+	for name in [".gdignore", "book_campaign_bookmaker_note.json", "story_campaign_demo.json"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder + name))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
+	t._check(library.is_ok() and library.book(draft.doc_id()) != null,
+		"the Bookmaker's letter joins the campaign library, checked by the game's loaders: %s" % "; ".join(library.errors))
+	if not library.is_ok():
+		return
+	var session := GameSession.new(library)
+	t._check(not session.is_available(draft.doc_id()), "on the first day it has not come")
+	session.begin_night(1)
+	session.advance_day(1)
+	var page_id: StringName = library.book(draft.doc_id()).pages[0].id
+	t._check(session.in_drop_box(draft.doc_id()) and session.take_from_drop_box(draft.doc_id(), false)
+		and session.record_page_viewed(draft.doc_id(), page_id)
+		and session.story.state.state_of(&"occurrence_campaign_bookmaker_note") == StoryState.ACKNOWLEDGED,
+		"the next morning it is in the drop box; reading it takes the occurrence in")

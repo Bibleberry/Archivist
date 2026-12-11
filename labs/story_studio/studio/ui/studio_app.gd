@@ -12,8 +12,9 @@ extends Control
 ## --screenshot=<png> (save the window once laid out, then quit).
 
 const SAMPLE := "res://samples/miniature_campaign.storystudio.json"
-const SETTINGS := "user://settings.cfg"
-const RECOVERY := "user://recovery.storystudio.json"
+## Tests point these elsewhere so they never touch an author's settings or recovery copy.
+static var settings_file := "user://settings.cfg"
+static var recovery_file := "user://recovery.storystudio.json"
 const SEVERITY_COLOUR := {"error": Color(0.93, 0.4, 0.35), "warning": Color(0.92, 0.75, 0.3),
 	"pending": Color(0.9, 0.6, 0.2), "info": Color(0.6, 0.7, 0.8)}
 
@@ -252,7 +253,7 @@ func _diagnostics_panel() -> Control:
 
 func _load_settings() -> void:
 	var config := ConfigFile.new()
-	if config.load(SETTINGS) == OK:
+	if config.load(settings_file) == OK:
 		game_root = str(config.get_value("studio", "game_root", ""))
 		godot_path = str(config.get_value("studio", "godot", ""))
 		last_export_folder = str(config.get_value("studio", "last_export_folder", ""))
@@ -263,7 +264,7 @@ func _save_settings() -> void:
 	config.set_value("studio", "game_root", game_root)
 	config.set_value("studio", "godot", godot_path)
 	config.set_value("studio", "last_export_folder", last_export_folder)
-	config.save(SETTINGS)
+	config.save(settings_file)
 
 
 func _open_catalog() -> void:
@@ -282,7 +283,7 @@ func settings_dialog() -> void:
 			_open_catalog()
 			_validate_now(),
 		"Godot executable used to run the game: %s\n(set by editing %s; empty uses this studio's own executable)" % [
-			bridge.executable if bridge else OS.get_executable_path(), ProjectSettings.globalize_path(SETTINGS)])
+			bridge.executable if bridge else OS.get_executable_path(), ProjectSettings.globalize_path(settings_file)])
 
 
 # --- Workspace files ----------------------------------------------------------------------
@@ -374,7 +375,7 @@ func _save_to(path: String) -> void:
 
 func _write_recovery() -> void:
 	if workspace and workspace.dirty:
-		var file := FileAccess.open(RECOVERY, FileAccess.WRITE)
+		var file := FileAccess.open(recovery_file, FileAccess.WRITE)
 		if file:
 			file.store_string(JSON.stringify({"path": workspace.path, "saved_at": Time.get_datetime_string_from_system(),
 				"workspace": workspace.to_dict()}, "  ", false))
@@ -382,14 +383,14 @@ func _write_recovery() -> void:
 
 
 func _clear_recovery() -> void:
-	if FileAccess.file_exists(RECOVERY):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(RECOVERY))
+	if FileAccess.file_exists(recovery_file):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(recovery_file))
 
 
 func _offer_recovery() -> bool:
-	if not FileAccess.file_exists(RECOVERY):
+	if not FileAccess.file_exists(recovery_file):
 		return false
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(RECOVERY))
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(recovery_file))
 	if not data is Dictionary or not (data as Dictionary).get("workspace") is Dictionary:
 		return false
 	var problems: PackedStringArray = []

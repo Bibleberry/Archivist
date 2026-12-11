@@ -236,7 +236,9 @@ func to_text() -> String:
 ## Reads a workspace. Returns null (with problems) when the file is not a workspace or
 ## is from a newer version; otherwise the workspace, with any non-fatal problems
 ## (unknown fields kept, unreadable records kept) appended.
-static func from_dict(raw: Dictionary, problems: PackedStringArray) -> StudioWorkspace:
+static func from_dict(source: Dictionary, problems: PackedStringArray) -> StudioWorkspace:
+	# Whole numbers parsed from JSON arrive as floats; they are kept as integers.
+	var raw: Dictionary = StudioFiles.normalize_numbers(source)
 	if raw.get("format") != StudioSchema.FORMAT:
 		problems.append("This is not a Story Studio workspace (format %s)." % JSON.stringify(raw.get("format")))
 		return null

@@ -121,19 +121,28 @@ static func _collect(root: String, relative: String, found: PackedStringArray) -
 	var here := root.path_join(relative) if not relative.is_empty() else root
 	if not DirAccess.dir_exists_absolute(here):
 		return
-	for name in DirAccess.get_files_at(here):
+	for name in _entries(here, false):
 		found.append(relative.path_join(name) if not relative.is_empty() else name)
-	for name in DirAccess.get_directories_at(here):
+	for name in _entries(here, true):
 		_collect(root, relative.path_join(name) if not relative.is_empty() else name, found)
+
+
+## Files (or folders) in `folder`, hidden ones included (.gdignore matters here).
+static func _entries(folder: String, directories: bool) -> PackedStringArray:
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return PackedStringArray()
+	dir.include_hidden = true
+	return dir.get_directories() if directories else dir.get_files()
 
 
 ## Removes a folder tree. Used only on folders the studio itself made.
 static func remove_tree(folder: String) -> void:
 	if not DirAccess.dir_exists_absolute(folder):
 		return
-	for name in DirAccess.get_directories_at(folder):
+	for name in _entries(folder, true):
 		remove_tree(folder.path_join(name))
-	for name in DirAccess.get_files_at(folder):
+	for name in _entries(folder, false):
 		DirAccess.remove_absolute(folder.path_join(name))
 	DirAccess.remove_absolute(folder)
 

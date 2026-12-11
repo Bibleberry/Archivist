@@ -29,6 +29,9 @@ func _initialize() -> void:
 		report["counts"] = {
 			"books": library.books.size(), "maps": library.maps.size(), "artifacts": library.artifacts.size(),
 			"characters": library.characters.size(), "cases": library.cases.size(), "events": library.events.size(),
+			"calls": library.calls.size(), "encounters": library.encounters.size(), "interludes": library.interludes.size(),
+			"chapters": library.story.chapters.size() if library.story else 0,
+			"occurrences": library.story.occurrences.size() if library.story else 0,
 		}
 		report["library_id"] = String(library.library_id)
 		var session := GameSession.new(library)
@@ -58,6 +61,7 @@ func _initialize() -> void:
 		"beat": Array(InterludeLoader.BEAT_KEYS),
 		"interlude_limits": [InterludeLoader.MAX_BEATS, InterludeLoader.MAX_TEXT_LENGTH, InterludeLoader.MAX_LABEL_LENGTH],
 		"save_version": SaveCodec.SAVE_VERSION,
+		"story_occurrence_kinds": Array(StoryOccurrence.KINDS).map(func(k: StringName) -> String: return String(k)),
 	}
 	report["ok"] = library.is_ok() and (report.get("interlude_errors", []) as Array).is_empty()
 	_finish(report, out)

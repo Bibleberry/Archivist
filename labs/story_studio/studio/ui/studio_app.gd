@@ -609,14 +609,15 @@ func is_pending(id: String) -> bool:
 ## [text, colour] describing what export does with a record.
 func export_status(record: StudioRecord) -> Array:
 	if not StudioSchema.is_exportable_kind(record.kind):
-		return ["Pending capability: kept and previewed here, never exported (%s)." % StudioSchema.PENDING_KIND_OWNER.get(record.kind, "a future build"),
-			SEVERITY_COLOUR["pending"]]
+		return ["Kept and previewed here; the game has no form for it, so it is never exported.", SEVERITY_COLOUR["pending"]]
 	if report and report.blocking(record.id):
 		return ["Held back from export until its errors are fixed.", SEVERITY_COLOUR["error"]]
 	for d in (report.for_record(record.id) if report else []):
 		if d.severity == "pending":
-			return ["Not exported: it uses a provisional capability (see below).", SEVERITY_COLOUR["pending"]]
-	return ["Exports to the accepted schema.", Color(0.5, 0.8, 0.55)]
+			return ["Not exported: it uses something the game cannot run as authored here (see below).", SEVERITY_COLOUR["pending"]]
+	if StudioSchema.GAME_FORM.has(record.kind):
+		return ["Exports as %s." % StudioSchema.GAME_FORM[record.kind], Color(0.5, 0.8, 0.55)]
+	return ["Exports to the game's schema.", Color(0.5, 0.8, 0.55)]
 
 
 func status_tooltip(record: StudioRecord) -> String:

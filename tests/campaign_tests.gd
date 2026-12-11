@@ -59,6 +59,7 @@ func run() -> void:
 	_test_older_save_migrates()
 	_test_classic_saves_continue()
 	_test_playtest_scenarios()
+	_test_private_material_stays_out()
 
 
 ## Plays a visitor case to resolution with its first solution.
@@ -456,3 +457,18 @@ func _test_playtest_scenarios() -> void:
 	var town := _round_trip(CampaignPlaytest.build("town", _library, PackedStringArray()))
 	t._check(town.location_id() == &"loc_demo_record_office" and town.progress.town.has_source(&"dir_campaign_river_plan"),
 		"the town moment is at the record office with the river plan in hand")
+
+
+func _test_private_material_stays_out() -> void:
+	# Private workspaces and studio exports are never tracked and never shipped.
+	var ignored := FileAccess.get_file_as_string("res://.gitignore")
+	t._check(ignored.contains("/private/") and ignored.contains("/studio_playtest/") and ignored.contains("/assets/bookmaker_trial/"),
+		"Git ignores the private workspace, studio exports and Bookmaker trials")
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var excluded := true
+	for section in presets.split("[preset."):
+		if section.contains("exclude_filter="):
+			var line := section.substr(section.find("exclude_filter="))
+			line = line.substr(0, line.find("\n"))
+			excluded = excluded and line.contains("private/*") and line.contains("studio_playtest/*") and line.contains("tests/*")
+	t._check(excluded, "every export preset excludes the private workspace, studio exports and tests")

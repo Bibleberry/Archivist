@@ -134,7 +134,7 @@ func _chapter_choice(parent: Control) -> void:
 	choice.fit_to_longest_item = false
 	choice.clip_text = true
 	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	choice.tooltip_text = "Organisation only in accepted main (it has no chapters): the item still happens when its condition holds. Add an 'in chapter' condition to tie it to the chapter (provisional)."
+	choice.tooltip_text = "A story occurrence (knock, telephone, sound, interlude, conversation) waits in the game for this chapter to begin. A post or notice event is only filed here: add an 'in chapter' condition to tie it to the chapter."
 	var ids: PackedStringArray = [""]
 	choice.add_item("(none)")
 	for chapter in host.workspace.of_kind(StudioSchema.KIND_CHAPTER):
@@ -151,14 +151,14 @@ func _chapter_choice(parent: Control) -> void:
 
 
 func _chapter() -> void:
-	var main := _form.section(_body, "Chapter", "provisional · Build 015")
-	_form.note(main, "Chapters are Build 015's (not in accepted main). They organise the overview and drive the preview; they are never exported. The next chapter begins at a checkpoint where this chapter's exit and the next chapter's entrance both hold.")
+	var main := _form.section(_body, "Chapter", "exports to the game's story")
+	_form.note(main, "Chapters are exported as the game's story chapters (content/story). The next chapter begins at a checkpoint (a morning or an evening) where this chapter's exit and the next chapter's entrance both hold; elapsed days alone never move the story on unless a condition says so. The summary stays in the workspace.")
 	_form.line(main, "Label", record.data, "label")
 	_form.area(main, "Summary", record.data, "summary", 60)
 	_form.condition(_body, "Entrance (when it can begin)", record.data, "entrance", true)
 	_form.condition(_body, "Exit (when the next chapter may begin)", record.data, "exit", true, true, rebuild,
 		"Last chapter: no exit")
-	_form.effects(_body, "On entering", record.data, "on_enter", false, "provisional")
+	_form.effects(_body, "On entering", record.data, "on_enter", false)
 
 
 func _event() -> void:
@@ -180,9 +180,9 @@ func _event() -> void:
 	for option in StudioSchema.PRESENTATIONS:
 		values.append(option)
 		var accepted := StudioSchema.ACCEPTED_PRESENTATIONS.has(option)
-		choice.add_item(option + ("" if accepted else "  (pending)"))
+		choice.add_item(option + ("" if accepted else "  (not in the game)"))
 		if not accepted:
-			choice.set_item_tooltip(choice.item_count - 1, "Pending: %s" % StudioSchema.PRESENTATION_OWNER.get(option, "a future build"))
+			choice.set_item_tooltip(choice.item_count - 1, "Not in the game: %s" % StudioSchema.PRESENTATION_OWNER.get(option, "no form for it"))
 	choice.selected = maxi(0, values.find(record.presentation))
 	choice.item_selected.connect(func(index: int) -> void:
 		record.presentation = values[index]
@@ -191,11 +191,13 @@ func _event() -> void:
 	row.add_child(choice)
 	var shown := record.effective_presentation()
 	if not StudioSchema.ACCEPTED_PRESENTATIONS.has(shown):
-		main.add_child(StudioForm.make_badge("pending: %s · not exported" % StudioSchema.PRESENTATION_OWNER.get(shown, "future build")))
+		main.add_child(StudioForm.make_badge("not in the game: %s · not exported" % StudioSchema.PRESENTATION_OWNER.get(shown, "no form for it")))
+	elif StudioSchema.STORY_PRESENTATIONS.has(shown):
+		_form.note(main, "In the game: %s (a story occurrence; the office presents it when nothing else is open)." % StudioSchema.PRESENTATION_IN_GAME[shown])
 	if shown == "interlude" or not record.interlude.is_empty():
 		var proxy := {"interlude": record.interlude}
 		_form.id_field(main, "Interlude", proxy, "interlude", "interlude", false,
-			"The illustrated interlude this occurrence asks for (provisional: the office has no interlude host yet).",
+			"The illustrated interlude this occurrence plays in the office.",
 			func(id: String) -> void: record.interlude = id)
 	_form.area(main, "Arrival notice", record.data, "arrival_notice", 60,
 		"What the office shows when it happens (accepted: arrival_notice).")
@@ -351,7 +353,7 @@ func _letter() -> void:
 func _interlude() -> void:
 	var data := record.data
 	var main := _form.section(_body, "Illustrated interlude")
-	_form.note(main, "Authored in the accepted interlude format (Build 018) and checked by the game's own loader. Which occurrence shows it is provisional until the office hosts interludes.")
+	_form.note(main, "Authored in the game's interlude format and checked by its own loader. An occurrence presented as an interlude plays it in the office (or a recollection during a conversation).")
 	_form.line(main, "Title", data, "title")
 	_form.check(main, "Reader may go back", data, "allow_back", true)
 	_form.check(main, "Reader may skip", data, "allow_skip", false)
@@ -422,9 +424,8 @@ func _focus(parent: Control, beat: Dictionary) -> void:
 func _conversation() -> void:
 	var data := record.data
 	var mode := str(data.get("mode", "telephone"))
-	var owner := "Build 019 (telephone)" if mode == "telephone" else "Build 025 (encounters)"
-	var main := _form.section(_body, "Conversation", "pending · %s · not exported" % owner)
-	_form.note(main, "Calls and encounters are not in accepted main. The studio keeps them, shows them in the overview and the preview, and reports them as pending in the export.")
+	var main := _form.section(_body, "Conversation", "exports as a call" if mode == "telephone" else "exports as a conversation at the door")
+	_form.note(main, "A telephone call rings in the office when its condition holds; an encounter comes as a knock at the door. A conversation at a place (at_place) is not exported: in the game it belongs to that place's feature in the atlas.")
 	_form.choice(main, "Kind", data, "mode", StudioSchema.CONVERSATION_MODES, false)
 	_form.line(main, "Title", data, "title")
 	_form.id_field(main, "Character", data, "character", "character", false)

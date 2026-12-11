@@ -206,14 +206,22 @@ func _check_condition(record_id: String, field: String, condition: Variant, allo
 	var c: Dictionary = condition
 	for key: Variant in c:
 		var name := str(key)
-		if StudioSchema.ACCEPTED_PREDICATE_KEYS.has(name):
+		# Provisional first: `at_place` is in the game's predicate, but not runnable as
+		# authored here (see StudioSchema.PROVISIONAL_CONDITION_KEYS).
+		if not StudioSchema.PROVISIONAL_CONDITION_KEYS.has(name) and StudioSchema.ACCEPTED_PREDICATE_KEYS.has(name):
 			continue
 		if StudioSchema.PROVISIONAL_CONDITION_KEYS.has(name):
 			if allow_provisional:
 				_add("pending", "pending_capability", record_id, field + "." + name,
-					"“%s” is a provisional condition (%s). It works in the studio's preview but the game cannot run it yet, so this item is not exported." % [name, StudioSchema.PROVISIONAL_CONDITION_OWNER[name]])
+					"“%s”: %s. The studio previews it, but the game cannot run it as authored here, so this item is not exported." % [name, StudioSchema.PROVISIONAL_CONDITION_OWNER[name]])
 			continue
 		_add("error", "unsupported_field", record_id, field + "." + name, "“%s” is not a condition field the studio knows." % name)
+	if c.get("after_occurrence") is Dictionary and allow_provisional:
+		var source := workspace.find(str((c["after_occurrence"] as Dictionary).get("id", "")))
+		if source != null and source.kind == StudioSchema.KIND_EVENT and not StudioSchema.STORY_PRESENTATIONS.has(source.effective_presentation()):
+			_add("pending", "pending_capability", record_id, field + ".after_occurrence",
+				"It waits a number of days after “%s”, which is a %s: the game counts relative delays from story occurrences the player takes in (a knock, the telephone, a sound, an interlude or a conversation), not from events applied at a checkpoint. Present that item, or give this one a day or a fact to wait for. Not exported." % [
+					source.display_name(), source.effective_presentation()])
 	if c.has("min_day") and not (c["min_day"] is int and int(c["min_day"]) >= 1):
 		_add("error", "malformed", record_id, field + ".min_day", "The first day must be a whole number, 1 or more.")
 	if c.has("max_day") and not (c["max_day"] is int and int(c["max_day"]) >= 1):
@@ -355,25 +363,23 @@ func _check_event(record: StudioRecord) -> void:
 	else:
 		_check_condition(record.id, "availability", record.data["availability"])
 	_check_effects(record.id, "effects", record.data.get("effects"))
-	if _effects_empty(record.data.get("effects")) and record.interlude.is_empty():
-		_add("error", "malformed", record.id, "effects", "The occurrence does nothing: deliver a letter or resource, make an inquiry eligible, or set a fact.")
-	elif _effects_empty(record.data.get("effects")):
-		_add("error", "malformed", record.id, "effects", "The game needs an occurrence to deliver something or set a fact; one that only requests an interlude cannot be exported (give it a fact to set, such as interlude_x_requested).")
+	var presented := StudioSchema.STORY_PRESENTATIONS.has(record.effective_presentation())
+	if _effects_empty(record.data.get("effects")) and not presented:
+		_add("error", "malformed", record.id, "effects", "The occurrence does nothing: deliver a letter or resource, make an inquiry eligible, or set a fact (or present it: a knock, the telephone, a sound or an interlude).")
 	var notice: Variant = record.data.get("arrival_notice")
 	if notice != null and not notice is String:
 		_add("error", "malformed", record.id, "arrival_notice", "The arrival notice must be text.")
 	var shown := record.effective_presentation()
 	if not StudioSchema.PRESENTATIONS.has(shown):
 		_add("error", "malformed", record.id, "presentation", "Unknown presentation “%s”." % shown)
-	elif not StudioSchema.ACCEPTED_PRESENTATIONS.has(shown):
-		_add("pending", "pending_capability", record.id, "presentation",
-			"Presented as “%s”: %s. The preview shows it; the game would only show the arrival notice, so this item is not exported." % [shown, StudioSchema.PRESENTATION_OWNER[shown]])
 	if not record.interlude.is_empty():
 		var interlude := workspace.find(record.interlude)
 		if interlude == null or interlude.kind != StudioSchema.KIND_INTERLUDE:
 			_add("error", "missing_reference", record.id, "interlude", "It requests interlude %s, which is not in this workspace." % record.interlude)
 		elif shown != "interlude":
-			_add("pending", "pending_capability", record.id, "interlude", "It requests an interlude: %s. Not exported." % StudioSchema.PRESENTATION_OWNER["interlude"])
+			_add("error", "malformed", record.id, "interlude", "It names an interlude but is presented as “%s”: present it as an interlude to play it, or remove the interlude." % shown)
+	elif shown == "interlude":
+		_add("error", "missing_reference", record.id, "interlude", "Presented as an interlude, it needs the interlude to play.")
 
 
 func _check_case(record: StudioRecord) -> void:
@@ -687,7 +693,6 @@ func _check_asset(record_id: String, field: String, value: Variant) -> void:
 
 
 func _check_chapter(record: StudioRecord) -> void:
-	_add("pending", "pending_capability", record.id, "", "Chapters are a provisional authoring adapter: %s. They organise the workspace and drive the preview; the game has no chapters yet, so nothing about them is exported." % StudioSchema.PENDING_KIND_OWNER[StudioSchema.KIND_CHAPTER])
 	if not (record.data.get("label") is String and not (record.data["label"] as String).strip_edges().is_empty()):
 		_add("error", "missing_text", record.id, "label", "A chapter needs a label.")
 	_check_condition(record.id, "entrance", record.data.get("entrance", {}), false)
@@ -702,14 +707,12 @@ func _check_chapter(record: StudioRecord) -> void:
 func _check_conversation(record: StudioRecord) -> void:
 	var d := record.data
 	var mode := str(d.get("mode", "telephone"))
-	_add("pending", "pending_capability", record.id, "", "%s cannot be exported yet: %s. The studio keeps it, previews it and lists it in the export's pending report." % [
-		"A telephone call" if mode == "telephone" else "An encounter", StudioSchema.PENDING_KIND_OWNER[StudioSchema.KIND_CONVERSATION]])
 	if not StudioSchema.CONVERSATION_MODES.has(mode):
 		_add("error", "malformed", record.id, "mode", "A conversation is a telephone call or an encounter.")
 	if not d.has("condition"):
 		_add("error", "malformed", record.id, "condition", "It needs a condition (when it can happen).")
 	else:
-		_check_condition(record.id, "condition", d["condition"], false)
+		_check_condition(record.id, "condition", d["condition"])
 	var who: Variant = d.get("character")
 	if who != null and who != "":
 		if workspace.find(str(who)) == null and not (catalog and catalog.has(str(who))):

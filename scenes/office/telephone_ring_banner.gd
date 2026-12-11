@@ -20,16 +20,19 @@ var _pulse := 0.0
 func _ready() -> void:
 	name = "TelephoneRingBanner"
 	set_anchors_preset(Control.PRESET_TOP_WIDE)
-	offset_bottom = 84
+	# Build 029: below the office's top row (Title, save status), so the way back to
+	# the title stays reachable while the telephone rings.
+	offset_bottom = 134
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(0, 68)
 
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 10)
+	# Centred, clear of the office's top row and left column (Build 029).
+	margin.add_theme_constant_override("margin_left", 124)
+	margin.add_theme_constant_override("margin_right", 124)
+	margin.add_theme_constant_override("margin_top", 60)
 	add_child(margin)
 
 	_panel = PanelContainer.new()

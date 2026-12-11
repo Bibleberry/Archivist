@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "book_campaign_chapter_two_letter",
+  "type": "letter",
+  "title": "A Short Letter about the Office",
+  "author": "The absent professor (placeholder correspondence)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  },
+  "storage": "correspondence",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": [
+    "campaign",
+    "correspondence",
+    "placeholder"
+  ],
+  "pages": [
+    {
+      "id": "page_campaign_chapter_two_letter_1",
+      "page_number": 1,
+      "heading": "A second week",
+      "body": "My dear Assistant,\n\nI hear you have already sent one visitor away satisfied. Good. The town will notice; expect more knocks, and the telephone.\n\n(An invented letter marking the campaign's second chapter. It names no plot.)",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

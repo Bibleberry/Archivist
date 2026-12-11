@@ -1,6 +1,8 @@
 # Encounters in Town (Build 025)
 
 > **Status:** isolated prototype, not wired into the office. Issue: Bibleberry/Archivist#62.
+>
+> **Build 029:** integrated. A library names its encounters (schema §14). A knock occurrence plays a door encounter, and a feature at a place opens a place encounter. Their people are the library's characters, and the state (`progress.encounters`) is in the one save. See [integration.md](integration.md).
 
 An *encounter* is a short, face-to-face conversation with one ordinary person, at the office door or somewhere away from home: a greeting, an opinion, a warning, a piece of local knowledge. It is not an inquiry, a quest, a relationship meter or a dialogue tree. The intern stays nameless and unspeaking: people speak, narration describes, and where the author needs the intern to *do* something a beat offers at most three explicit actions ("Invite him in", "Ask him to call another time").
 

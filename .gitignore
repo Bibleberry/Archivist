@@ -13,3 +13,8 @@ __pycache__/
 
 # Story Studio (labs/story_studio) playtest exports installed into the game (never tracked)
 /studio_playtest/
+
+# Build 029: an author's private workspace (Story Studio workspaces, private
+# libraries and artwork for local playtests). Never tracked, never exported; load a
+# private library with --library=res://private/<name>/library.json
+/private/

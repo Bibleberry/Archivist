@@ -116,8 +116,8 @@ func show_confirm(day: int, open_inquiries: int, visitors_waiting: int, night :=
 	_requested = false
 	var lines: PackedStringArray = []
 	if night:
-		_title.text = "Day %d, evening" % day
-		lines.append("Begin the next day and turn the calendar to Day %d?" % (day + 1))
+		_title.text = CalendarText.moment(day, true)
+		lines.append("Begin the next day and turn the calendar to %s?" % CalendarText.next_day(day))
 		lines.append("")
 		lines.append("Nothing is lost by waiting. Study as long as you like: the night does not end on its own.")
 		if open_inquiries > 0:
@@ -127,12 +127,12 @@ func show_confirm(day: int, open_inquiries: int, visitors_waiting: int, night :=
 		lines.append("- Books stay where you left them.")
 		lines.append("")
 		lines.append("A new day may bring visitors or post.")
-		_advance_button.text = "Turn to Day %d" % (day + 1)
-		_advance_button.accessibility_name = "End the night and turn the calendar to Day %d" % (day + 1)
+		_advance_button.text = "Turn to %s" % CalendarText.next_day(day)
+		_advance_button.accessibility_name = "End the night and turn the calendar to %s" % CalendarText.next_day(day)
 		_close_button.text = "Not yet"
-		_close_button.accessibility_name = "Not yet: stay in the evening of Day %d" % day
+		_close_button.accessibility_name = "Not yet: stay in the evening"
 	else:
-		_title.text = "Day %d" % day
+		_title.text = CalendarText.weekday(day)
 		if quiet:
 			lines.append("The day's callers have come and gone.")
 		lines.append("Close the office for the evening?")
@@ -146,11 +146,11 @@ func show_confirm(day: int, open_inquiries: int, visitors_waiting: int, night :=
 			lines.append("- Anyone still expected will come in the morning.")
 		lines.append("- Books stay where you left them.")
 		lines.append("")
-		lines.append("In the evening nobody knocks. Read and compare for as long as you like; the calendar begins Day %d when you are ready." % (day + 1))
+		lines.append("In the evening nobody knocks. Read and compare for as long as you like; the calendar turns to %s when you are ready." % CalendarText.next_day(day))
 		_advance_button.text = "Close for the evening"
-		_advance_button.accessibility_name = "Close the office for the evening of Day %d" % day
+		_advance_button.accessibility_name = "Close the office for the evening"
 		_close_button.text = "Not yet"
-		_close_button.accessibility_name = "Not yet: stay in the daytime of Day %d" % day
+		_close_button.accessibility_name = "Not yet: stay in the daytime"
 	_text.text = "\n".join(lines)
 	_advance_button.visible = true
 	_advance_spacer.visible = false
@@ -169,7 +169,7 @@ func show_result(day: int, lines: PackedStringArray, title := "") -> void:
 	mode = Mode.RESULT
 	_day = day
 	_requested = false
-	_title.text = title if not title.is_empty() else "Day %d" % day
+	_title.text = title if not title.is_empty() else CalendarText.weekday(day)
 	_text.text = "\n\n".join(lines)
 	_advance_button.visible = false
 	_advance_spacer.visible = true

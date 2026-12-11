@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "corr_campaign_writing_case",
+  "recipients": [
+    {
+      "id": "rcp_campaign_county_archive",
+      "name": "The County Archive",
+      "address": "The Clerk to the Archive, Northfold",
+      "media": [
+        "letter"
+      ]
+    },
+    {
+      "id": "rcp_campaign_university",
+      "name": "The University Library",
+      "address": "The Librarian, the University, by post",
+      "media": [
+        "letter",
+        "telegram"
+      ],
+      "known_when": {
+        "chapter_reached": "chapter_campaign_two"
+      }
+    }
+  ],
+  "requests": [
+    {
+      "id": "req_campaign_survey_notebooks",
+      "recipient": "rcp_campaign_county_archive",
+      "medium": "letter",
+      "intention": "Ask where the surveyor's notebooks are kept",
+      "summary": "A short, polite enquiry about the valley surveyor's notebooks.",
+      "reply": {
+        "after_mornings": 1,
+        "sender": "The County Archive",
+        "kind": "information",
+        "delivery": {
+          "id": "delivery_campaign_archive_reply",
+          "kind": "letter",
+          "label": "A long envelope with the archive's crest",
+          "contents": [
+            "book_campaign_archive_reply"
+          ]
+        },
+        "effects": {
+          "set_flags": {
+            "campaign_archive_replied": true
+          }
+        }
+      }
+    },
+    {
+      "id": "req_campaign_university_query",
+      "recipient": "rcp_campaign_university",
+      "medium": "letter",
+      "intention": "Ask the university what it holds",
+      "summary": "A longer letter to the university library. Replies from there are slow.",
+      "reply": {
+        "after_mornings": 7,
+        "sender": "The University Library",
+        "kind": "document",
+        "delivery": {
+          "id": "delivery_campaign_university_reply",
+          "kind": "parcel",
+          "label": "A flat parcel from the university, tied with tape",
+          "contents": [
+            "book_campaign_university_reply"
+          ]
+        }
+      }
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  }
+}

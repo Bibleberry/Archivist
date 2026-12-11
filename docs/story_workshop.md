@@ -1,6 +1,6 @@
 # Chapters and Story Occurrences (Build 015 workshop prototype)
 
-> **Status:** independent integration prototype ([issue #44](https://github.com/Bibleberry/Archivist/issues/44)). Not wired into the office. All content is synthetic and neutral: no storyline, antagonist or revelation.
+> **Status:** Build 015's workshop prototype ([issue #44](https://github.com/Bibleberry/Archivist/issues/44)). **Since Build 029 the story model is the game's own.** A library names a story file (schema §14), `GameSession` owns the `StoryDirector`, the office presents occurrences, and the save holds `progress.story` (version 14). `StoryCondition` was retired into the one predicate, `Availability` (schema §8.y). An occurrence may now also be an `interlude`, and its presentation may name a `delivery`, `encounter`, `call`, `audio` or `interlude`. The workshop scene below still runs on its own content. This page describes the prototype as built; [integration.md](integration.md) describes the integrated game. All content is synthetic and neutral: no storyline, antagonist or revelation.
 
 ## 1. What it is
 
@@ -11,7 +11,7 @@ A small, data-driven capability for structuring the game above single inquiries,
 
 It is not an editor, a scripting language or a workflow engine: conditions are a fixed AND of facts, effects are the shared three-key vocabulary.
 
-Code: `engine/story/` (`StoryBook` parser, `StoryCondition`, `StoryChapter`, `StoryOccurrence`, `StoryDirector` rules, `StoryState`, `StorySave`, `StoryValidator`, `StoryPhaseSource`). Demo: `scenes/story_demo/`, content `content/story_demo/story_demo.json`. Tests: `tests/story_tests.gd` (in the ordinary suite).
+Code: `engine/story/` (`StoryBook` parser, `StoryChapter`, `StoryOccurrence`, `StoryDirector` rules, `StoryState`, `StorySave`, `StoryValidator`, `StoryPhaseSource`). Demo: `scenes/story_demo/`, content `content/story_demo/story_demo.json`. Tests: `tests/story_tests.gd` (in the ordinary suite).
 
 ## 2. Manifest (`schema_version` 1)
 
@@ -78,7 +78,7 @@ Its save defaults to `user://story_workshop/demo_save.json`; the ordinary game s
 6. Morning (day 4): nothing. Evening, morning (day 5): chapter three begins; a parcel promised two days earlier arrives; the correspondent writes a third and last time. B is still open.
 7. Restore: back to day 2, chapter one; the knock is not repeated. Run authoring checks: the demo passes and the broken fixture lists its failures.
 
-## 7. Integration note
+## 7. Integration note (historical: Build 029 carried this out; see integration.md)
 
 **Build 013 (day/night phase, visitor scheduling).** Anticipated touch points and conflicts:
 - *Phase:* Build 013 provides the production phase; integration is a `StoryPhaseSource` subclass reading it, plus a `checkpoint()` call on every phase change. The story names phases `day` and `night` (`StoryPhaseSource.KNOWN_PHASES`); if Build 013 uses other names or more phases (twilight), that constant and the validator follow it.

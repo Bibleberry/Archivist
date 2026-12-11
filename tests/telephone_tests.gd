@@ -148,7 +148,9 @@ func _test_host_save_reload_round_trip() -> void:
 func _test_office_incoming_during_study_and_resume() -> void:
 	var save_path: String = t.TEST_SAVE_ROOT + "/telephone_study.json"
 	var office: HistorianOffice = await t._new_office(save_path)
-	# Open a book and turn to page 2.
+	# Open a book at the working board (where desk books are read since Build 012) and
+	# turn to page 2.
+	await t.open_board(office)
 	t._check(office.open_book(BOOK_A), "open book for study")
 	await t._frames(2)
 	var next_btn: Button = office.reader.get_node("%NextButton")

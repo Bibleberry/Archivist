@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "book_campaign_parish_note",
+  "type": "letter",
+  "title": "A Parish Note, Sent by Post",
+  "author": "Edith Carrow (placeholder correspondence)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  },
+  "storage": "correspondence",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": [
+    "campaign",
+    "correspondence",
+    "placeholder"
+  ],
+  "pages": [
+    {
+      "id": "page_campaign_parish_note_1",
+      "page_number": 1,
+      "heading": "As promised",
+      "body": "Here is the loose note from my school ledger, as I said on the telephone. I have not tried to make sense of it; I expect you will do better.\n\nE. Carrow\n\n(An invented note for the demonstration campaign. It arrives only if you asked for it to be posted.)",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

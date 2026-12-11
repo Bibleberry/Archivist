@@ -125,7 +125,8 @@ class Dossier:
 	func day_text() -> String:
 		if not has_day():
 			return "Day not recorded"
-		return "Day %d%s" % [resolved_day, ", evening" if resolved_phase == ProgressState.PHASE_NIGHT else ""]
+		# Build 029 (#81): the weekday and time of day, never an accumulating number.
+		return "%s%s" % [CalendarText.weekday(resolved_day), ", evening" if resolved_phase == ProgressState.PHASE_NIGHT else ""]
 
 	func evidence_recorded() -> bool:
 		return evidence_source != SOURCE_NONE

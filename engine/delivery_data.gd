@@ -21,8 +21,17 @@ var kind: StringName
 ## says what is inside or why it matters.
 var label: String
 var contents: Array[StringName] = []
-## The event that brings it.
+## The event that brings it (for an event's package; &"" otherwise).
 var event_id: StringName
+## Build 029: what brings it. An event's package arrives when the event is applied; a
+## reply's when the reply is due (CorrespondenceState); a story letter's when its
+## occurrence is presented. Every arrival is recorded in ProgressState.
+## delivered_packages, in order, so the drop box has one lifecycle for all of them.
+const SOURCE_EVENT := &"event"
+const SOURCE_REPLY := &"reply"
+const SOURCE_OCCURRENCE := &"occurrence"
+var source_kind: StringName = SOURCE_EVENT
+var source_id: StringName
 
 
 func is_parcel() -> bool:
@@ -31,7 +40,9 @@ func is_parcel() -> bool:
 
 ## Parses `deliveries` (an optional array) of an event. Contents must be among the
 ## event's unlock_items; LibraryLoader checks what they are.
-static func parse_list(raw: Variant, effects: Effects, errors: PackedStringArray) -> Array[DeliveryData]:
+## With `effects` null (a reply's or a story letter's package) the contents are not
+## tied to unlock_items: arriving is what makes them available.
+static func parse_list(raw: Variant, effects: Effects, errors: PackedStringArray, prefix := "deliveries") -> Array[DeliveryData]:
 	var list: Array[DeliveryData] = []
 	if raw == null:
 		return list
@@ -42,7 +53,7 @@ static func parse_list(raw: Variant, effects: Effects, errors: PackedStringArray
 	var packed: Dictionary[StringName, bool] = {}
 	for i in (raw as Array).size():
 		var item: Variant = raw[i]
-		var label := "deliveries[%d]" % i
+		var label := "%s[%d]" % [prefix, i] if prefix == "deliveries" else prefix
 		if not item is Dictionary:
 			errors.append("%s must be an object (id, kind, label, contents)." % label)
 			continue
@@ -71,7 +82,7 @@ static func parse_list(raw: Variant, effects: Effects, errors: PackedStringArray
 			for content: Variant in contents:
 				if not ContentChecks.is_stable_id_of(content, ["book", "artifact"]):
 					errors.append("%s.contents entry %s must be a book_ or artifact_ ID." % [label, ContentChecks.describe(content)])
-				elif effects == null or not effects.unlock_items.has(StringName(content)):
+				elif effects != null and not effects.unlock_items.has(StringName(content)):
 					errors.append("%s.contents: \"%s\" is not one of this event's unlock_items." % [label, content])
 				elif packed.has(StringName(content)):
 					errors.append("%s.contents: \"%s\" is already in another package." % [label, content])

@@ -582,10 +582,10 @@ func _test_calendar_in_office() -> void:
 	var office: HistorianOffice = await t._new_office()
 	var calendar := office.calendar
 	var view := office.calendar_view
-	t._check(calendar.text == "Day 1" and t._inside(calendar.get_global_rect(), office.get_global_rect()), "the calendar on the wall shows Day 1")
+	t._check(calendar.text == "Monday" and t._inside(calendar.get_global_rect(), office.get_global_rect()), "the calendar on the wall shows the weekday, Monday (never a day number)")
 	t._click(t._centre(calendar))
 	await t._frames(2)
-	t._check(view.is_open() and view.title() == "Day 1" and view.text().contains("Close the office for the evening") and view.text().contains("Day 2")
+	t._check(view.is_open() and view.title() == "Monday" and view.text().contains("Close the office for the evening") and view.text().contains("Tuesday")
 		and view.text().contains("Nothing is lost") and view.advance_button().text == "Close for the evening",
 		"in daytime the calendar offers the evening first, and says what stopping means")
 	t._click(t._centre(view.close_button()))
@@ -610,18 +610,18 @@ func _test_calendar_in_office() -> void:
 	t._click(spot_of_advance)
 	await t._frames(1)
 	t._check(office.session.progress.day == 1 and office.session.is_night() and view.is_open() and view.mode == CalendarView.Mode.RESULT
-		and view.title() == "Day 1, evening" and not view.advance_button().visible, "one confirmation begins the evening, once, on the same day")
+		and view.title() == "Monday evening" and not view.advance_button().visible, "one confirmation begins the evening, once, on the same day")
 	view.close()
 	t._click(t._centre(calendar))
 	await t._frames(2)
-	t._check(view.is_night_confirm() and view.advance_button().text == "Turn to Day 2" and view.text().contains("the night does not end on its own"),
+	t._check(view.is_night_confirm() and view.advance_button().text == "Turn to Tuesday" and view.text().contains("the night does not end on its own"),
 		"at night the calendar offers the next day, with no hurry")
 	spot_of_advance = t._centre(view.advance_button())
 	t._click(spot_of_advance)
 	await t._frames(1)
 	t._click(spot_of_advance)
 	await t._frames(1)
-	t._check(office.session.progress.day == 2 and calendar.text == "Day 2" and view.is_open() and view.mode == CalendarView.Mode.RESULT,
+	t._check(office.session.progress.day == 2 and calendar.text == "Tuesday" and view.is_open() and view.mode == CalendarView.Mode.RESULT,
 		"one confirmation advances exactly one day, even with a second press on the same spot")
 	t._check(view.text().contains("Someone will call at the office today") and not view.advance_button().visible
 		and not view.text().contains("Henry") and not view.text().contains("Honest"), "the result says a visitor will come, without who or why")
@@ -915,7 +915,7 @@ func _test_restart_with_two_inquiries() -> void:
 
 	var second: HistorianOffice = await t._new_office(path)
 	var session := second.session
-	t._check(second.save_notice_text().is_empty() and session.progress.day == 3 and second.calendar.text == "Day 3",
+	t._check(second.save_notice_text().is_empty() and session.progress.day == 3 and second.calendar.text == "Wednesday",
 		"after a restart it is still day 3")
 	t._check(session.is_open(EDITH) and session.is_open(HENRY) and session.selected_case_id() == HENRY
 		and session.findings(EDITH).evidence == [P_SPRING] and session.findings(HENRY).evidence == [P_FAIR, P_ODDMENTS],

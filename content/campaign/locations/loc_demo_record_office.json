@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "id": "loc_demo_record_office",
+  "name": "The County Record Office",
+  "summary": "Public searchroom. Old plans and registers can be consulted on request.",
+  "arrival_viewpoint": "vp_demo_record_searchroom",
+  "routes": [
+    "loc_office",
+    "loc_demo_market_hall"
+  ],
+  "viewpoints": [
+    {
+      "id": "vp_demo_record_searchroom",
+      "name": "The searchroom counter",
+      "description": "A long counter, a bell, and a clerk who looks up when you come in.",
+      "links": [
+        {
+          "to": "vp_demo_record_map_press",
+          "label": "The map press",
+          "side": "right"
+        }
+      ],
+      "features": [
+        {
+          "id": "feat_demo_record_clerk",
+          "kind": "person",
+          "label": "The duty archivist",
+          "person_name": "Miss Ada Fenwick, duty archivist",
+          "area": [
+            0.38,
+            0.3,
+            0.2,
+            0.42
+          ],
+          "passages": [
+            {
+              "heading": "At the counter",
+              "body": "\"Good morning. Pencils only, I'm afraid, and the plans stay in this room.\"\n\nShe tells you that the framed plans by the map press can be looked at without an order slip, and that most visitors who come about the old town end up at the Market Hall sooner or later.\n\n\"The keeper there, Mr Wren, knows more about that building than any register does. Go by the lane behind the church; the hall is the one with the clock that is always slow.\""
+            }
+          ],
+          "discovery": {
+            "id": "disc_demo_market_hall_directions",
+            "title": "The way to the Old Market Hall",
+            "note": "You can go there now.",
+            "set_flags": {
+              "travel_market_hall_known": true
+            }
+          }
+        },
+        {
+          "id": "feat_demo_record_rules",
+          "kind": "fixture",
+          "label": "Searchroom rules",
+          "area": [
+            0.66,
+            0.22,
+            0.14,
+            0.22
+          ],
+          "passages": [
+            {
+              "heading": "Rules of the searchroom",
+              "body": "1. Pencils only.\n2. No food, drink or umbrellas at the tables.\n3. Original plans are not to leave the room.\n4. Copies may be made by hand.\n\n(Placeholder notice for the Build 016 demonstration.)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp_demo_record_map_press",
+      "name": "The map press",
+      "description": "A tall press of shallow drawers, with framed plans hung above it.",
+      "links": [
+        {
+          "to": "vp_demo_record_searchroom",
+          "label": "The counter",
+          "side": "left"
+        }
+      ],
+      "features": [
+        {
+          "id": "feat_demo_record_boundary_plan",
+          "kind": "fixture",
+          "label": "Framed plan of the old town",
+          "area": [
+            0.3,
+            0.22,
+            0.4,
+            0.33
+          ],
+          "passages": [
+            {
+              "heading": "A framed plan",
+              "body": "An invented plan of the old town, inked on linen and framed behind glass. The market square is drawn large; streets are named in a careful hand. In the margin a surveyor has noted that the Market Hall's foundation stone \"faces the square, not the street\".\n\nCopying the plan's notes by hand is allowed."
+            }
+          ],
+          "discovery": {
+            "id": "disc_demo_town_plan_notes",
+            "title": "Your notes on the framed plan",
+            "note": "Filed with your correspondence in the office.",
+            "unlock_items": [
+              "book_demo_notes_town_plan"
+            ]
+          }
+        },
+        {
+          "id": "feat_demo_record_press",
+          "kind": "fixture",
+          "label": "Drawers of the map press",
+          "area": [
+            0.22,
+            0.6,
+            0.56,
+            0.22
+          ],
+          "passages": [
+            {
+              "body": "Each drawer has a typed label: estate plans, road orders, drainage, \"miscellaneous (unsorted)\". They are produced on request; nothing is to be taken from them by readers."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo"
+  },
+  "tags": [
+    "campaign",
+    "travel",
+    "placeholder"
+  ]
+}

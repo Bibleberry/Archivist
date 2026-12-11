@@ -24,6 +24,9 @@ class Feature:
 	var passages: Array[Dictionary] = []
 	## What the player can write down here, or null.
 	var discovery: Discovery
+	## Build 029: a person here may be spoken with: the conversation (encounter_…)
+	## opened from this feature. Their passages, if any, are shown once it is over.
+	var encounter: StringName = &""
 
 	func is_person() -> bool:
 		return kind == KIND_PERSON

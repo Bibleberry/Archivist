@@ -30,6 +30,11 @@ var book: StoryBook
 var progress: ProgressState
 var phase_source: StoryPhaseSource
 var state: StoryState
+## Build 029: when set, effects are applied through it (GameSession's one effect
+## path, which also reports newly available resources); otherwise directly to progress.
+var effects_sink: Callable
+## Where the player is (Build 029), for `at_place` conditions; set by the host.
+var place: StringName = Availability.UNKNOWN_PLACE
 
 
 func _init(p_book: StoryBook, p_progress: ProgressState, p_phase: StoryPhaseSource,
@@ -37,22 +42,16 @@ func _init(p_book: StoryBook, p_progress: ProgressState, p_phase: StoryPhaseSour
 	book = p_book
 	progress = p_progress
 	phase_source = p_phase
-	state = p_state if p_state != null else StoryState.new()
+	state = p_state if p_state != null else p_progress.story
 
 
 func facts() -> StoryFacts:
-	var f := StoryFacts.new()
-	f.day = progress.day
+	var f := StoryFacts.from_progress(progress, place)
 	f.phase = phase_source.current_phase()
-	f.received_cases = progress.received_cases.duplicate()
-	f.resolved_cases = progress.resolved_cases.duplicate()
-	f.flags = progress.story_flags.duplicate()
-	f.current_chapter = state.current_chapter
-	f.reached_chapters = state.reached_chapters.duplicate()
-	for id in state.records:
-		var r: StoryState.Record = state.records[id]
-		if r.acknowledged_day > 0:
-			f.acknowledged[id] = r.acknowledged_day
+	f.current_chapter = &""
+	f.reached_chapters = {}
+	f.acknowledged = {}
+	f.add_story(state)
 	return f
 
 
@@ -96,11 +95,57 @@ func queue() -> Array[StoryOccurrence]:
 
 
 ## The occurrence currently being shown (presented, awaiting acknowledgement), if any.
+## A package waiting in the drop box (a story letter) is presented but not "showing":
+## it waits there quietly while other things happen.
 func showing() -> StoryOccurrence:
 	for o in book.occurrences:
-		if state.state_of(o.id) == StoryState.PRESENTED:
+		if state.state_of(o.id) == StoryState.PRESENTED and o.delivery == null:
 			return o
 	return null
+
+
+## "day:phase", the moment a held occurrence waits to be past.
+func moment_key() -> String:
+	return "%d:%s" % [progress.day, phase_source.current_phase()]
+
+
+func is_held(occurrence_id: StringName) -> bool:
+	return state.records.has(occurrence_id) and not state.records[occurrence_id].held_at.is_empty() \
+		and state.records[occurrence_id].held_at == moment_key()
+
+
+## Build 029: puts a presented occurrence back in the queue unanswered (a call that
+## rang out, a knock nobody answered). It keeps its place and is offered again once the
+## day or the phase has changed. Nothing applies.
+func hold(occurrence_id: StringName) -> bool:
+	if state.state_of(occurrence_id) != StoryState.PRESENTED:
+		return false
+	var r: StoryState.Record = state.records[occurrence_id]
+	r.state = StoryState.PENDING
+	r.count = maxi(r.count - 1, 0)
+	r.held_at = moment_key()
+	_log(&"held", occurrence_id)
+	changed.emit()
+	return true
+
+
+## Build 029: a story letter arrives by itself (at the checkpoint that queued it),
+## whatever else is happening: it waits in the drop box, presented, until opened.
+## Returns the occurrences delivered.
+func deliver_post() -> Array[StoryOccurrence]:
+	var delivered: Array[StoryOccurrence] = []
+	for o in queue():
+		if o.delivery == null or is_held(o.id):
+			continue
+		var r: StoryState.Record = state.records[o.id]
+		r.state = StoryState.PRESENTED
+		r.presented_day = progress.day
+		r.count += 1
+		_log(&"presented", o.id)
+		delivered.append(o)
+	if not delivered.is_empty():
+		changed.emit()
+	return delivered
 
 
 ## The next occurrence that may be presented now, or null: nothing is showing, the
@@ -110,6 +155,8 @@ func presentable() -> StoryOccurrence:
 		return null
 	var phase := phase_source.current_phase()
 	for o in queue():
+		if o.delivery != null or is_held(o.id):
+			continue
 		if o.condition.phase == &"" or o.condition.phase == phase:
 			return o
 	return null
@@ -123,6 +170,7 @@ func present(occurrence_id: StringName) -> bool:
 	r.state = StoryState.PRESENTED
 	r.presented_day = progress.day
 	r.count += 1
+	r.held_at = ""
 	_log(&"presented", occurrence_id)
 	if next.lifecycle == StoryOccurrence.LIFECYCLE_AMBIENT and not next.optional:
 		_complete(next, r)
@@ -181,7 +229,7 @@ func _advance_chapters() -> bool:
 	var moved := false
 	if state.current_chapter == &"":
 		var first := book.chapters[0]
-		if first.entrance.holds(facts()):
+		if first.entrance.holds_with(facts()):
 			_enter(first)
 			moved = true
 		else:
@@ -192,7 +240,7 @@ func _advance_chapters() -> bool:
 			break
 		var f := facts()
 		var next := book.chapters[c.index + 1]
-		if not (c.exit.holds(f) and next.entrance.holds(f)):
+		if not (c.exit.holds_with(f) and next.entrance.holds_with(f)):
 			break
 		_enter(next)
 		moved = true
@@ -214,7 +262,7 @@ func _queue_eligible() -> bool:
 			continue
 		if not _may_start_instance(o):
 			continue
-		if not o.condition.holds(f):
+		if not o.condition.holds_with(f):
 			continue
 		if not queued:
 			state.checkpoint_number += 1
@@ -248,6 +296,9 @@ func _queue_key(o: StoryOccurrence) -> Array[int]:
 
 func _apply_effects(e: Effects) -> void:
 	if e == null:
+		return
+	if effects_sink.is_valid():
+		effects_sink.call(e)
 		return
 	for item in e.unlock_items:
 		progress.available_resources[item] = true

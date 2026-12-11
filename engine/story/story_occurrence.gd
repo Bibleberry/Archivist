@@ -5,7 +5,13 @@ extends RefCounted
 ## call or a sound. The rule (when), the story text (what) and the presentation (how
 ## it is shown) are separate fields. Read-only after loading.
 
-const KINDS: Array[StringName] = [&"correspondence", &"knock", &"telephone", &"sound"]
+const KIND_CORRESPONDENCE := &"correspondence"
+const KIND_KNOCK := &"knock"
+const KIND_TELEPHONE := &"telephone"
+const KIND_SOUND := &"sound"
+## Build 029: an illustrated interlude played over the office.
+const KIND_INTERLUDE := &"interlude"
+const KINDS: Array[StringName] = [KIND_CORRESPONDENCE, KIND_KNOCK, KIND_TELEPHONE, KIND_SOUND, KIND_INTERLUDE]
 ## Needs the player's acknowledgement; effects apply then.
 const LIFECYCLE_ACKNOWLEDGE := &"acknowledge"
 ## Passes by itself once presented (an ambient sound); effects apply when presented.
@@ -15,7 +21,7 @@ var id: StringName
 var index := 0
 ## Optional: eligible only while this chapter is the current one.
 var chapter: StringName = &""
-var condition: StoryCondition
+var condition: Availability
 ## Orders occurrences that become eligible at the same checkpoint (lower first);
 ## manifest order breaks remaining ties. 0 = unspecified.
 var sequence := 0
@@ -24,6 +30,22 @@ var kind: StringName
 ## Accessible visual cue, shown with (or instead of) any sound, e.g. "A letter is in the tray".
 var cue: String
 var has_sound := false
+## Build 029, what the game presents (each optional except where noted):
+## - correspondence: `delivery`, a package that arrives in the drop box when the
+##   occurrence is presented (its contents become available then, sealed until opened);
+##   opening it acknowledges the occurrence. Without one the text is shown as a note.
+## - knock: `encounter`, a door encounter (encounter_…) played when the door is
+##   answered; it is acknowledged when the conversation ends. Without one, a note at
+##   the door.
+## - telephone: `call`, an incoming call (call_…); answering and finishing it
+##   acknowledges; a call that rings out is offered again at the next checkpoint.
+## - sound: `audio`, an audio cue (cue_…) played with the caption.
+## - interlude: `interlude` (required), the sequence played (interlude_…).
+var delivery: DeliveryData
+var encounter: StringName = &""
+var call: StringName = &""
+var audio: StringName = &""
+var interlude: StringName = &""
 # --- Authored text
 var heading: String
 var body: String

@@ -1,6 +1,8 @@
 # Illustrated Interludes (Build 018)
 
 > **Status:** prototype, isolated from ordinary play. Issue: Bibleberry/Archivist#55.
+>
+> **Build 029:** integrated. A library names its interludes (schema §14), and a story occurrence of kind `interlude` plays one over the office at a quiet moment, restoring the exact context afterwards and applying its effects once. See [integration.md](integration.md).
 
 An *interlude* is an authored sequence of pictures and text that the player reads at their own pace outside the ordinary interactive room, then returns exactly where they were. It is a presentation mechanism for special moments (an opening, a chapter turn, a significant discovery, a recollection, an extraordinary encounter), not a storyline, not a dialogue system and not a source of narrative truth.
 

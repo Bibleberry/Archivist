@@ -14,16 +14,6 @@ const VERSION := 1
 
 static func to_dict(director: StoryDirector, extra: Dictionary = {}) -> Dictionary:
 	var p := director.progress
-	var s := director.state
-	var records := {}
-	for id in s.records:
-		records[String(id)] = (s.records[id] as StoryState.Record).to_dict()
-	var reached := []
-	for id in s.reached_chapters:
-		reached.append({"id": String(id), "day": s.reached_chapters[id]})
-	var log := []
-	for e in s.log:
-		log.append({"day": e["day"], "what": String(e["what"]), "id": String(e["id"])})
 	return {
 		"format": FORMAT, "version": VERSION, "story": String(director.book.id),
 		"progress": {
@@ -35,11 +25,25 @@ static func to_dict(director: StoryDirector, extra: Dictionary = {}) -> Dictiona
 			"story_flags": p.story_flags.duplicate(),
 		},
 		"phase": String(director.phase_source.current_phase()),
-		"state": {
-			"current_chapter": String(s.current_chapter), "reached_chapters": reached,
-			"checkpoint_number": s.checkpoint_number, "records": records, "log": log,
-		},
+		"state": state_to_dict(director.state),
 		"extra": extra,
+	}
+
+
+## The story state alone (Build 029: also the game save's `progress.story`).
+static func state_to_dict(s: StoryState) -> Dictionary:
+	var records := {}
+	for id in s.records:
+		records[String(id)] = (s.records[id] as StoryState.Record).to_dict()
+	var reached := []
+	for id in s.reached_chapters:
+		reached.append({"id": String(id), "day": s.reached_chapters[id]})
+	var log := []
+	for e in s.log:
+		log.append({"day": e["day"], "what": String(e["what"]), "id": String(e["id"])})
+	return {
+		"current_chapter": String(s.current_chapter), "reached_chapters": reached,
+		"checkpoint_number": s.checkpoint_number, "records": records, "log": log,
 	}
 
 
@@ -109,11 +113,24 @@ static func from_dict(data: Dictionary, book: StoryBook) -> Loaded:
 	else:
 		e.append("phase must be one of %s." % ", ".join(StoryPhaseSource.KNOWN_PHASES))
 
-	var raw_s: Variant = data.get("state")
+	var s := state_from_dict(data.get("state"), book, e, 1)
+	var extra: Variant = data.get("extra", {})
+	out.extra = extra if extra is Dictionary else {}
+	if e.is_empty():
+		out.state = s
+	return out
+
+
+## Reads a story state against its manifest, appending to `e` for anything that does
+## not fit. `max_showing` limits how many occurrences may be presented at once (the
+## workshop shows one; the game also keeps story letters waiting in the drop box, so
+## it passes -1 for no limit). Returns the state (meaningful only if nothing was added
+## to `e`).
+static func state_from_dict(raw_s: Variant, book: StoryBook, e: PackedStringArray, max_showing := 1) -> StoryState:
+	var s := StoryState.new()
 	if not raw_s is Dictionary:
 		e.append("state must be an object.")
-		return out
-	var s := StoryState.new()
+		return s
 	for entry: Variant in _array(raw_s.get("reached_chapters"), "state.reached_chapters", e):
 		if not (entry is Dictionary and entry.get("id") is String and book.chapter(StringName(entry["id"])) != null
 				and ContentChecks.is_integer(entry.get("day"))):
@@ -156,6 +173,11 @@ static func from_dict(data: Dictionary, book: StoryBook) -> Loaded:
 				e.append("state.records.%s.state is invalid." % id)
 				continue
 			r.state = StringName(st)
+			var held: Variant = rd.get("held_at", "")
+			if held is String:
+				r.held_at = held
+			else:
+				e.append("state.records.%s.held_at must be a string." % id)
 			for key in ["queued_at", "eligible_day", "presented_day", "acknowledged_day", "count"]:
 				if not (ContentChecks.is_integer(rd.get(key)) and int(rd[key]) >= 0):
 					e.append("state.records.%s.%s must be a non-negative integer." % [id, key])
@@ -171,7 +193,7 @@ static func from_dict(data: Dictionary, book: StoryBook) -> Loaded:
 			if r.state == StoryState.PRESENTED:
 				showing += 1
 			s.records[StringName(id)] = r
-		if showing > 1:
+		if max_showing >= 0 and showing > max_showing:
 			e.append("state.records: more than one occurrence is being shown.")
 	for entry: Variant in _array(raw_s.get("log"), "state.log", e):
 		if entry is Dictionary and entry.get("what") is String and entry.get("id") is String \
@@ -179,11 +201,8 @@ static func from_dict(data: Dictionary, book: StoryBook) -> Loaded:
 			s.log.append({"day": int(entry["day"]), "what": StringName(entry["what"]), "id": StringName(entry["id"])})
 		else:
 			e.append("state.log: invalid entry.")
-	var extra: Variant = data.get("extra", {})
-	out.extra = extra if extra is Dictionary else {}
-	if e.is_empty():
-		out.state = s
-	return out
+	return s
+
 
 
 static func _strings(ids: Array) -> Array:

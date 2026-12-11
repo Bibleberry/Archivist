@@ -923,7 +923,7 @@ func _test_build004_saves_in_office() -> void:
 	_write_text(path, FileAccess.get_file_as_string(BUILD004_TWO_OPEN))
 	var v2_hash := FileAccess.get_md5(path)
 	var office: HistorianOffice = await t._new_office(path)
-	t._check(office.save_notice_text().is_empty() and office.session.progress.day == 3 and office.calendar.text == "Day 3"
+	t._check(office.save_notice_text().is_empty() and office.session.progress.day == 3 and office.calendar.text == "Wednesday"
 		and office.door.state == OfficeDoor.State.QUIET, "a Build 004 save opens on day 3 with both visitors at home, without a notice")
 	t._check(office.reader.is_open() and t._reader_title(office) == "Survey Notebook: The Valley" and office.reader.close_button().text == "Back to desk",
 		"the open book comes back, returning to the desk")

@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "id": "library_campaign_demo",
+  "content_version": "campaign-1",
+  "succeeds": [
+    "library_demo_office"
+  ],
+  "books": [
+    {
+      "id": "book_demo_handling_old_books",
+      "path": "res://content/books/book_demo_handling_old_books.json"
+    },
+    {
+      "id": "book_demo_reading_old_maps",
+      "path": "res://content/books/book_demo_reading_old_maps.json"
+    },
+    {
+      "id": "book_demo_valley_survey_notebook",
+      "path": "res://content/books/book_demo_valley_survey_notebook.json"
+    },
+    {
+      "id": "book_demo_market_daybook",
+      "path": "res://content/books/book_demo_market_daybook.json"
+    },
+    {
+      "id": "book_demo_carrow_letter",
+      "path": "res://content/books/book_demo_carrow_letter.json"
+    },
+    {
+      "id": "book_demo_professor_letter",
+      "path": "res://content/books/book_demo_professor_letter.json"
+    },
+    {
+      "id": "book_demo_herodian_handbook",
+      "path": "res://content/books/book_demo_herodian_handbook.json"
+    },
+    {
+      "id": "book_demo_valley_marks",
+      "path": "res://content/books/book_demo_valley_marks.json"
+    },
+    {
+      "id": "book_asv_1901",
+      "path": "res://content/books/book_asv_1901.json"
+    },
+    {
+      "id": "book_demo_office_notice",
+      "path": "res://content/books/book_demo_office_notice.json"
+    },
+    {
+      "id": "book_demo_night_note",
+      "path": "res://content/books/book_demo_night_note.json"
+    },
+    {
+      "id": "book_demo_notes_town_plan",
+      "path": "res://content/books/book_demo_notes_town_plan.json"
+    },
+    {
+      "id": "book_demo_notes_hall_stone",
+      "path": "res://content/books/book_demo_notes_hall_stone.json"
+    },
+    {
+      "id": "book_demo_mason_receipt",
+      "path": "res://content/books/book_demo_mason_receipt.json"
+    },
+    {
+      "id": "book_campaign_archive_reply",
+      "path": "res://content/campaign/books/book_campaign_archive_reply.json"
+    },
+    {
+      "id": "book_campaign_university_reply",
+      "path": "res://content/campaign/books/book_campaign_university_reply.json"
+    },
+    {
+      "id": "book_campaign_parish_note",
+      "path": "res://content/campaign/books/book_campaign_parish_note.json"
+    },
+    {
+      "id": "book_campaign_chapter_two_letter",
+      "path": "res://content/campaign/books/book_campaign_chapter_two_letter.json"
+    }
+  ],
+  "maps": [
+    {
+      "id": "map_demo_valley",
+      "path": "res://content/maps/map_demo_valley.json"
+    },
+    {
+      "id": "map_demo_herodian_palestine",
+      "path": "res://content/maps/map_demo_herodian_palestine.json"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "artifact_demo_mounted_photograph",
+      "path": "res://content/artifacts/artifact_demo_mounted_photograph.json"
+    },
+    {
+      "id": "artifact_demo_wooden_token",
+      "path": "res://content/artifacts/artifact_demo_wooden_token.json"
+    },
+    {
+      "id": "artifact_demo_pen_wiper",
+      "path": "res://content/artifacts/artifact_demo_pen_wiper.json"
+    }
+  ],
+  "characters": [
+    {
+      "id": "char_demo_edith_carrow",
+      "path": "res://content/characters/char_demo_edith_carrow.json"
+    },
+    {
+      "id": "char_demo_henry_ashdown",
+      "path": "res://content/characters/char_demo_henry_ashdown.json"
+    },
+    {
+      "id": "char_demo_arthur_penrose",
+      "path": "res://content/characters/char_demo_arthur_penrose.json"
+    },
+    {
+      "id": "char_demo_mabel_hurst",
+      "path": "res://content/characters/char_demo_mabel_hurst.json"
+    },
+    {
+      "id": "char_demo_ada_finch",
+      "path": "res://content/encounters/people/char_demo_ada_finch.json"
+    },
+    {
+      "id": "char_demo_ines_barlow",
+      "path": "res://content/encounters/people/char_demo_ines_barlow.json"
+    },
+    {
+      "id": "char_demo_wilfred_nye",
+      "path": "res://content/encounters/people/char_demo_wilfred_nye.json"
+    }
+  ],
+  "cases": [
+    {
+      "id": "case_demo_kells_crossing",
+      "path": "res://content/cases/case_demo_kells_crossing.json"
+    },
+    {
+      "id": "case_demo_honest_measure",
+      "path": "res://content/cases/case_demo_honest_measure.json"
+    },
+    {
+      "id": "case_demo_road_from_egypt",
+      "path": "res://content/cases/case_demo_road_from_egypt.json"
+    },
+    {
+      "id": "case_demo_grandmothers_token",
+      "path": "res://content/cases/case_demo_grandmothers_token.json"
+    }
+  ],
+  "desk": {
+    "id": "desk_demo_professor",
+    "path": "res://content/desk/desk_demo_professor.json"
+  },
+  "atlas": {
+    "id": "atlas_campaign_town",
+    "path": "res://content/campaign/atlas_campaign.json"
+  },
+  "events": [
+    {
+      "id": "event_demo_day_3_post",
+      "path": "res://content/events/event_demo_day_3_post.json"
+    },
+    {
+      "id": "event_demo_day_5_parcel",
+      "path": "res://content/events/event_demo_day_5_parcel.json"
+    },
+    {
+      "id": "event_demo_night_note",
+      "path": "res://content/events/event_demo_night_note.json"
+    },
+    {
+      "id": "event_campaign_parish_note",
+      "path": "res://content/campaign/events/event_campaign_parish_note.json"
+    }
+  ],
+  "calls": [
+    {
+      "id": "call_demo_carrow_followup",
+      "path": "res://content/calls/call_demo_carrow_followup.json"
+    },
+    {
+      "id": "call_demo_night_station",
+      "path": "res://content/calls/call_demo_night_station.json"
+    },
+    {
+      "id": "call_demo_outgoing_ashdown",
+      "path": "res://content/calls/call_demo_outgoing_ashdown.json"
+    }
+  ],
+  "encounters": [
+    {
+      "id": "encounter_demo_lamplighter_at_door",
+      "path": "res://content/encounters/encounter_demo_lamplighter_at_door.json"
+    },
+    {
+      "id": "encounter_demo_apple_stall",
+      "path": "res://content/encounters/encounter_demo_apple_stall.json"
+    },
+    {
+      "id": "encounter_demo_mabel_in_the_square",
+      "path": "res://content/encounters/encounter_demo_mabel_in_the_square.json"
+    },
+    {
+      "id": "encounter_demo_riverside_walker",
+      "path": "res://content/encounters/encounter_demo_riverside_walker.json"
+    }
+  ],
+  "interludes": [
+    {
+      "id": "interlude_demo_evening_road",
+      "path": "res://content/interludes/interlude_demo_evening_road.json"
+    },
+    {
+      "id": "interlude_demo_knock_at_night",
+      "path": "res://content/interludes/interlude_demo_knock_at_night.json"
+    }
+  ],
+  "town": {
+    "id": "townmap_campaign_town",
+    "path": "res://content/campaign/town_campaign.json"
+  },
+  "correspondence": {
+    "id": "corr_campaign_writing_case",
+    "path": "res://content/campaign/correspondence_campaign.json"
+  },
+  "weather": {
+    "id": "weather_campaign_rules",
+    "path": "res://content/campaign/weather_campaign.json"
+  },
+  "story": {
+    "id": "story_campaign_demo",
+    "path": "res://content/campaign/story_campaign.json"
+  }
+}

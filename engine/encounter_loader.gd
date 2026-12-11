@@ -10,7 +10,7 @@ extends RefCounted
 
 const TOP_LEVEL_KEYS: PackedStringArray = [
 	"schema_version", "id", "title", "person", "presentation", "stranger_label", "allow_step_away",
-	"repeatable", "beats", "revisit", "information", "provenance", "tags",
+	"repeatable", "beats", "revisit", "information", "provenance", "tags", "effects", "outcome_effects",
 ]
 const BEAT_KEYS: PackedStringArray = ["id", "speaker", "text", "discloses_name", "next", "end", "choices", "gives"]
 const CHOICE_KEYS: PackedStringArray = ["label", "next", "outcome", "requires"]
@@ -116,6 +116,9 @@ static func parse_dictionary(data: Dictionary, source: String, people: Dictionar
 			encounter.stranger_label = (data["stranger_label"] as String).strip_edges()
 		else:
 			errors.append("stranger_label must be a non-empty string of at most %d characters." % MAX_LABEL_LENGTH)
+	var conversation := Effects.parse_conversation(data, "", errors)
+	encounter.effects = conversation[0]
+	encounter.outcome_effects = conversation[1]
 	encounter.allow_step_away = _bool(data, "allow_step_away", true, errors)
 	encounter.repeatable = _bool(data, "repeatable", false, errors)
 

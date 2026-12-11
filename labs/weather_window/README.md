@@ -1,5 +1,7 @@
 # Production Laboratory — Build 027, A World Beyond the Window
 
+> **Build 029:** authored weather is integrated into the game (`engine/weather/`, shown in the office window and at places, never over evidence; schema §14). The lab remains as a visual workbench. See the game's [docs/integration.md](../../docs/integration.md).
+
 A standalone Godot 4.7 project for trying out weather, atmosphere and subtle environmental movement in Archivist's fixed-perspective views, without locomotion or gameplay pressure. It is not part of the game: it has no autoloads, no saves and no gameplay state, and `labs/.gdignore` keeps the game project from importing or exporting anything here. Issue: Bibleberry/Archivist#64.
 
 Two fixed views share one weather: an **interior** study with an arched window, and the **exterior** courtyard that window looks onto. The conditions are clear, still (authored stillness), overcast, light rain, heavy rain, wind-driven rain and mist. The hour (day, twilight or night) is supplied separately, standing in for the game's phase host, and the two never affect each other.

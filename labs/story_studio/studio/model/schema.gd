@@ -10,11 +10,13 @@ extends RefCounted
 ## declare one. The character and book loaders do not refuse unknown top-level fields;
 ## their lists here are the fields those loaders read, and the studio writes no other.
 ##
-## PROVISIONAL_* fields are the studio's authoring adapters for capabilities that are
-## not in accepted main (chapters, relative delays, place and action triggers,
-## telephone calls and encounters). They are saved in the workspace and shown in the
-## preview, and they are never exported to the game: a record that uses one is
-## reported as pending (see StudioExporter).
+## Build 029 integrated chapters, story occurrences (knock, telephone, sound,
+## interlude), relative delays, calls and encounters into the game, so the studio now
+## exports them through the game's own contracts (content/story, calls, encounters;
+## see StudioExporter). PROVISIONAL_* fields are what the game still cannot run (a
+## conversation at a place, player-action triggers): they are saved in the workspace
+## and shown in the preview, never exported, and a record that uses one is reported
+## as pending with its reason.
 
 const FORMAT := "archivist_story_studio"
 const FORMAT_VERSION := 1
@@ -52,20 +54,27 @@ const KIND_PLURAL := {
 }
 
 ## Kinds the game can load today (accepted main). The others are provisional.
-const EXPORTABLE_KINDS: Array[StringName] = [KIND_EVENT, KIND_CASE, KIND_CHARACTER, KIND_LETTER, KIND_INTERLUDE]
+const EXPORTABLE_KINDS: Array[StringName] = [
+	KIND_CHAPTER, KIND_EVENT, KIND_CASE, KIND_CONVERSATION, KIND_CHARACTER, KIND_LETTER, KIND_INTERLUDE,
+]
 
-## Where each pending kind would come from, for diagnostics.
-const PENDING_KIND_OWNER := {
-	KIND_CHAPTER: "chapters are Build 015's (issue #44, PR #51, not in accepted main)",
-	KIND_CONVERSATION: "telephone conversations are Build 019's (issue #56) and encounters Build 025's (issue #62); neither is in accepted main",
+## How each integrated kind reaches the game (Build 029), for the inspector and reports.
+const GAME_FORM := {
+	KIND_CHAPTER: "a chapter of the game's story (content/story)",
+	KIND_CONVERSATION: "a telephone call (calls/) rung by a story occurrence, or a conversation at the door (encounters/) after a knock",
 }
 
 # --- Accepted contracts (mirrors of the game's loaders) -----------------------------
 
-const ACCEPTED_PREDICATE_KEYS: PackedStringArray = ["min_day", "required_resolved_cases", "required_flags", "phase"]
+## The one availability predicate (engine/availability.gd, Build 029).
+const ACCEPTED_PREDICATE_KEYS: PackedStringArray = [
+	"min_day", "required_resolved_cases", "required_flags", "phase",
+	"max_day", "required_open_cases", "in_chapter", "chapter_reached", "min_days_in_chapter",
+	"after_occurrence", "at_place",
+]
 const ACCEPTED_EFFECT_KEYS: PackedStringArray = ["unlock_items", "unlock_cases", "set_flags"]
 const ACCEPTED_EVENT_KEYS: PackedStringArray = [
-	"schema_version", "id", "availability", "effects", "arrival_notice", "provenance", "tags",
+	"schema_version", "id", "availability", "effects", "arrival_notice", "deliveries", "provenance", "tags",
 ]
 const ACCEPTED_CASE_KEYS: PackedStringArray = [
 	"schema_version", "id", "title", "visitor_id", "delivery_method", "availability",
@@ -109,20 +118,15 @@ const APPEARANCE_CHOICES := {
 
 # --- Provisional authoring adapters --------------------------------------------------
 
-## Condition fields the studio understands beyond the accepted predicate. Named after
-## Build 015's story conditions where it has one, so a future adapter maps them
-## one-to-one; none of them is exported.
-const PROVISIONAL_CONDITION_KEYS: PackedStringArray = [
-	"max_day", "required_open_cases", "after_occurrence", "in_chapter", "at_place", "after_action",
-]
+## Condition fields the studio understands that the game cannot yet run as authored
+## here. `at_place` is part of the game's predicate, but the game presents occurrences
+## only in the office, and a conversation at a place belongs to that place's feature in
+## the atlas (location files), which the studio does not edit. None is exported.
+const PROVISIONAL_CONDITION_KEYS: PackedStringArray = ["at_place", "after_action"]
 
 const PROVISIONAL_CONDITION_OWNER := {
-	"max_day": "Build 015 story conditions",
-	"required_open_cases": "Build 015 story conditions",
-	"after_occurrence": "Build 015 relative delays (after_occurrence)",
-	"in_chapter": "Build 015 chapters",
-	"at_place": "Build 016 travel / Build 020 places (no place triggers in accepted main)",
-	"after_action": "a player-action trigger (no action triggers in accepted main)",
+	"at_place": "the game presents occurrences in the office only; a conversation at a place is authored on that place's feature in the atlas, which the studio does not edit",
+	"after_action": "a player-action trigger (the game has no action triggers)",
 }
 
 ## What the player may do that an `after_action` trigger can wait for. Each names the
@@ -134,16 +138,21 @@ const ACTIONS := {
 	"open_drawer": "drawer",
 }
 
-## How an occurrence is presented. `post` and `notice` are what accepted main does with
-## an event (a resource arrives in its storage; the arrival notice is shown). The others
-## are provisional presentations owned by pending builds.
+## How an occurrence is presented. `post` and `notice` are game events (a resource
+## arrives in its storage; the arrival notice is shown at the next checkpoint). The
+## others are story occurrences the office presents (Build 029): a knock at the door, the
+## telephone, a sound with its caption, an illustrated interlude.
 const PRESENTATIONS: PackedStringArray = ["post", "notice", "knock", "telephone", "sound", "interlude"]
-const ACCEPTED_PRESENTATIONS: PackedStringArray = ["post", "notice"]
-const PRESENTATION_OWNER := {
-	"knock": "Build 015 / Build 025 (a story knock is not a visitor in accepted main)",
-	"telephone": "Build 019 (incoming calls)",
-	"sound": "Build 015 / Build 021 (ambient occurrences and sound)",
-	"interlude": "Build 015 + Build 018 integration (the office has no interlude host; Build 018 is a demonstration host only)",
+const ACCEPTED_PRESENTATIONS: PackedStringArray = ["post", "notice", "knock", "telephone", "sound", "interlude"]
+const STORY_PRESENTATIONS: PackedStringArray = ["knock", "telephone", "sound", "interlude"]
+## Presentations the game does not have (none since Build 029); kept for the inspector.
+const PRESENTATION_OWNER := {}
+## What the office does with each story presentation.
+const PRESENTATION_IN_GAME := {
+	"knock": "the door knocks and a banner captions it",
+	"telephone": "the telephone rings (with a call, when a conversation provides one)",
+	"sound": "a sound plays and its caption is shown",
+	"interlude": "the illustrated interlude plays in the office",
 }
 
 const CONVERSATION_MODES: PackedStringArray = ["telephone", "encounter"]

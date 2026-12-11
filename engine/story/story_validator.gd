@@ -52,7 +52,7 @@ class Report:
 ## hold before any story effect (e.g. set by production cases).
 static func validate(book: StoryBook, known_cases: Array[StringName] = [],
 		known_items: Array[StringName] = [], initial_flags: Dictionary = {},
-		check_items := false) -> Report:
+		check_items := false, settable_flags: Dictionary = {}) -> Report:
 	var report := Report.new()
 	var cases: Dictionary[StringName, bool] = {}
 	for c in known_cases:
@@ -66,6 +66,12 @@ static func validate(book: StoryBook, known_cases: Array[StringName] = [],
 	var settable: Dictionary = {}
 	for flag: Variant in initial_flags:
 		settable[flag] = [initial_flags[flag]]
+	# Build 029: flags set by the rest of the library (cases, events, discoveries,
+	# conversations, replies), flag -> [values].
+	for flag: Variant in settable_flags:
+		if not settable.has(flag):
+			settable[flag] = []
+		(settable[flag] as Array).append_array(settable_flags[flag])
 	var all_effects: Array[Effects] = []
 	for ch in book.chapters:
 		all_effects.append(ch.on_enter)
@@ -113,7 +119,7 @@ static func validate(book: StoryBook, known_cases: Array[StringName] = [],
 	return report
 
 
-static func _check_condition(report: Report, c: StoryCondition, where: String, book: StoryBook,
+static func _check_condition(report: Report, c: Availability, where: String, book: StoryBook,
 		cases: Dictionary[StringName, bool], settable: Dictionary, current: StringName, current_index: int) -> void:
 	if c == null:
 		return

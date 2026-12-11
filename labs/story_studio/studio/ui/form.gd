@@ -426,19 +426,19 @@ func condition(parent: Control, title: String, data: Dictionary, key: String, al
 	var head := HBoxContainer.new()
 	provisional.add_child(head)
 	var caption := Label.new()
-	caption.text = "Provisional conditions"
+	caption.text = "Story conditions"
 	caption.add_theme_color_override("font_color", PROVISIONAL)
 	head.add_child(caption)
-	head.add_child(make_badge("not exported · Build 015/016 adapters"))
-	local.number(provisional, "Until day", c, "max_day", 1, 999, true, "max_day (provisional, Build 015)")
-	local.id_list(provisional, "While open", c, "required_open_cases", "case", false, true, "required_open_cases (provisional, Build 015)")
-	local.id_field(provisional, "In chapter", c, "in_chapter", "chapter", false, "in_chapter (provisional, Build 015)")
+	head.add_child(make_badge("chapters, open inquiries, delays · exported; at place and after an action are not"))
+	local.number(provisional, "Until day", c, "max_day", 1, 999, true, "max_day: the last day it can happen")
+	local.id_list(provisional, "While open", c, "required_open_cases", "case", false, true, "required_open_cases: every listed inquiry is taken on and not yet resolved")
+	local.id_field(provisional, "In chapter", c, "in_chapter", "chapter", false, "in_chapter: that chapter is the current one")
 	var after_box := HBoxContainer.new()
 	provisional.add_child(after_box)
 	var after: Dictionary = c.get("after_occurrence") if c.get("after_occurrence") is Dictionary else {}
 	var after_on := CheckBox.new()
 	after_on.text = "Relative delay"
-	after_on.tooltip_text = "after_occurrence (provisional, Build 015): N days after another occurrence happened."
+	after_on.tooltip_text = "after_occurrence: N days after another story occurrence was taken in (a knock, call, sound, interlude or conversation)."
 	after_on.button_pressed = c.has("after_occurrence")
 	after_box.add_child(after_on)
 	var after_fields := VBoxContainer.new()
@@ -456,11 +456,11 @@ func condition(parent: Control, title: String, data: Dictionary, key: String, al
 			c.erase("after_occurrence")
 		update.call()
 		on_change.call())
-	local.id_field(provisional, "At place", c, "at_place", "place", true, "at_place (provisional, Build 016 travel): when the player is at a place.")
+	local.id_field(provisional, "At place", c, "at_place", "place", true, "at_place (not exported): the game presents occurrences only in the office; a conversation at a place belongs to that place's feature in the atlas.")
 	var action: Dictionary = c.get("after_action") if c.get("after_action") is Dictionary else {}
 	var action_on := CheckBox.new()
 	action_on.text = "After a player action"
-	action_on.tooltip_text = "after_action (provisional): after the player reads a page, looks at a view, inspects a pin or opens a drawer."
+	action_on.tooltip_text = "after_action (not exported; the game has no action triggers): after the player reads a page, looks at a view, inspects a pin or opens a drawer."
 	action_on.button_pressed = c.has("after_action")
 	provisional.add_child(action_on)
 	var action_fields := VBoxContainer.new()

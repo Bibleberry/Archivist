@@ -103,6 +103,9 @@ static func parse_dict(raw: Dictionary, source_path := "<memory>", library: Libr
 	data.recoverable_via_outgoing = bool(raw.get("recoverable_via_outgoing", true))
 	data.reoffer_hint = str(raw.get("reoffer_hint", ""))
 	data.source_path = source_path
+	var conversation := Effects.parse_conversation(raw, source_path + ": ", errors)
+	data.effects = conversation[0]
+	data.outcome_effects = conversation[1]
 
 	var beat_ids: Dictionary[StringName, bool] = {}
 	for i in (raw_beats as Array).size():

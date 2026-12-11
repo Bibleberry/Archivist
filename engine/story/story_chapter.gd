@@ -8,9 +8,9 @@ extends RefCounted
 var id: StringName
 ## Shown to the player only once the chapter has been entered.
 var label: String
-var entrance: StoryCondition
+var entrance: Availability
 ## null for the final chapter: it never ends.
-var exit: StoryCondition
+var exit: Availability
 ## Applied once, when the chapter is entered (the shared effect vocabulary, schema §8).
 var on_enter: Effects
 var index := 0

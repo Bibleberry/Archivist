@@ -12,11 +12,13 @@ extends RefCounted
 ##   with reasons. A missing field is never read as "fresh game".
 ## A different `content_version` is accepted when every saved ID still resolves.
 ##
-## Save-format policy: this build writes version 12 and reads versions 1 to 12.
+## Save-format policy: this build writes version 14 and reads versions 1 to 14.
 ## Older versions are migrated in memory, one step at a time, by pure deterministic
-## functions; the result is then validated like any version 12 save. Nothing is
-## written while loading; the next autosave writes version 12, and the older file
-## becomes the backup.
+## functions; the result is then validated like any version 14 save. Nothing is
+## written while loading; the next autosave writes version 14, and the older file
+## becomes the backup. A save of a library that the loaded library `succeeds` (its
+## manifest names the earlier library's id) is read as this library's
+## (`migrated_from_library`), so classic slot saves continue in the campaign.
 ## - `migrate_v1()` (Build 003, before days and events): day 1, no applied events,
 ##   no explicit case unlocks, and the earliest open inquiry selected for research
 ##   (what Build 003 treated as the active inquiry).
@@ -129,7 +131,27 @@ extends RefCounted
 ## nothing open (`decoded.relocated` says so). Away from the office, the office's own
 ## state must be the chair with nothing open, as leaving requires.
 
-const SAVE_VERSION := 13
+##
+## Version 14 (Build 029, the one game) adds the systems that joined the session:
+## `progress.story` (StorySave.state_to_dict: chapters reached and occurrence records),
+## `progress.delivered_packages` (every package that has arrived, in order: events',
+## replies' and story letters') and `progress.opened_post` (replies and story letters
+## opened, their effects applied), `progress.correspondence` (CorrespondenceState),
+## `progress.calls` ({"completed": {call: outcome}, "missed": [call]}),
+## `progress.encounters` (EncounterState), `progress.interludes` (InterludeState),
+## `progress.town` (TownKnowledge, or null without a town plan),
+## `progress.archive_records` ({case: CaseArchive.ArchiveRecord}),
+## `progress.heard_information` (what people said in conversation), and the root's
+## `journal` (JournalState). `migrate_v13()` adds them empty, except that
+## `delivered_packages` lists the packages of the events already applied, in their
+## order, which is what had arrived. Nothing is invented: no chapter is entered, no
+## call made, nobody met, nothing heard. The story then catches up at the session's
+## first checkpoint, as it would for any content update.
+## Effects of an entered chapter, an acknowledged occurrence, an opened reply, a
+## completed call or an acknowledged conversation, and the contents of an arrived
+## package, count as explaining what is available and which cases are unlocked.
+
+const SAVE_VERSION := 14
 const OLDEST_READABLE_VERSION := 1
 const PROGRESS_KEYS: PackedStringArray = [
 	"day", "available_resources", "encountered_resources", "encountered_evidence", "encountered_scripture", "encountered_locations",
@@ -137,6 +159,8 @@ const PROGRESS_KEYS: PackedStringArray = [
 	"demonstrated_connections", "story_flags", "hints_revealed", "visits", "known_contacts", "deferred_cases",
 	"unlocked_drawers", "opened_drawers", "opened_parcels", "unpacked_resources", "phase",
 	"visited_locations", "seen_features", "discoveries",
+	"story", "delivered_packages", "opened_post", "correspondence", "calls", "encounters", "interludes", "town",
+	"archive_records", "heard_information",
 ]
 const WORKSPACE_KEYS: PackedStringArray = [
 	"reading_positions", "map_selections", "findings", "selected_case", "desk", "open_view", "inspections", "comparison",
@@ -161,6 +185,13 @@ class Decoded:
 	var relocated := ""
 	## The save_version the file was written with, when it was migrated (else 0).
 	var migrated_from := 0
+	## Build 029: the earlier library the save was written for, when the content
+	## declares it continues that library (`succeeds`); else empty.
+	var migrated_from_library: StringName = &""
+	## Parts repaired while reading (Build 029: conversations, interludes and the
+	## journal drop what no longer fits the content, with a notice, rather than refuse
+	## the whole save). Empty when nothing was repaired.
+	var notices: PackedStringArray = []
 
 	func is_ok() -> bool:
 		return status == Status.OK
@@ -171,6 +202,7 @@ class Decoded:
 static func encode(session: GameSession) -> Dictionary:
 	var progress := session.progress
 	var workspace := session.workspace
+	var world := _encode_world(progress)
 	var locations := {}
 	for map_id in _sorted(progress.encountered_locations.keys()):
 		locations[map_id] = _sorted(progress.encountered_locations[StringName(map_id)].keys())
@@ -249,7 +281,18 @@ static func encode(session: GameSession) -> Dictionary:
 			"seen_features": _sorted(progress.seen_features.keys()),
 			"discoveries": _strings(progress.discoveries),
 			"phase": String(progress.phase),
+			"story": world["story"],
+			"delivered_packages": _strings(progress.delivered_packages),
+			"opened_post": _strings(progress.opened_post),
+			"correspondence": world["correspondence"],
+			"calls": world["calls"],
+			"encounters": world["encounters"],
+			"interludes": world["interludes"],
+			"town": world["town"],
+			"archive_records": world["archive_records"],
+			"heard_information": world["heard_information"],
 		},
+		"journal": progress.journal.to_dict(),
 		"workspace": {
 			"reading_positions": pages,
 			"map_selections": pins,
@@ -292,7 +335,9 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 	if not library_id is String:
 		errors.append("library_id must be a string.")
 		return decoded
-	if StringName(library_id) != content.library_id:
+	if StringName(library_id) != content.library_id and content.succeeds.has(StringName(library_id)):
+		decoded.migrated_from_library = StringName(library_id)
+	elif StringName(library_id) != content.library_id:
 		decoded.status = Status.OTHER_CONTENT
 		errors.append("the save belongs to content \"%s\", not \"%s\"." % [library_id, content.library_id])
 		return decoded
@@ -324,9 +369,18 @@ static func decode(data: Variant, content: LibraryLoader.Result) -> Decoded:
 		root = migrate_v11(root, content)
 	if int(root["save_version"]) == 12:
 		root = migrate_v12(root, content)
+	if int(root["save_version"]) == 13:
+		root = migrate_v13(root, content)
 	root = settle_comparison(root)
 
 	var progress := _decode_progress(root.get("progress"), content, errors)
+	if errors.is_empty():
+		var journal := JournalState.from_dict(root.get("journal"))
+		if journal.state == null:
+			errors.append("journal: %s." % journal.problem)
+		else:
+			progress.journal = journal.state
+			decoded.notices.append_array(journal.notices)
 	var workspace := _decode_workspace(root.get("workspace"), content, progress, errors)
 	if errors.is_empty():
 		decoded.relocated = _decode_location(root["workspace"].get("location"), content, progress, workspace, errors)
@@ -605,11 +659,11 @@ static func migrate_v11(root: Dictionary, content: LibraryLoader.Result) -> Dict
 static func migrate_v12(root: Dictionary, content: LibraryLoader.Result) -> Dictionary:
 	var progress: Variant = root.get("progress")
 	var workspace: Variant = root.get("workspace")
-	var travel_preview := progress is Dictionary and workspace is Dictionary \
+	var travel_preview: bool = progress is Dictionary and workspace is Dictionary \
 		and progress.has("visited_locations") and progress.has("seen_features") \
 		and progress.has("discoveries") and workspace.has("location") \
 		and not progress.has("opened_parcels") and not progress.has("unpacked_resources")
-	var data := migrate_v11(root, content) if travel_preview else root.duplicate(true)
+	var data: Dictionary = migrate_v11(root, content) if travel_preview else root.duplicate(true)
 	data["save_version"] = 13
 	progress = data.get("progress")
 	if progress is Dictionary:
@@ -619,6 +673,37 @@ static func migrate_v12(root: Dictionary, content: LibraryLoader.Result) -> Dict
 	workspace = data.get("workspace")
 	if workspace is Dictionary and not workspace.has("location"):
 		workspace["location"] = {"id": "", "viewpoint": "", "feature": ""}
+	return data
+
+
+## Converts a version 13 save (Build 016/028, before the one game) to version 14. Pure
+## and deterministic: adds the Build 029 sections empty. The packages of events already
+## applied are what had arrived, in that order (`delivered_packages`).
+static func migrate_v13(root: Dictionary, content: LibraryLoader.Result) -> Dictionary:
+	var data := root.duplicate(true)
+	data["save_version"] = 14
+	var progress: Variant = data.get("progress")
+	if progress is Dictionary:
+		var delivered: Array = []
+		var applied: Variant = progress.get("applied_events")
+		if applied is Array:
+			for event_id: Variant in applied:
+				var event := content.event(StringName(event_id)) if event_id is String else null
+				if event != null:
+					for delivery in event.deliveries:
+						delivered.append(String(delivery.id))
+		progress["story"] = StorySave.state_to_dict(StoryState.new())
+		progress["delivered_packages"] = delivered
+		progress["opened_post"] = []
+		progress["correspondence"] = CorrespondenceState.new().to_dict()
+		progress["calls"] = {"completed": {}, "missed": []}
+		progress["encounters"] = EncounterState.new().to_dict()
+		progress["interludes"] = InterludeState.new().to_dict()
+		progress["town"] = null
+		progress["archive_records"] = {}
+		progress["heard_information"] = []
+	if not data.has("journal"):
+		data["journal"] = JournalState.new().to_dict()
 	return data
 
 
@@ -775,6 +860,7 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 			_explain(event.effects, "applied event \"%s\"" % event_id, progress, explained_items, explained_cases, errors)
 		progress.applied_events.append(event_id)
 	_decode_travel(data, content, progress, explained_items, errors)
+	_decode_world(data, content, progress, explained_items, explained_cases, errors)
 	for case_id in _ids(data, "explicitly_unlocked_cases", ["case"], errors):
 		if content.inquiry(case_id) == null:
 			errors.append("explicitly unlocked case \"%s\" is not in this content." % case_id)
@@ -849,14 +935,14 @@ static func _decode_progress(raw: Variant, content: LibraryLoader.Result, errors
 static func _decode_post(data: Dictionary, content: LibraryLoader.Result, progress: ProgressState, errors: PackedStringArray) -> void:
 	for delivery_id in _ids(data, "opened_parcels", ["delivery"], errors):
 		var delivery := content.delivery(delivery_id)
-		if delivery == null or not delivery.is_parcel() or not progress.applied_events.has(delivery.event_id) \
+		if delivery == null or not delivery.is_parcel() or not progress.delivered_packages.has(delivery.id) \
 				or progress.opened_parcels.has(delivery_id):
 			errors.append("opened parcel \"%s\" is not a distinct parcel that has arrived." % delivery_id)
 		else:
 			progress.opened_parcels.append(delivery_id)
 	for resource_id in _ids(data, "unpacked_resources", ["book", "artifact"], errors):
 		var delivery := content.delivery_of(resource_id)
-		if delivery == null or not progress.applied_events.has(delivery.event_id) or progress.unpacked_resources.has(resource_id):
+		if delivery == null or not progress.delivered_packages.has(delivery.id) or progress.unpacked_resources.has(resource_id):
 			errors.append("\"%s\" is recorded as taken out of the drop box, but did not arrive in a package." % resource_id)
 		else:
 			progress.unpacked_resources.append(resource_id)
@@ -1390,3 +1476,145 @@ static func _strings(ids: Array[StringName]) -> Array[String]:
 	for id in ids:
 		result.append(String(id))
 	return result
+
+
+
+# --- Build 029: the one world -------------------------------------------------------
+
+static func _encode_world(progress: ProgressState) -> Dictionary:
+	var completed := {}
+	for call_id in _sorted(progress.calls_completed.keys()):
+		completed[call_id] = String(progress.calls_completed[StringName(call_id)])
+	var records := {}
+	for case_id in _sorted(progress.archive_records.keys()):
+		records[case_id] = progress.archive_records[StringName(case_id)].to_dict()
+	return {
+		"story": StorySave.state_to_dict(progress.story),
+		"correspondence": progress.correspondence.to_dict(),
+		"calls": {"completed": completed, "missed": _strings(progress.calls_missed)},
+		"encounters": progress.encounters.to_dict() if progress.encounters else EncounterState.new().to_dict(),
+		"interludes": progress.interludes.to_dict() if progress.interludes else InterludeState.new().to_dict(),
+		"town": progress.town.to_dict() if progress.town else null,
+		"archive_records": records,
+		"heard_information": progress.heard_information.duplicate(true),
+	}
+
+
+## The Build 029 sections. Strict where a fact explains something else (the story,
+## the post, replies, calls); tolerant, with notices, where the record is only a
+## position in something (a conversation, an interlude), as their own formats are.
+static func _decode_world(data: Dictionary, content: LibraryLoader.Result, progress: ProgressState,
+		items: Dictionary[StringName, bool], cases: Dictionary[StringName, bool], errors: PackedStringArray) -> void:
+	# The story.
+	var raw_story: Variant = data.get("story")
+	if content.story != null:
+		var story_errors: PackedStringArray = []
+		var state := StorySave.state_from_dict(raw_story, content.story, story_errors, -1)
+		errors.append_array(ContentChecks.prefixed("progress.story", story_errors))
+		progress.story = state
+		for chapter_id in state.reached_chapters:
+			_explain(content.story.chapter(chapter_id).on_enter, "chapter \"%s\"" % chapter_id, progress, items, cases, errors)
+		for occurrence_id in state.records:
+			var record: StoryState.Record = state.records[occurrence_id]
+			if record.state == StoryState.ACKNOWLEDGED or record.acknowledged_day > 0:
+				_explain(content.story.occurrence(occurrence_id).effects, "occurrence \"%s\"" % occurrence_id, progress, items, cases, errors)
+	elif raw_story is Dictionary and ((raw_story.get("records", {}) as Dictionary).size() > 0 if raw_story.get("records") is Dictionary else false):
+		errors.append("progress.story records a story, but this content has none.")
+	# Correspondence (before the post: a reply's package arrives once it is delivered).
+	if content.correspondence != null:
+		var corr_errors: PackedStringArray = []
+		var state := CorrespondenceState.from_dict(data.get("correspondence"), content.correspondence, progress.day, corr_errors)
+		errors.append_array(corr_errors)
+		if state != null:
+			progress.correspondence = state
+			for request_id in state.records:
+				if state.records[request_id].status == CorrespondenceState.OPENED:
+					_explain(content.correspondence.request(request_id).reply.effects, "reply to \"%s\"" % request_id, progress, items, cases, errors)
+	# The post.
+	for delivery_id in _ids(data, "delivered_packages", ["delivery"], errors):
+		var delivery := content.delivery(delivery_id)
+		if delivery == null:
+			errors.append("delivered package \"%s\" is not in this content." % delivery_id)
+			continue
+		if not _could_have_arrived(delivery, content, progress):
+			errors.append("package \"%s\" is recorded as arrived, but what brings it has not happened." % delivery_id)
+			continue
+		progress.delivered_packages.append(delivery_id)
+		for item in delivery.contents:
+			items[item] = true
+	for delivery_id in _ids(data, "opened_post", ["delivery"], errors):
+		var delivery := content.delivery(delivery_id)
+		if delivery == null or delivery.source_kind == DeliveryData.SOURCE_EVENT or not progress.delivered_packages.has(delivery_id):
+			errors.append("opened post \"%s\" is not a reply or story letter that has arrived." % delivery_id)
+		else:
+			progress.opened_post.append(delivery_id)
+	# Calls.
+	var calls: Variant = data.get("calls")
+	if not (calls is Dictionary and calls.get("completed") is Dictionary and calls.get("missed") is Array):
+		errors.append("progress.calls must be {\"completed\": {}, \"missed\": []}.")
+	else:
+		for call_id: Variant in calls["completed"]:
+			var call := content.call_data(StringName(str(call_id)))
+			var outcome: Variant = calls["completed"][call_id]
+			if call == null or not outcome is String:
+				errors.append("completed call %s is not a call of this content." % ContentChecks.describe(call_id))
+				continue
+			progress.calls_completed[call.id] = StringName(outcome)
+			_explain(call.effects, "call \"%s\"" % call.id, progress, items, cases, errors)
+			if call.outcome_effects.has(StringName(outcome)):
+				_explain(call.outcome_effects[StringName(outcome)], "call \"%s\"" % call.id, progress, items, cases, errors)
+		for call_id in _id_list(calls["missed"], "progress.calls.missed", ["call"], errors):
+			if content.call_data(call_id) == null or progress.calls_completed.has(call_id):
+				errors.append("missed call \"%s\" is not an unanswered call of this content." % call_id)
+			else:
+				progress.calls_missed.append(call_id)
+	# Conversations and interludes (repaired with notices by their own formats).
+	var notices: PackedStringArray = []
+	progress.encounters = EncounterState.from_dict(data.get("encounters"), content.encounters_by_id(), notices)
+	for occurrence_id in progress.encounters.records:
+		var record: EncounterState.Record = progress.encounters.records[occurrence_id]
+		if record.acknowledged:
+			var encounter := content.encounter(record.encounter)
+			_explain(encounter.effects, "conversation \"%s\"" % occurrence_id, progress, items, cases, errors)
+			if encounter.outcome_effects.has(record.outcome):
+				_explain(encounter.outcome_effects[record.outcome], "conversation \"%s\"" % occurrence_id, progress, items, cases, errors)
+	progress.interludes = InterludeState.from_dict(data.get("interludes"), content.interludes_by_id(), notices)
+	# The town plan.
+	var raw_town: Variant = data.get("town")
+	if content.town != null and raw_town != null:
+		var town_errors: PackedStringArray = []
+		progress.town = TownKnowledge.from_dict(content.town, raw_town, town_errors)
+		errors.append_array(ContentChecks.prefixed("progress.town", town_errors))
+	# Archive records: snapshots of resolved inquiries only.
+	var raw_records: Variant = data.get("archive_records")
+	if not raw_records is Dictionary:
+		errors.append("progress.archive_records must be an object.")
+	else:
+		for case_id: Variant in raw_records:
+			var record := CaseArchive.ArchiveRecord.from_dict(raw_records[case_id])
+			if record == null or String(record.case_id) != str(case_id) or not progress.resolved_cases.has(record.case_id):
+				errors.append("archive record %s is not a record of a resolved inquiry." % ContentChecks.describe(case_id))
+			else:
+				progress.archive_records[record.case_id] = record
+	var heard: Variant = data.get("heard_information")
+	if not heard is Array:
+		errors.append("progress.heard_information must be an array.")
+	else:
+		for item: Variant in heard:
+			if item is Dictionary and item.get("summary") is String:
+				progress.heard_information.append((item as Dictionary).duplicate(true))
+			else:
+				errors.append("progress.heard_information holds a malformed entry.")
+
+
+## Whether what brings a package has happened: its event applied, its reply delivered
+## (or opened), its story letter presented (or acknowledged).
+static func _could_have_arrived(delivery: DeliveryData, content: LibraryLoader.Result, progress: ProgressState) -> bool:
+	match delivery.source_kind:
+		DeliveryData.SOURCE_EVENT:
+			return progress.applied_events.has(delivery.event_id)
+		DeliveryData.SOURCE_REPLY:
+			return progress.correspondence.status(delivery.source_id) in [CorrespondenceState.DELIVERED, CorrespondenceState.OPENED]
+		DeliveryData.SOURCE_OCCURRENCE:
+			return progress.story.records.has(delivery.source_id) and progress.story.records[delivery.source_id].count >= 1
+	return false

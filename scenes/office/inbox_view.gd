@@ -11,6 +11,8 @@ extends OfficeSheet
 
 signal read_requested(book_id: StringName)
 signal take_requested(book_id: StringName)
+## Build 029: the writing case kept with the tray.
+signal write_requested
 
 const UNREAD_TEXT := "Unread"
 
@@ -38,6 +40,11 @@ func show_inbox(session: GameSession) -> void:
 	elif session.stored_resources(BookData.STORAGE_CORRESPONDENCE).is_empty():
 		_label(body, "Every letter kept here is on your desk just now.", 22, MUTED_INK)
 	var first: Control = null
+	if session.content.correspondence != null:
+		var write := _button(body, "Open the writing case", "Open the writing case: write a letter", 260.0)
+		write.name = "WritingCase"
+		write.pressed.connect(write_requested.emit)
+		_take_buttons[&"writing_case"] = write
 	for book_id: StringName in ids:
 		var row := _row()
 		var letter := _letter_button(row, session, book_id)

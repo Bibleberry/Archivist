@@ -4,14 +4,18 @@ extends RefCounted
 ## staging folder the author chooses, with a library manifest, a checklist of assets and
 ## game references, and a report of what could not be exported and why.
 ##
-## What is exported: occurrences (as game events), inquiries (cases), characters, letters
-## (books of type "letter") and interludes, each only when it has no errors, uses only the
-## accepted vocabulary, and still makes sense in the game without the items that are not
-## exported. Game resources the workspace links to are listed in the manifest by their
-## existing res:// paths, never copied. What is not exported (chapters, calls and
-## encounters, provisional conditions and presentations) is listed as pending with its
-## reason; nothing is translated into something it is not (no fixed dates for
-## conditions, no notice standing in for a call).
+## What is exported (Build 029, the game's integrated contracts): post and notice
+## occurrences as game events; chapters, and occurrences presented as a knock, the
+## telephone, a sound or an interlude, as the game's story (story/<id>.json: chapters
+## and occurrences); telephone conversations as calls (calls/) rung by a telephone
+## occurrence; door conversations as encounters (encounters/) after a knock;
+## inquiries (cases), characters, letters (books of type "letter") and interludes. Each
+## only when it has no errors, uses only the game's vocabulary, and still makes sense in
+## the game without the items that are not exported. Game resources the workspace links
+## to are listed in the manifest by their existing res:// paths, never copied. What the
+## game cannot run as authored (a conversation at a place, an action trigger, a delay
+## counted from a plain event) is listed as pending with its reason; nothing is
+## translated into something it is not.
 ##
 ## Safety: the staging folder must be empty or a previous Story Studio export (it holds
 ## our export_report.json); only files that report lists are replaced. Inside the game
@@ -26,6 +30,9 @@ const KIND_FOLDER := {
 	StudioSchema.KIND_EVENT: "events", StudioSchema.KIND_CASE: "cases", StudioSchema.KIND_CHARACTER: "characters",
 	StudioSchema.KIND_LETTER: "books", StudioSchema.KIND_INTERLUDE: "interludes",
 }
+const STORY_FOLDER := "story"
+const CALL_FOLDER := "calls"
+const ENCOUNTER_FOLDER := "encounters"
 
 
 class Decision:
@@ -119,15 +126,18 @@ static func _decide(plan: Plan) -> void:
 			if not provisional.is_empty():
 				d.status = "pending"
 				for key in provisional:
-					d.reasons.append("uses the provisional condition “%s” (%s)" % [key, StudioSchema.PROVISIONAL_CONDITION_OWNER[key]])
+					d.reasons.append("uses “%s”, which the game cannot run as authored here (%s)" % [key, StudioSchema.PROVISIONAL_CONDITION_OWNER[key]])
 			if record.kind == StudioSchema.KIND_EVENT:
 				var shown := record.effective_presentation()
-				if not StudioSchema.ACCEPTED_PRESENTATIONS.has(shown) and StudioSchema.PRESENTATION_OWNER.has(shown):
+				if not StudioSchema.ACCEPTED_PRESENTATIONS.has(shown):
 					d.status = "pending"
-					d.reasons.append("is presented as “%s” (%s)" % [shown, StudioSchema.PRESENTATION_OWNER[shown]])
-				elif not record.interlude.is_empty():
+					d.reasons.append("is presented as “%s”, which the game does not have" % shown)
+			# Other things the game cannot run as authored (a delay counted from a plain event).
+			for diagnostic in plan.report.for_record(record.id):
+				var key := diagnostic.field.get_slice(".", diagnostic.field.get_slice_count(".") - 1)
+				if diagnostic.severity == "pending" and not provisional.has(key):
 					d.status = "pending"
-					d.reasons.append("requests an interlude (%s)" % StudioSchema.PRESENTATION_OWNER["interlude"])
+					d.reasons.append(diagnostic.message)
 			if d.status == "exported" and plan.report.blocking(record.id):
 				d.status = "blocked"
 				for diagnostic in plan.report.for_record(record.id):
@@ -136,12 +146,7 @@ static func _decide(plan: Plan) -> void:
 		plan.decisions.append(d)
 
 
-static func _pending_kind_reason(kind: StringName) -> String:
-	match kind:
-		StudioSchema.KIND_CHAPTER:
-			return "chapters are a pending capability: %s" % StudioSchema.PENDING_KIND_OWNER[kind]
-		StudioSchema.KIND_CONVERSATION:
-			return "calls and encounters are a pending capability: %s" % StudioSchema.PENDING_KIND_OWNER[kind]
+static func _pending_kind_reason(_kind: StringName) -> String:
 	return "not a kind the game loads"
 
 
@@ -237,7 +242,8 @@ static func _restricted(plan: Plan) -> StudioWorkspace:
 
 static func _build_files(plan: Plan) -> void:
 	var campaign := plan.report.campaign
-	var lists := {"books": [], "maps": [], "artifacts": [], "characters": [], "cases": [], "events": []}
+	var lists := {"books": [], "maps": [], "artifacts": [], "characters": [], "cases": [], "events": [],
+		"calls": [], "encounters": [], "interludes": []}
 	var list_of := {"book": "books", "map": "maps", "artifact": "artifacts", "character": "characters", "case": "cases", "event": "events"}
 	var desk := false
 	for id in campaign.included_game:
@@ -248,14 +254,34 @@ static func _build_files(plan: Plan) -> void:
 			desk = true
 	var kind_list := {
 		StudioSchema.KIND_LETTER: "books", StudioSchema.KIND_CHARACTER: "characters",
-		StudioSchema.KIND_CASE: "cases", StudioSchema.KIND_EVENT: "events",
+		StudioSchema.KIND_CASE: "cases", StudioSchema.KIND_EVENT: "events", StudioSchema.KIND_INTERLUDE: "interludes",
 	}
+	var ids := occurrence_ids(plan)
+	var chapters: Array = []
+	var occurrences: Array = []
 	for record in plan.workspace.records:
 		var d := plan.decision(record.id)
 		if d.status != "exported":
 			continue
+		match record.kind:
+			StudioSchema.KIND_CHAPTER:
+				chapters.append(_chapter(record, ids))
+				continue
+			StudioSchema.KIND_CONVERSATION:
+				var telephone := str(record.data.get("mode", "telephone")) == "telephone"
+				var folder := CALL_FOLDER if telephone else ENCOUNTER_FOLDER
+				var game_id := ("call_" if telephone else "encounter_") + _suffix(record.id)
+				var relative := "%s/%s.json" % [folder, game_id]
+				plan.files[relative] = _call(record, game_id, plan) if telephone else _encounter(record, game_id, plan)
+				lists[folder].append({"id": game_id, "path": plan.mount.path_join(relative)})
+				occurrences.append(_occurrence(record, ids, plan, game_id))
+				continue
+			StudioSchema.KIND_EVENT:
+				if StudioSchema.STORY_PRESENTATIONS.has(record.effective_presentation()):
+					occurrences.append(_occurrence(record, ids, plan))
+					continue
 		var relative := "%s/%s.json" % [KIND_FOLDER[record.kind], record.id]
-		plan.files[relative] = _content(record)
+		plan.files[relative] = _content(record, ids)
 		if kind_list.has(record.kind):
 			lists[kind_list[record.kind]].append({"id": record.id, "path": plan.mount.path_join(relative)})
 	var manifest := {"schema_version": 1, "id": _library_id(plan.workspace), "content_version": plan.workspace.content_version}
@@ -264,8 +290,179 @@ static func _build_files(plan: Plan) -> void:
 	if desk and not plan.catalog.desk_path.is_empty():
 		manifest["desk"] = {"id": plan.catalog.desk_id, "path": plan.catalog.desk_path}
 	manifest["events"] = lists["events"]
+	for key: String in ["calls", "encounters", "interludes"]:
+		if not (lists[key] as Array).is_empty():
+			manifest[key] = lists[key]
+	if not chapters.is_empty() or not occurrences.is_empty():
+		var slug := StudioIds.slug(plan.workspace.slug, "campaign")
+		if chapters.is_empty():
+			# The game's story needs a chapter; a workspace without chapters is one.
+			chapters.append({"id": "chapter_%s" % slug, "label": plan.workspace.title if not plan.workspace.title.is_empty() else "The campaign", "entrance": {}})
+		var story_id := "story_%s" % slug
+		var relative := "%s/%s.json" % [STORY_FOLDER, story_id]
+		plan.files[relative] = StudioFiles.normalize_numbers({
+			"schema_version": 1, "id": story_id, "label": plan.workspace.title if not plan.workspace.title.is_empty() else story_id,
+			"chapters": chapters, "occurrences": occurrences,
+			"provenance": {"kind": "fictional_in_world", "editorial_status": "story_studio_export"},
+		})
+		manifest["story"] = {"id": story_id, "path": plan.mount.path_join(relative)}
 	plan.files["library.json"] = manifest
 	_collect_assets(plan)
+
+
+## Studio ID -> the game's occurrence ID, for every exported record the game's story
+## presents (conversations, and events shown as a knock, the telephone, a sound or an
+## interlude). Conditions that wait for them (after_occurrence) are rewritten to match.
+static func occurrence_ids(plan: Plan) -> Dictionary:
+	var ids := {}
+	for record in plan.workspace.records:
+		var d := plan.decision(record.id)
+		if d == null or d.status != "exported":
+			continue
+		if record.kind == StudioSchema.KIND_CONVERSATION \
+				or (record.kind == StudioSchema.KIND_EVENT and StudioSchema.STORY_PRESENTATIONS.has(record.effective_presentation())):
+			ids[record.id] = "occurrence_" + _suffix(record.id)
+	return ids
+
+
+## The part of an ID after its kind prefix ("event_studio_x" -> "studio_x").
+static func _suffix(id: String) -> String:
+	var at := id.find("_")
+	return id.substr(at + 1) if at >= 0 and at < id.length() - 1 else id
+
+
+static func _condition(condition: Variant, ids: Dictionary) -> Dictionary:
+	var c: Dictionary = (condition as Dictionary).duplicate(true) if condition is Dictionary else {}
+	if c.get("after_occurrence") is Dictionary:
+		var after: Dictionary = c["after_occurrence"]
+		after["id"] = ids.get(str(after.get("id", "")), after.get("id", ""))
+	return c
+
+
+static func _chapter(record: StudioRecord, ids: Dictionary) -> Dictionary:
+	var out := {"id": record.id, "label": record.data.get("label", record.id), "entrance": _condition(record.data.get("entrance", {}), ids)}
+	if record.data.get("exit") is Dictionary:
+		out["exit"] = _condition(record.data["exit"], ids)
+	if record.data.get("on_enter") is Dictionary and not (record.data["on_enter"] as Dictionary).is_empty():
+		out["on_enter"] = record.data["on_enter"]
+	return out
+
+
+const CUES := {
+	"knock": "Someone knocks at the door.", "telephone": "The telephone is ringing.",
+	"sound": "A sound, somewhere in the building.", "interlude": "A moment to remember.",
+}
+
+
+## A story occurrence for an event presented in the office, or for a conversation
+## (`played` is its call or encounter).
+static func _occurrence(record: StudioRecord, ids: Dictionary, plan: Plan, played := "") -> Dictionary:
+	var out := {"id": ids[record.id]}
+	if not record.chapter.is_empty() and plan.decision(record.chapter) != null and plan.decision(record.chapter).status == "exported":
+		out["chapter"] = record.chapter
+	var presentation := {}
+	var text := {}
+	if record.kind == StudioSchema.KIND_CONVERSATION:
+		var telephone := str(record.data.get("mode", "telephone")) == "telephone"
+		out["condition"] = _condition(record.data.get("condition", {}), ids)
+		presentation = {"kind": "telephone" if telephone else "knock", "cue": CUES["telephone" if telephone else "knock"], "sound": true}
+		presentation["call" if telephone else "encounter"] = played
+		text = {"heading": record.display_name(), "body": str(record.data.get("missed_text", ""))}
+		if record.data.get("optional") is bool:
+			out["optional"] = record.data["optional"]
+	else:
+		var shown := record.effective_presentation()
+		out["condition"] = _condition(record.data.get("availability", {}), ids)
+		var notice := str(record.data.get("arrival_notice", ""))
+		presentation = {"kind": shown, "cue": notice if shown == "sound" and not notice.is_empty() else CUES[shown], "sound": shown != "interlude"}
+		if shown == "interlude":
+			presentation["interlude"] = record.interlude
+		text = {"heading": record.display_name(), "body": notice}
+		var effects: Variant = record.data.get("effects")
+		if effects is Dictionary and not (effects as Dictionary).is_empty():
+			out["effects"] = effects
+	out["presentation"] = presentation
+	out["text"] = text
+	return out
+
+
+## A conversation's lines as the game's call: narration as notes, the caller's lines
+## as the caller (revealed at their first line), anyone else's as the operator.
+static func _call(record: StudioRecord, call_id: String, plan: Plan) -> Dictionary:
+	var d := record.data
+	var person := str(d.get("character", ""))
+	var name := _person_name(plan, person)
+	var phase := str((d.get("condition", {}) as Dictionary).get("phase", "")) if d.get("condition") is Dictionary else ""
+	var beats: Array = []
+	var revealed := false
+	var lines: Array = d.get("beats", [])
+	for i in lines.size():
+		var line: Dictionary = lines[i]
+		var speaker := str(line.get("speaker", "")).strip_edges()
+		var beat := {"id": "beat_%d" % (i + 1), "text": str(line.get("text", ""))}
+		if speaker.is_empty():
+			beat["speaker"] = "note"
+		elif speaker == name or name.is_empty():
+			beat["speaker"] = "caller"
+			if not revealed:
+				beat["reveals_caller"] = true
+				revealed = true
+		else:
+			beat["speaker"] = "operator"
+			beat["speaker_label"] = speaker
+		beats.append(beat)
+	var out := {
+		"schema_version": 1, "id": call_id, "title": record.display_name(), "direction": "incoming",
+		"character_id": person, "initial_caller_known": false, "time_window": phase if phase in ["day", "night"] else "any",
+		"ring_summary": "The telephone is ringing.", "completion_outcome": "completed", "decline_outcome": "missed",
+		"recoverable_via_outgoing": false, "beats": beats,
+		"provenance": {"kind": "fictional_in_world", "editorial_status": "story_studio_export"},
+	}
+	var effects: Variant = d.get("effects")
+	if effects is Dictionary and not (effects as Dictionary).is_empty():
+		out["effects"] = effects
+	return StudioFiles.normalize_numbers(out)
+
+
+## A conversation's lines as the game's conversation at the door: narration as
+## narration, the visitor's lines as the person (named at their first line).
+static func _encounter(record: StudioRecord, encounter_id: String, plan: Plan) -> Dictionary:
+	var d := record.data
+	var person := str(d.get("character", ""))
+	var name := _person_name(plan, person)
+	var beats: Array = []
+	var named := false
+	var lines: Array = d.get("beats", [])
+	for i in lines.size():
+		var line: Dictionary = lines[i]
+		var speaker := str(line.get("speaker", "")).strip_edges()
+		var beat := {"id": "beat_%d" % (i + 1)}
+		if speaker.is_empty():
+			beat["speaker"] = "narration"
+		elif not named and (speaker == name or name.is_empty()):
+			beat["discloses_name"] = true
+			named = true
+		beat["text"] = str(line.get("text", ""))
+		if i == lines.size() - 1:
+			beat["end"] = "talked"
+		beats.append(beat)
+	var out := {
+		"schema_version": 1, "id": encounter_id, "title": record.display_name().substr(0, 80), "person": person,
+		"presentation": "door", "stranger_label": "Someone at the door", "beats": beats,
+		"provenance": {"kind": "fictional_in_world", "editorial_status": "story_studio_export"},
+	}
+	var effects: Variant = d.get("effects")
+	if effects is Dictionary and not (effects as Dictionary).is_empty():
+		out["effects"] = effects
+	return StudioFiles.normalize_numbers(out)
+
+
+static func _person_name(plan: Plan, person: String) -> String:
+	var record := plan.workspace.find(person)
+	if record != null:
+		return str(record.data.get("name", ""))
+	var item := plan.catalog.entry(person) if plan.catalog.has(person) else null
+	return str(item.label) if item != null else ""
 
 
 static func _library_id(workspace: StudioWorkspace) -> String:
@@ -275,7 +472,7 @@ static func _library_id(workspace: StudioWorkspace) -> String:
 
 ## The record as the game's loader reads it: schema_version and id first, then the
 ## accepted fields in the order the schema lists them, values exactly as authored.
-static func _content(record: StudioRecord) -> Dictionary:
+static func _content(record: StudioRecord, ids := {}) -> Dictionary:
 	var out := {"schema_version": 1, "id": record.id}
 	var order: PackedStringArray
 	match record.kind:
@@ -297,6 +494,8 @@ static func _content(record: StudioRecord) -> Dictionary:
 			data["storage"] = "correspondence"
 	if record.kind == StudioSchema.KIND_CASE and not data.has("delivery_method"):
 		data["delivery_method"] = "visitor"
+	if data.get("availability") is Dictionary:
+		data["availability"] = _condition(data["availability"], ids)
 	for key in order:
 		if data.has(key):
 			out[key] = data[key]
@@ -485,6 +684,6 @@ static func summary_text(plan: Plan) -> String:
 	for asset: Dictionary in plan.assets:
 		lines.append("- [%s] `%s`%s, used by %s" % ["x" if asset["exists"] else " ", asset["path"], "" if asset["exists"] else " (MISSING or not imported)", ", ".join(asset["used_by"])])
 	lines.append("")
-	lines.append("Interludes are exported to `%s` and checked by the game's InterludeLoader; the office has no interlude host yet, so they play only in the studio's preview and with the bridge's interlude viewer." % plan.interlude_res_folder)
+	lines.append("Interludes are exported to `%s`, listed in the manifest and checked by the game's InterludeLoader; an occurrence presented as an interlude plays one in the office. Chapters and presented occurrences are in `%s/`, calls in `%s/`, conversations at the door in `%s/`." % [plan.interlude_res_folder, STORY_FOLDER, CALL_FOLDER, ENCOUNTER_FOLDER])
 	lines.append("")
 	return "\n".join(lines)

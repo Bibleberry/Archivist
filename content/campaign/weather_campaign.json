@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "weather_campaign_rules",
+  "rules": [
+    {
+      "id": "weather_campaign_river_mist",
+      "weather": "mist",
+      "places": [
+        "loc_campaign_river_path"
+      ]
+    },
+    {
+      "id": "weather_campaign_second_night_rain",
+      "weather": "light_rain",
+      "availability": {
+        "chapter_reached": "chapter_campaign_two",
+        "phase": "night"
+      }
+    },
+    {
+      "id": "weather_campaign_third_chapter_wind",
+      "weather": "wind_rain",
+      "availability": {
+        "chapter_reached": "chapter_campaign_three"
+      },
+      "places": [
+        "loc_office"
+      ]
+    },
+    {
+      "id": "weather_campaign_overcast_mornings",
+      "weather": "overcast",
+      "availability": {
+        "min_day": 2,
+        "phase": "day"
+      }
+    }
+  ],
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  }
+}

@@ -159,6 +159,9 @@ func _state() -> Dictionary:
 		"events_applied": Array(session.progress.applied_events).map(func(id: StringName) -> String: return String(id)),
 		"flags": session.progress.story_flags.duplicate(),
 		"in_tray": _strings(session.stored_resources(BookData.STORAGE_CORRESPONDENCE)),
+		# Build 029: the game's story (chapters and the occurrence the office would present).
+		"chapter": String(session.story.current_chapter().id) if session.story != null and session.story.current_chapter() != null else "",
+		"next_occurrence": String(session.next_occurrence(false).id) if session.story != null and session.next_occurrence(false) != null else "",
 	}
 
 

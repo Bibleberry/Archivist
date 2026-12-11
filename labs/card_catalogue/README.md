@@ -1,5 +1,7 @@
 # Build 023 — The Card Catalogue (laboratory)
 
+> **Build 029:** the filing rules and catalogue model are integrated into the game (`engine/catalogue/`, **Catalogue** in the office, with **Find it**). The optional subject and alternative-title layer is not. The lab remains as a workbench. See the game's [docs/integration.md](../../docs/integration.md).
+
 A standalone Godot 4.7.2 project, typed GDScript, for the physical card catalogue that helps the player navigate the professor's growing reference library ([issue #60](https://github.com/Bibleberry/Archivist/issues/60)). It is not part of the game: no autoloads, no saves, no network. `labs/.gdignore` keeps the game project from importing or exporting anything here, so the game's startup, saves and export are unchanged.
 
 The catalogue is an in-world scholarly tool: it says what a work is and where it is kept. It is not a quest guide or evidence finder. It indexes only titles, alternative titles, authors and subject headings of resources the player can legitimately know of, never page text, evidence or answers, and never anything still in an unopened parcel or an unfound or locked drawer. Choosing a card shows the resource's fixture with it marked; fetching it to the desk is the ordinary room action there. The catalogue never reads, moves or opens anything.

@@ -230,7 +230,7 @@ func _test_demo(size: Vector2i) -> void:
 	await t.click_visible(demo.folder_button(TETRARCH))
 	await t._frames(3)
 	t._check(demo.view == FilingCabinetDemo.VIEW_DOSSIER and demo.dossier_text().contains("The Tetrarch of the North-East")
-		and demo.dossier_text().contains("Day 2"), "[%s] pressing a folder opens its dossier" % size)
+		and demo.dossier_text().contains("Tuesday"), "[%s] pressing a folder opens its dossier" % size)
 	var scroll := demo.dossier_scroll()
 	t._check(scroll.get_v_scroll_bar().max_value > scroll.size.y, "[%s] the long dossier scrolls" % size)
 

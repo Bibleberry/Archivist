@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "id": "story_campaign_demo",
+  "label": "Integrated demonstration campaign (synthetic)",
+  "provenance": {
+    "origin": "Build 029 synthetic demonstration. Neutral labels only: no storyline, antagonist or revelation.",
+    "rights": "Original to this repository."
+  },
+  "notes": "Chapter one ends when the Kells Crossing inquiry is resolved. Chapter two begins from the third day and ends once the honest-measure inquiry is resolved and a day has passed in it. Chapter three is open-ended. Inquiries do not wait for chapters: an inquiry received in one chapter stays open into the next.",
+  "chapters": [
+    {
+      "id": "chapter_campaign_one",
+      "label": "The first days",
+      "entrance": {},
+      "exit": {
+        "required_resolved_cases": [
+          "case_demo_kells_crossing"
+        ]
+      }
+    },
+    {
+      "id": "chapter_campaign_two",
+      "label": "The market and the river",
+      "entrance": {
+        "min_day": 3
+      },
+      "exit": {
+        "required_resolved_cases": [
+          "case_demo_honest_measure"
+        ],
+        "min_days_in_chapter": 1
+      },
+      "on_enter": {
+        "set_flags": {
+          "campaign_second_chapter": true
+        }
+      }
+    },
+    {
+      "id": "chapter_campaign_three",
+      "label": "Further afield",
+      "entrance": {}
+    }
+  ],
+  "occurrences": [
+    {
+      "id": "occurrence_campaign_carrow_rings",
+      "chapter": "chapter_campaign_one",
+      "condition": {
+        "required_open_cases": [
+          "case_demo_kells_crossing"
+        ]
+      },
+      "presentation": {
+        "kind": "telephone",
+        "cue": "The telephone is ringing.",
+        "sound": true,
+        "call": "call_demo_carrow_followup"
+      },
+      "text": {
+        "heading": "A call from the lake road",
+        "body": "Miss Carrow rings about a loose note in her school ledger."
+      }
+    },
+    {
+      "id": "occurrence_campaign_lamplighter",
+      "chapter": "chapter_campaign_one",
+      "condition": {
+        "min_day": 2,
+        "phase": "night"
+      },
+      "presentation": {
+        "kind": "knock",
+        "cue": "Someone knocks at the door.",
+        "sound": true,
+        "encounter": "encounter_demo_lamplighter_at_door"
+      },
+      "text": {
+        "heading": "A knock in the evening",
+        "body": "The lamplighter, passing, sees a light under the door."
+      }
+    },
+    {
+      "id": "occurrence_campaign_second_letter",
+      "chapter": "chapter_campaign_two",
+      "condition": {},
+      "sequence": 1,
+      "presentation": {
+        "kind": "correspondence",
+        "cue": "A letter is in the drop box.",
+        "delivery": {
+          "id": "delivery_campaign_chapter_two_letter",
+          "kind": "letter",
+          "label": "A letter in the professor's hand",
+          "contents": [
+            "book_campaign_chapter_two_letter"
+          ]
+        }
+      },
+      "text": {
+        "heading": "A letter from the professor",
+        "body": "A short letter about the office."
+      }
+    },
+    {
+      "id": "occurrence_campaign_evening_road",
+      "chapter": "chapter_campaign_two",
+      "condition": {
+        "phase": "night"
+      },
+      "sequence": 2,
+      "presentation": {
+        "kind": "interlude",
+        "cue": "Evening comes on.",
+        "interlude": "interlude_demo_evening_road"
+      },
+      "text": {
+        "heading": "The evening road",
+        "body": "An illustrated interlude."
+      }
+    },
+    {
+      "id": "occurrence_campaign_night_station",
+      "chapter": "chapter_campaign_two",
+      "condition": {
+        "phase": "night",
+        "after_occurrence": {
+          "id": "occurrence_campaign_evening_road",
+          "days": 1
+        }
+      },
+      "presentation": {
+        "kind": "telephone",
+        "cue": "The telephone rings late.",
+        "sound": true,
+        "call": "call_demo_night_station"
+      },
+      "text": {
+        "heading": "A late call",
+        "body": "The goods shed telephones after dark."
+      }
+    },
+    {
+      "id": "occurrence_campaign_night_sound",
+      "condition": {
+        "phase": "night",
+        "chapter_reached": "chapter_campaign_three"
+      },
+      "optional": true,
+      "lifecycle": "ambient",
+      "presentation": {
+        "kind": "sound",
+        "cue": "A latch clicks somewhere in the building.",
+        "sound": true,
+        "audio": "cue_sfx_door_latch"
+      },
+      "text": {
+        "heading": "A sound in the night",
+        "body": "A neutral, unexplained sound. Nothing comes of it."
+      }
+    }
+  ]
+}

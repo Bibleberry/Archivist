@@ -48,15 +48,16 @@ func _ready() -> void:
 
 func set_day(new_day: int, night := false) -> void:
 	day = new_day
-	text = "Day %d" % day
+	# Build 029 (#81): the weekday, never an accumulating day number.
+	text = CalendarText.weekday(day)
 	if _caption:
 		_caption.text = "Begin the next day" if night else "Close for the evening"
 	if night:
-		accessibility_name = "Calendar: Day %d, evening. Press to begin Day %d when you are ready." % [day, day + 1]
-		tooltip_text = "Day %d, evening. Press to begin Day %d when you are ready." % [day, day + 1]
+		accessibility_name = "Calendar: %s. Press to begin %s when you are ready." % [CalendarText.moment(day, true), CalendarText.next_day(day)]
+		tooltip_text = "%s. Press to begin %s when you are ready." % [CalendarText.moment(day, true), CalendarText.next_day(day)]
 	else:
-		accessibility_name = "Calendar: Day %d. Press to close the office for the evening." % day
-		tooltip_text = "Day %d. Press to close the office for the evening." % day
+		accessibility_name = "Calendar: %s. Press to close the office for the evening." % CalendarText.weekday(day)
+		tooltip_text = "%s. Press to close the office for the evening." % CalendarText.weekday(day)
 	queue_redraw()
 
 

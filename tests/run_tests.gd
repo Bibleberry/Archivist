@@ -24,6 +24,18 @@ const BIBLE := &"book_asv_1901"
 const MARKS := &"book_demo_valley_marks"
 const MAP_ID := &"map_demo_valley"
 const BASE_SIZE := Vector2i(1152, 648)
+## Every suite, in the order the full run takes them; `--only=` names them.
+var SUITES := [
+	["campaign", CampaignTests], ["campaign_office", CampaignOfficeTests], ["investigation", InvestigationTests], ["archive", ArchiveTests], ["office", WorkingOfficeTests],
+	["encounter", HumanEncounterTests], ["scripture", ScriptureTests], ["visual", VisualObjectTests],
+	["completed", CompletedWorkTests], ["comparison", ComparisonTests], ["drawers", DeskDrawerTests],
+	["room", RoomTests], ["telephone", TelephoneTests], ["working", WorkingDesktopTests],
+	["desk_comparison", DeskComparisonTests], ["story", StoryTests], ["archive014", WorkingArchiveTests],
+	["travel", TravelTests], ["day_night", DayNightTests], ["preferences", PreferencesTests],
+	["title", TitleTests], ["town_map", TownMapTests], ["interludes", InterludeTests],
+	["town", TownEncounterTests], ["filing_cabinet", FilingCabinetTests], ["journal", JournalTests],
+	["audio", AudioTests],
+]
 ## Isolated persistence location for tests; removed at the end of the run.
 const TEST_SAVE_ROOT := "user://test_runs"
 
@@ -56,82 +68,36 @@ func _run() -> void:
 	# window coordinates and canvas coordinates coincide.
 	await process_frame
 	root.size = BASE_SIZE
-	# `-- --only=travel` runs one suite (while working on it); the full run is the check.
-	if OS.get_cmdline_user_args().has("--only=travel"):
-		var only := TravelTests.new(self)
-		await only.run()
-		_finish()
-		return
-	_test_demo_book_loads()
-	_test_missing_and_malformed_files()
-	_test_schema_violations_are_all_reported()
-	_test_pages_ordered_by_page_number()
-	_test_touch_emulation_setting()
-	_test_library_loads()
-	_test_library_diagnostics()
-	_test_map_validation()
-	_test_workspace_state()
-	_test_fit_rect()
-	await _test_office_interactions()
-	await _test_resize_keeps_book_reachable()
-	await _test_missing_content_diagnostic()
-	await _test_shelf_and_multiple_books()
-	await _test_independent_positions_and_switching()
-	await _test_map_view()
-	await _test_map_pins_follow_resize()
-	await _test_broken_library_in_office()
-	# Held in a variable: a temporary RefCounted would be freed at its first await.
-	var investigation := InvestigationTests.new(self)
-	await investigation.run()
-	var archive := ArchiveTests.new(self)
-	await archive.run()
-	var office := WorkingOfficeTests.new(self)
-	await office.run()
-	var encounter := HumanEncounterTests.new(self)
-	await encounter.run()
-	var scripture := ScriptureTests.new(self)
-	await scripture.run()
-	var visual := VisualObjectTests.new(self)
-	await visual.run()
-	var completed := CompletedWorkTests.new(self)
-	await completed.run()
-	var comparison := ComparisonTests.new(self)
-	await comparison.run()
-	var drawers := DeskDrawerTests.new(self)
-	await drawers.run()
-	var room := RoomTests.new(self)
-	await room.run()
-	var telephone := TelephoneTests.new(self)
-	await telephone.run()
-	var working := WorkingDesktopTests.new(self)
-	await working.run()
-	var desk_comparison := DeskComparisonTests.new(self)
-	await desk_comparison.run()
-	var story := StoryTests.new(self)
-	await story.run()
-	var archive014 := WorkingArchiveTests.new(self)
-	await archive014.run()
-	var travel := TravelTests.new(self)
-	await travel.run()
-	var day_night := DayNightTests.new(self)
-	await day_night.run()
-	var preferences := PreferencesTests.new(self)
-	await preferences.run()
-	var title := TitleTests.new(self)
-	await title.run()
-	var town_map := TownMapTests.new(self)
-	await town_map.run()
-	var interludes := InterludeTests.new(self)
-	await interludes.run()
-	var town := TownEncounterTests.new(self)
-	await town.run()
-	var filing_cabinet := FilingCabinetTests.new(self)
-	await filing_cabinet.run()
-	var journal := JournalTests.new(self)
-	await journal.run()
-	var audio := AudioTests.new(self)
-	await audio.run()
-
+	# `-- --only=<suite>[,<suite>…]` runs some suites (while working on them, e.g.
+	# `--only=travel` or `--only=core,integration`); the full run is the check.
+	var only := PackedStringArray()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			only = arg.substr(7).split(",", false)
+	if only.is_empty() or only.has("core"):
+		_test_demo_book_loads()
+		_test_missing_and_malformed_files()
+		_test_schema_violations_are_all_reported()
+		_test_pages_ordered_by_page_number()
+		_test_touch_emulation_setting()
+		_test_library_loads()
+		_test_library_diagnostics()
+		_test_map_validation()
+		_test_workspace_state()
+		_test_fit_rect()
+		await _test_office_interactions()
+		await _test_resize_keeps_book_reachable()
+		await _test_missing_content_diagnostic()
+		await _test_shelf_and_multiple_books()
+		await _test_independent_positions_and_switching()
+		await _test_map_view()
+		await _test_map_pins_follow_resize()
+		await _test_broken_library_in_office()
+	for suite: Array in SUITES:
+		if only.is_empty() or only.has(suite[0]):
+			# Held in a variable: a temporary RefCounted would be freed at its first await.
+			var tests: RefCounted = (suite[1] as GDScript).new(self)
+			await tests.run()
 	_finish()
 
 
@@ -955,6 +921,7 @@ func go_to(office: HistorianOffice, fixture: Control) -> void:
 ## the places visited, features seen, discoveries and the player's location, and with the
 ## content version the older save recorded (the demo content gained the travel notes).
 func before_travel(encoded: Dictionary, content_version: String) -> void:
+	before_world(encoded)
 	for key in ["visited_locations", "seen_features", "discoveries"]:
 		encoded["progress"].erase(key)
 	encoded["workspace"].erase("location")
@@ -1080,6 +1047,20 @@ func fetch_post(office: HistorianOffice) -> void:
 ## An encoded save less what Build 014 added (save version 12): parcels opened, things
 ## taken out of the drop box, and what each desk entry rests on (checked to rest on
 ## nothing). For comparing an older save, re-encoded, with the original. Returns a copy.
+## Removes what version 14 (Build 029) added to an encoded save, after checking that it
+## is exactly what migrate_v13 adds to a save that had none of it: so an older save,
+## migrated and written again, can be compared with its original.
+func before_world(encoded: Dictionary) -> void:
+	var progress: Dictionary = encoded["progress"]
+	var added := SaveCodec.migrate_v13({"save_version": 13, "progress": {"applied_events": []}}, LibraryLoader.Result.new())
+	for key in ["story", "opened_post", "correspondence", "calls", "encounters", "interludes", "town", "archive_records", "heard_information"]:
+		if progress.has(key) and JSON.stringify(progress[key]) != JSON.stringify(added["progress"][key]):
+			_check(false, "nothing of the one world is invented for an older save (%s: %s)" % [key, JSON.stringify(progress[key])])
+		progress.erase(key)
+	progress.erase("delivered_packages")
+	encoded.erase("journal")
+
+
 func without_build014(encoded: Dictionary) -> Dictionary:
 	var data: Dictionary = encoded.duplicate(true)
 	if data.get("progress") is Dictionary:

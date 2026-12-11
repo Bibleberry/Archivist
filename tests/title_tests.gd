@@ -40,8 +40,10 @@ func _folder(name: String) -> String:
 	return path
 
 
+## Slots are read as the title reads them: against the game's library (Build 029: the
+## integrated campaign, which continues the classic library's saves).
 func _validate() -> Callable:
-	return SaveCodec.decode.bind(LibraryLoader.load_file(t.LIBRARY))
+	return SaveCodec.decode.bind(LibraryLoader.load_file(ArchivistApp.game_library_path))
 
 
 func _snapshot(folder: String) -> Dictionary:
@@ -196,7 +198,7 @@ func _test_acceptance_path() -> void:
 	var slot1 := SlotCatalog.new(folder, _validate()).describe(1)
 	t._check(slot1.state == SlotCatalog.State.READY and slot1.phase == ProgressState.PHASE_NIGHT, "the action was saved")
 	t._check(app.title.continue_button.visible and app.title.continue_detail.text.contains("First")
-		and app.title.continue_detail.text.contains("Day 1, evening"), "Continue names the slot and its day")
+		and app.title.continue_detail.text.contains("Monday, evening"), "Continue names the slot and its day")
 
 	# Continue resumes it.
 	await t.click_visible(app.title.continue_button)
@@ -225,7 +227,7 @@ func _test_acceptance_path() -> void:
 	# Switch to slot 1 via Load game.
 	await t.click_visible(app.title.load_button)
 	await t._frames(2)
-	t._check(app.title.row_detail(1).contains("Day 1, evening") and app.title.row_detail(2).contains("Day 2, daytime"),
+	t._check(app.title.row_detail(1).contains("Monday, evening") and app.title.row_detail(2).contains("Tuesday, daytime"),
 		"the slot list shows each slot's own progress")
 	t._check(app.title.row_for(3) != null and app.title.row_action(3).disabled, "an empty slot cannot be opened")
 	await t.click_visible(app.title.row_action(1))

@@ -7,6 +7,8 @@ extends OfficeSheet
 ## listed at all, so the list never hints at what is to come. Closing it stays put.
 
 signal travel_requested(location_id: StringName)
+## Build 029: the town plan (finding places heard of; going to places on the plan).
+signal plan_requested
 
 var _go_buttons: Dictionary[StringName, Button] = {}
 
@@ -18,6 +20,12 @@ func show_destinations(session: GameSession) -> void:
 	close_button().text = "Stay here" if session.is_away() else "Stay in the office"
 	_go_buttons.clear()
 	var first: Control = null
+	if session.content.town != null and session.progress.town != null:
+		var plan := _button(body, "Open the town plan", "Open the town plan: find places you have heard of", 260.0)
+		plan.name = "TownPlan"
+		plan.pressed.connect(plan_requested.emit)
+		_go_buttons[&"plan"] = plan
+		first = plan
 	var destinations := session.travel_destinations()
 	if destinations.is_empty():
 		_label(body, "There is nowhere else to go just now.", 22, MUTED_INK)
@@ -53,4 +61,9 @@ func go_button(location_id: StringName) -> Button:
 func listed() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	ids.assign(_go_buttons.keys())
+	ids.erase(&"plan")
 	return ids
+
+
+func plan_button() -> Button:
+	return _go_buttons.get(&"plan") if is_open() else null

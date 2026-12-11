@@ -15,6 +15,34 @@ var current_chapter: StringName = &""
 var reached_chapters: Dictionary[StringName, int] = {}
 ## Occurrence ID -> the day it was (last) acknowledged.
 var acknowledged: Dictionary[StringName, int] = {}
+## Where the player is (Build 029: `loc_office` is the office), or Availability.
+## UNKNOWN_PLACE when the caller does not know.
+var place: StringName = &"?"
+
+
+## The facts of a session's durable progress: its day, phase, inquiries, flags and
+## the story's chapters and acknowledged occurrences (ProgressState.story).
+static func from_progress(progress: ProgressState, at_place: StringName = &"?") -> StoryFacts:
+	var f := StoryFacts.new()
+	f.day = progress.day
+	f.phase = progress.phase
+	f.received_cases = progress.received_cases.duplicate()
+	f.resolved_cases = progress.resolved_cases.duplicate()
+	f.flags = progress.story_flags.duplicate()
+	f.place = at_place
+	f.add_story(progress.story)
+	return f
+
+
+func add_story(state: StoryState) -> void:
+	if state == null:
+		return
+	current_chapter = state.current_chapter
+	reached_chapters = state.reached_chapters.duplicate()
+	for id in state.records:
+		var r: StoryState.Record = state.records[id]
+		if r.acknowledged_day > 0:
+			acknowledged[id] = r.acknowledged_day
 
 
 func days_in_current_chapter() -> int:

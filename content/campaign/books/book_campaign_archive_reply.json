@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "book_campaign_archive_reply",
+  "type": "letter",
+  "title": "A Reply from the County Archive",
+  "author": "The County Archive (placeholder correspondence)",
+  "year_published": null,
+  "provenance": {
+    "kind": "fictional_in_world",
+    "editorial_status": "synthetic_demo",
+    "notes": "Build 029 integrated demonstration campaign. Invented, neutral placeholder content; it decides nothing about the real story, people, places or art."
+  },
+  "storage": "correspondence",
+  "cover_artwork": null,
+  "unlocked_by_default": false,
+  "tags": [
+    "campaign",
+    "correspondence",
+    "placeholder"
+  ],
+  "pages": [
+    {
+      "id": "page_campaign_archive_reply_1",
+      "page_number": 1,
+      "heading": "Your enquiry",
+      "body": "Dear Sir or Madam,\n\nWe acknowledge your letter of enquiry. The surveyor's notebooks you mention are held here and may be consulted in person in the search room of the record office in town, where a duplicate set is kept.\n\nWe remain, yours faithfully,\nThe Clerk to the Archive\n\n(An invented reply for the demonstration campaign.)",
+      "illustration": null,
+      "linked_scripture": []
+    }
+  ]
+}

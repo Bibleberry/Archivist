@@ -186,12 +186,16 @@ func _test_validator_sample() -> void:
 	var report := StudioValidator.run(_load(SAMPLE), catalog)
 	check(report.count("error") == 0, "the sample has no errors (%s)" % _messages(report, "error"))
 	check(report.count("warning") == 0, "the sample has no warnings (%s)" % _messages(report, "warning"))
-	for id in ["chapter_studio_first_days", "chapter_studio_later_days", "event_studio_harbour_recollection",
-			"event_studio_reminder", "occurrence_studio_reed_call", "occurrence_studio_quay_meeting"]:
-		check(report.has_code("pending_capability", id), "%s is reported as a pending capability" % id)
+	# Build 029: chapters, presented occurrences and calls are the game's now; what it
+	# cannot run as authored stays pending: a conversation at a place, a delay counted
+	# from a plain post.
+	for id in ["event_studio_reminder", "occurrence_studio_quay_meeting"]:
+		check(report.has_code("pending_capability", id), "%s is reported as pending" % id)
+	for id in ["chapter_studio_first_days", "chapter_studio_later_days", "event_studio_harbour_recollection", "occurrence_studio_reed_call"]:
+		check(not report.has_code("pending_capability", id), "%s is no longer pending: the game runs it" % id)
 	for d in report.diagnostics:
 		if d.severity == "pending":
-			check(d.message.contains("Build") or d.message.contains("build"), "a pending diagnostic names the build that owns it: %s" % d.message)
+			check(d.message.contains("game"), "a pending diagnostic says what the game cannot do: %s" % d.message)
 	var included := report.campaign.included_game
 	check(included.has("book_demo_valley_survey_notebook") and included.has("map_demo_valley") and included.has("book_asv_1901"),
 		"linked game resources come in by reference (notebook, map, Bible)")
@@ -274,18 +278,42 @@ func _test_export_plan() -> void:
 	for id in ["event_studio_almanac_post", "event_studio_ferryman_note", "event_studio_ledger_post", "event_studio_thanks",
 			"case_studio_late_crate", "case_studio_second_question", "char_studio_ada_fenwick", "char_studio_tobias_reed",
 			"book_studio_almanac_slip", "book_studio_ferryman_note", "book_studio_harbour_ledger", "book_studio_thank_you_card",
-			"interlude_studio_harbour_recollection"]:
+			"interlude_studio_harbour_recollection", "chapter_studio_first_days", "chapter_studio_later_days",
+			"event_studio_harbour_recollection", "occurrence_studio_reed_call"]:
 		check(exported.has(id), "%s is exported" % id)
-	for id in ["chapter_studio_first_days", "event_studio_harbour_recollection", "event_studio_reminder", "occurrence_studio_reed_call"]:
+	for id in ["event_studio_reminder", "occurrence_studio_quay_meeting"]:
 		var d := plan.decision(id)
 		check(d != null and d.status == "pending" and not d.reasons.is_empty(), "%s is held back as pending, with its reason" % id)
+	var story: Dictionary = plan.files.get("story/story_miniature.json", {})
+	var occurrence_of := {}
+	for o: Dictionary in story.get("occurrences", []):
+		occurrence_of[o["id"]] = o
+	check((story.get("chapters", []) as Array).map(func(c: Dictionary) -> String: return c["id"]) == ["chapter_studio_first_days", "chapter_studio_later_days"],
+		"the chapters are exported as the game's story chapters, in order")
+	var recollection: Dictionary = occurrence_of.get("occurrence_studio_harbour_recollection", {})
+	check(recollection.get("presentation", {}).get("kind") == "interlude" and recollection["presentation"].get("interlude") == "interlude_studio_harbour_recollection"
+		and recollection.get("chapter") == "chapter_studio_later_days" and recollection.get("condition") == {"min_day": 3, "phase": "night"},
+		"an event presented as an interlude becomes a story occurrence that plays it, in its chapter, with its condition")
+	var call: Dictionary = occurrence_of.get("occurrence_studio_reed_call", {})
+	check(call.get("presentation", {}).get("kind") == "telephone" and call["presentation"].get("call") == "call_studio_reed_call"
+		and plan.files.has("calls/call_studio_reed_call.json")
+		and (plan.files["calls/call_studio_reed_call.json"]["beats"] as Array).size() == 2
+		and call.get("condition", {}).get("required_open_cases") == ["case_studio_late_crate"],
+		"a telephone conversation becomes a call, rung by a telephone occurrence while its inquiry is open")
+	check(not occurrence_of.has("occurrence_studio_quay_meeting") and not plan.files.has("encounters/encounter_studio_quay_meeting.json"),
+		"the conversation at a place is not exported")
 	var all_text := ""
 	for path: String in plan.files:
 		all_text += StudioFiles.to_json(plan.files[path])
 	for key in StudioSchema.PROVISIONAL_CONDITION_KEYS:
 		check(not all_text.contains("\"%s\"" % key), "no provisional field (%s) reaches the exported files" % key)
-	for key in ["\"presentation\":", "\"chapter\":", "\"interlude\":", "\"kind\": \"event\""]:
-		check(not all_text.contains(key), "studio-only field %s is not exported" % key)
+	var event_text := ""
+	for path: String in plan.files:
+		if path.begins_with("events/"):
+			event_text += StudioFiles.to_json(plan.files[path])
+	for key in ["\"presentation\":", "\"chapter\":", "\"interlude\":"]:
+		check(not event_text.contains(key), "studio-only field %s is not written into a game event" % key)
+	check(not all_text.contains("\"kind\": \"event\""), "no studio record kind reaches the game's files")
 	var library: Dictionary = plan.files["library.json"]
 	check(library["id"] == "library_studio_miniature" and library["books"][0]["path"] == "res://content/books/book_demo_valley_survey_notebook.json",
 		"the manifest links the game's own files instead of copying them")
@@ -328,8 +356,9 @@ func _test_export_safety() -> void:
 		"installing a staged export copies it, .gdignore included, into the game's playtest folder")
 	check(not StudioExporter.install(staging, game_root, "res://content/test_install").is_empty(), "installing anywhere but studio_playtest/ is refused")
 	var summary := _text(staging.path_join("EXPORT_REPORT.md"))
-	check(summary.contains("Pending") and summary.contains("occurrence_studio_reed_call") and summary.contains("Build 019"),
-		"the checklist reports pending content that could not be exported, with its owner")
+	check(summary.contains("Pending") and summary.contains("occurrence_studio_quay_meeting") and summary.contains("atlas")
+		and summary.contains("event_studio_reminder"),
+		"the checklist reports what could not be exported, and why the game cannot run it")
 
 
 func _without(ws: StudioWorkspace, id: String) -> StudioWorkspace:
@@ -359,7 +388,9 @@ func _test_game_accepts_export() -> void:
 		"InterludeLoader accepts the exported interlude")
 	var counts: Dictionary = report.get("counts", {})
 	check(counts.get("cases") == 2 and counts.get("events") == 4 and counts.get("characters") == 2 and counts.get("books") == 6,
-		"the game loads 2 inquiries, 4 occurrences, 2 characters and 6 books (found %s)" % [counts])
+		"the game loads 2 inquiries, 4 events, 2 characters and 6 books (found %s)" % [counts])
+	check(counts.get("chapters") == 2 and counts.get("occurrences") == 2 and counts.get("calls") == 1 and counts.get("interludes") == 1,
+		"the game loads the story (2 chapters, 2 presented occurrences), the call and the interlude from the manifest (found %s)" % [counts])
 	check((report.get("start", {}) as Dictionary).get("expected") == ["case_studio_late_crate"], "on day 1 the game expects the first visitor")
 	var accepted: Dictionary = report.get("accepted", {})
 	var mirror := {
@@ -413,14 +444,30 @@ func _test_scenario_save() -> void:
 		"the game's open and resolved inquiries match the preview")
 	var exported_happened: Array = []
 	for id: String in predicted.happened:
-		if id.begins_with("event_") and ws.find(id) and StudioExporter.make_plan(ws, catalog).decision(id).status == "exported":
+		# Story occurrences are presented by the office (not applied at a checkpoint), so
+		# the rules-only path compares the game events.
+		if id.begins_with("event_") and ws.find(id) and StudioExporter.make_plan(ws, catalog).decision(id).status == "exported" \
+				and not StudioSchema.STORY_PRESENTATIONS.has(ws.find(id).effective_presentation()):
 			exported_happened.append(id)
 	exported_happened.sort()
 	var applied: Array = final.get("events_applied", [])
 	applied.sort()
 	check(applied == exported_happened, "the game applied exactly the occurrences the preview predicts for the exported subset (game %s, preview %s)" % [applied, exported_happened])
+	check(final.get("chapter") == "chapter_studio_later_days", "the game's story is in the second chapter on day 4, as authored (found %s)" % final.get("chapter"))
 	var save_file: String = report.get("save_file", "")
 	check(save_file.get_file() == "studio_test_day4.json" and FileAccess.file_exists(save_file), "the save is the studio's own file in the game's user folder")
+	var ringing: Variant = explorer.find_path(func(s: StudioExplorer.State) -> bool:
+		return s.day == 2 and s.phase == "day" and s.received.has("case_studio_late_crate") and not s.resolved.has("case_studio_late_crate"))
+	if ringing != null:
+		var ring_moves: Array = []
+		for step: StudioExplorer.Move in ringing["moves"]:
+			ring_moves.append(step.to_dict())
+		_cleanup_saves.append("test_day2")
+		var at_two := bridge.play_scenario(library, ring_moves, "test_day2")
+		check(at_two.get("ok", false) and (at_two.get("state", {}) as Dictionary).get("next_occurrence") == "occurrence_studio_reed_call",
+			"on day 2, with the inquiry open, the game would ring the exported call (next: %s)" % (at_two.get("state", {}) as Dictionary).get("next_occurrence"))
+	else:
+		check(false, "no path to day 2 with the inquiry open")
 	var bad := bridge.run("play_scenario", ["--library=" + library, "--plan=/nonexistent", "--save=user://save_slot_1.json"])
 	check(not bad.get("ok", true) and str(bad.get("errors", [])).contains("studio_"), "the bridge refuses to write the player's save slot")
 	var provisional := bridge.play_scenario(library, [{"do": "action", "target": "visit:loc_demo_lake_harbour"}], "test_refused")

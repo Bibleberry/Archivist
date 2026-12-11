@@ -80,6 +80,35 @@ var visited_locations: Array[StringName] = []
 var seen_features: Dictionary[StringName, bool] = {}
 ## Discoveries written down, in order. Each applied its effects once, when made.
 var discoveries: Array[StringName] = []
+## Build 029: the story's durable facts (chapters entered, occurrence records). Part of
+## progress so the one availability predicate can read chapters, and so it is saved
+## with everything else.
+var story := StoryState.new()
+## Build 029: every package that has arrived in the drop box (events', replies' and
+## story letters'), in the order they arrived. One lifecycle for all the post.
+var delivered_packages: Array[StringName] = []
+## Packages whose opening has been applied (a reply's or a story letter's effects, an
+## occurrence acknowledged), once each.
+var opened_post: Array[StringName] = []
+## The letters and telegrams the player has written (CorrespondenceState).
+var correspondence := CorrespondenceState.new()
+## Telephone: call ID -> the outcome it ended with (completed calls); calls missed and
+## not yet returned; calls whose effects have applied.
+var calls_completed: Dictionary[StringName, StringName] = {}
+var calls_missed: Array[StringName] = []
+## Conversations (EncounterState) and interludes (InterludeState), built by GameSession
+## with the library's content when null.
+var encounters: EncounterState
+var interludes: InterludeState
+## What the player knows of the town plan (TownKnowledge), or null without a plan.
+var town: TownKnowledge
+## Archival snapshots taken at resolution: case ID -> CaseArchive.ArchiveRecord.
+var archive_records: Dictionary[StringName, CaseArchive.ArchiveRecord] = {}
+## What people have told the player in conversation (EncounterState.take_information
+## entries, each with its source and the day), in the order heard.
+var heard_information: Array[Dictionary] = []
+## The player's own journal (JournalState).
+var journal := JournalState.new()
 
 ## Daytime: visitors are received, the telephone and the door are answered.
 const PHASE_DAY := &"day"

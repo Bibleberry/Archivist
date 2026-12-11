@@ -171,11 +171,12 @@ func decline_call() -> bool:
 
 
 ## Starts an authored outgoing call. Refuses if a call is already active/ringing.
-func start_outgoing_call(call_id: StringName) -> bool:
+## `returning` (Build 029): ring back a missed incoming call; its own beats play.
+func start_outgoing_call(call_id: StringName, returning := false) -> bool:
 	if state == STATE_ACTIVE or state == STATE_RINGING:
 		return false
 	var call: TelephoneCallData = calls.get(call_id)
-	if call == null or call.direction != TelephoneCallData.DIRECTION_OUTGOING:
+	if call == null or (call.direction != TelephoneCallData.DIRECTION_OUTGOING and not returning):
 		return false
 	if not call.accepts_time_of_day(time_of_day):
 		return false

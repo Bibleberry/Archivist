@@ -260,6 +260,17 @@ var _telephone_demo_bar: PanelContainer
 var _telephone_demo_status: Label
 var _telephone_demo_save_path := "user://telephone_demo_state.json"
 
+## Build 029 — one world: the story's moments, conversations, interludes, the writing
+## case, the journal, the filing cabinet and the town plan. Present only when the
+## library carries the integrated systems (the ordinary campaign); the classic demo
+## library keeps the office exactly as before.
+var world: WorldPresenter
+var writing_case_view: WritingCaseView
+var archive_view: ArchiveView
+var town_plan_sheet: TownPlanSheet
+var journal_panel: JournalPanel
+var world_buttons: VBoxContainer
+
 @onready var workspace: DeskWorkspace = %Workspace
 @onready var board: WorkingBoard = %WorkingBoard
 @onready var desk_surface: DeskSurface = %DeskSurface
@@ -518,6 +529,7 @@ func _ready() -> void:
 		_office_objects.add_child(go_out_button)
 	_populate(_library)
 	_load_telephone_calls()
+	_setup_world()
 	_render_room()
 	_show_facing(session.workspace.facing)
 	_set_office_interactive(true)
@@ -531,6 +543,8 @@ func _ready() -> void:
 		_run_pending_notice()
 	elif clean_start:
 		_restore_open_view()
+	if world != null:
+		world.resume()
 
 
 # --- Preferences (Build 022) -------------------------------------------------------
@@ -646,7 +660,15 @@ func is_modal_open() -> bool:
 		or doorway_view.is_open() or (telephone_call_view != null and telephone_call_view.is_open()) \
 		or is_transitioning() or _diagnostics.visible or _save_notice.visible \
 		or (options_screen != null and options_screen.is_open()) \
-		or (location_view != null and location_view.is_open()) or (travel_sheet != null and travel_sheet.is_open())
+		or (location_view != null and location_view.is_open()) or (travel_sheet != null and travel_sheet.is_open()) \
+		or is_world_view_open()
+
+
+## Build 029: a world view is over the office (conversation, interlude, writing case,
+## filing cabinet, town plan or journal).
+func is_world_view_open() -> bool:
+	return world != null and (world.is_presenting() or writing_case_view.is_open() or archive_view.is_open()
+		or town_plan_sheet.is_open() or journal_panel.visible)
 
 
 ## A fade between the doorway, the seated visitor and the empty chair is under way.
@@ -2820,8 +2842,10 @@ func _on_evening_requested(from_day: int) -> void:
 			lines.append(event.arrival_notice)
 		items.append_array(event.effects.unlock_items)
 	lines.append_array(_where_arrivals(items))
-	lines.append("Nobody will knock tonight. Read, compare and prepare for as long as you like; the calendar begins Day %d when you are ready." % (session.progress.day + 1))
-	calendar_view.show_result(session.progress.day, lines, "Day %d, evening" % session.progress.day)
+	# Build 029: with an authored world, the evening may bring a knock or a call.
+	lines.append(("" if is_world_library() else "Nobody will knock tonight. ")
+		+ "Read, compare and prepare for as long as you like; the calendar turns to %s when you are ready." % CalendarText.next_day(session.progress.day))
+	calendar_view.show_result(session.progress.day, lines, CalendarText.moment(session.progress.day, true))
 
 
 ## The player confirmed ending the night of `from_day` (or, from daytime, the day). A
@@ -3038,6 +3062,10 @@ func _setup_telephone_prototype() -> void:
 func _load_telephone_calls() -> void:
 	if telephone_host == null:
 		return
+	if _library != null and not _library.calls.is_empty():
+		# Build 029: the library's own calls (the session decides when they ring).
+		telephone_host.calls = _library.calls_by_id()
+		return
 	var lib := _library if (_library != null and not _library.characters.is_empty()) else null
 	var errs := telephone_host.load_catalog("res://content/calls", lib)
 	for err in errs:
@@ -3088,7 +3116,9 @@ func start_outgoing_telephone_call(call_id: StringName) -> bool:
 	if telephone_host == null or _is_telephone_blocked():
 		return false
 	_capture_and_suspend_for_call()
-	if not telephone_host.start_outgoing_call(call_id):
+	var call := telephone_host.calls.get(call_id) as TelephoneCallData
+	var returning := world != null and call != null and call.direction == TelephoneCallData.DIRECTION_INCOMING
+	if not telephone_host.start_outgoing_call(call_id, returning):
 		_restore_call_return_context()
 		return false
 	if not telephone_host.audio_muted and _click_player.is_inside_tree():
@@ -3140,6 +3170,8 @@ func _on_telephone_hang_up() -> void:
 		return
 	if telephone_host.state == TelephoneHost.STATE_ACTIVE:
 		# Hanging up early ends/misses cleanly without applying unreached outcomes.
+		if world != null:
+			world.on_call_missed(telephone_host.active_call_id)
 		telephone_host.state = TelephoneHost.STATE_ENDED
 	telephone_host.dismiss_ended_or_missed()
 	if not telephone_host.audio_muted and _click_player.is_inside_tree():
@@ -3317,3 +3349,177 @@ func _update_telephone_demo_status(msg: String) -> void:
 		_telephone_demo_status.text = msg
 	elif _telephone_demo_status.text.is_empty():
 		_telephone_demo_status.text = "State: %s | Time: %s" % [telephone_host.state, telephone_host.time_of_day]
+
+
+# --- Build 029: one world ---------------------------------------------------------------
+
+## Whether the library carries the integrated systems (story, calls, correspondence or
+## a town plan): then the office presents the world (WorldPresenter and its views).
+func is_world_library() -> bool:
+	var lib := session.content if session else _library
+	return lib != null and (lib.story != null or not lib.calls.is_empty() or lib.correspondence != null or lib.town != null)
+
+
+func _setup_world() -> void:
+	if session == null or not is_world_library():
+		return
+	world = WorldPresenter.new()
+	add_child(world)
+	world.setup(self)
+	telephone_host.call_ended.connect(func(call_id: StringName, outcome_id: StringName, _note: String) -> void:
+		world.on_call_ended(call_id, outcome_id))
+	telephone_host.call_missed.connect(func(call_id: StringName, _outcome: StringName) -> void:
+		world.on_call_missed(call_id))
+
+	writing_case_view = WritingCaseView.new()
+	writing_case_view.name = "WritingCaseView"
+	add_child(writing_case_view)
+	writing_case_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	writing_case_view.draft_requested.connect(func(request_id: StringName) -> void:
+		session.draft_letter(request_id)
+		writing_case_view.keep_place(writing_case_view.show_case.bind(session, "Drafted. Send it when you are ready.")))
+	writing_case_view.send_requested.connect(func(request_id: StringName) -> void:
+		var sent := session.send_letter(request_id)
+		writing_case_view.keep_place(writing_case_view.show_case.bind(session, "Sent. The reply will come by post." if sent else "")))
+	writing_case_view.discard_requested.connect(func(request_id: StringName) -> void:
+		session.discard_letter(request_id)
+		writing_case_view.keep_place(writing_case_view.show_case.bind(session, "Put aside.")))
+	writing_case_view.closed.connect(_on_world_view_closed)
+	inbox_view.write_requested.connect(open_writing_case)
+
+	archive_view = ArchiveView.new()
+	archive_view.name = "ArchiveView"
+	add_child(archive_view)
+	archive_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	archive_view.folder_requested.connect(func(case_id: StringName) -> void: archive_view.show_dossier(session, case_id))
+	archive_view.back_requested.connect(func() -> void: archive_view.show_archive(session))
+	archive_view.closed.connect(_on_world_view_closed)
+
+	town_plan_sheet = TownPlanSheet.new()
+	add_child(town_plan_sheet)
+	town_plan_sheet.go_requested.connect(func(location_id: StringName) -> void:
+		town_plan_sheet.hide()
+		travel_to(location_id))
+	town_plan_sheet.closed.connect(func() -> void:
+		if travel_sheet.is_open():
+			return
+		_on_travel_closed())
+	travel_sheet.plan_requested.connect(open_town_plan)
+	location_view.feature_sheet.conversation_requested.connect(func(feature_id: StringName) -> void:
+		location_view.feature_sheet.close()
+		world.speak_with(feature_id))
+
+	journal_panel = JournalPanel.new()
+	journal_panel.name = "JournalPanel"
+	add_child(journal_panel)
+	journal_panel.closed.connect(_on_world_view_closed)
+
+	# The world's fixtures, provisional: buttons in the seated view beneath Options.
+	world_buttons = VBoxContainer.new()
+	world_buttons.name = "WorldButtons"
+	world_buttons.position = Vector2(8, 60)
+	world_buttons.add_theme_constant_override("separation", 6)
+	_office_objects.add_child(world_buttons)
+	for entry: Array in [["Journal", "Your journal: notes and what you have heard", open_journal],
+			["Letters", "The writing case: write to people you know of", open_writing_case],
+			["Archive", "The filing cabinet of completed inquiries", open_archive]]:
+		if entry[0] == "Letters" and session.content.correspondence == null:
+			continue
+		var b := Button.new()
+		b.name = "World%s" % entry[0]
+		b.text = entry[0]
+		b.tooltip_text = entry[1]
+		b.accessibility_name = entry[1]
+		b.custom_minimum_size = Vector2(104, 44)
+		b.pressed.connect(entry[2])
+		world_buttons.add_child(b)
+
+	session.changed.connect(_update_weather)
+	_update_weather()
+
+
+func _on_world_view_closed() -> void:
+	if is_modal_open():
+		return
+	session.set_open_view(VIEW_NONE)
+	_set_office_interactive(true)
+	_render_room()
+
+
+## The weather from the authored rules, now and here: shown in the office window.
+## Never over the desk, a book or a map (evidence is never obscured).
+func _update_weather() -> void:
+	if world != null:
+		office_window.set_weather(session.weather())
+
+
+## The opening of the writing case (from the correspondence tray, or the seated view).
+func open_writing_case() -> bool:
+	if writing_case_view == null or session.is_away():
+		return false
+	if inbox_view.is_open():
+		inbox_view.hide()
+	elif is_modal_open():
+		return false
+	_set_office_interactive(false)
+	writing_case_view.show_case(session)
+	return true
+
+
+func open_archive() -> bool:
+	if archive_view == null or session.is_away() or is_modal_open():
+		return false
+	_set_office_interactive(false)
+	archive_view.show_archive(session)
+	return true
+
+
+func open_journal() -> bool:
+	if journal_panel == null or session.is_away() or is_modal_open():
+		return false
+	_set_office_interactive(false)
+	var inquiries: Array[Dictionary] = []
+	for case_id in session.progress.received_cases:
+		var inquiry := session.content.inquiry(case_id)
+		if inquiry:
+			inquiries.append({"id": case_id, "label": inquiry.title})
+	journal_panel.open(session.progress.journal, JournalReferences.for_session(session), session.progress.day, inquiries)
+	return true
+
+
+func open_town_plan() -> bool:
+	if town_plan_sheet == null or session.progress.town == null:
+		return false
+	travel_sheet.hide()
+	_set_office_interactive(false)
+	return town_plan_sheet.open(session)
+
+
+## The exact context to come back to after a conversation or an interlude, in a form
+## the save keeps (strings only). Closes what is open over the office, as a call does.
+func capture_context() -> Dictionary:
+	_capture_and_suspend_for_call()
+	var ctx := _call_return_context
+	_call_return_context = {}
+	return {"facing": String(ctx.get("facing", OfficeRoom.DESK)), "kind": String(ctx.get("kind", VIEW_NONE)),
+		"id": String(ctx.get("id", &"")), "from": String(ctx.get("from", VIEW_NONE)), "keep_list": bool(ctx.get("keep_list", false))}
+
+
+## Returns to a context from capture_context(): the same facing, and the same book,
+## map, close-up or notebook open again where it was.
+func restore_context(ctx: Dictionary) -> void:
+	_call_return_context = {"facing": StringName(str(ctx.get("facing", OfficeRoom.DESK))), "kind": StringName(str(ctx.get("kind", ""))),
+		"id": StringName(str(ctx.get("id", ""))), "from": StringName(str(ctx.get("from", ""))), "keep_list": bool(ctx.get("keep_list", false))}
+	_restore_call_return_context()
+
+
+## The door's knock, once (the banner is its visual alternative).
+func play_knock() -> void:
+	if _knock_player and _knock_player.is_inside_tree():
+		_knock_player.play()
+
+
+## After a conversation or interlude: what it brought is in its place in the room.
+func render_after_world() -> void:
+	_render_room()
+	_update_weather()

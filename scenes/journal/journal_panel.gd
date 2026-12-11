@@ -397,7 +397,7 @@ func _refresh() -> void:
 	var selected := -1
 	for candidate in _listed:
 		var shown := journal.draft if journal.is_editing(candidate.id) else candidate
-		var line := "%s  ·  day %d%s" % [shown.title(), candidate.created_day,
+		var line := "%s  ·  %s%s" % [shown.title(), CalendarText.weekday(candidate.created_day),
 			("  ·  " + _filed_label(candidate)) if candidate.case_id != &"" else ""]
 		if candidate.references.size() > 0:
 			line += "  ·  %d ref." % candidate.references.size()
@@ -462,13 +462,14 @@ func _show_reader(entry: JournalState.Entry) -> void:
 	editor.hide()
 	reader.show()
 	heading_label.text = entry.title()
-	var meta := "Written on day %d" % entry.created_day
+	# Build 029 (#81): weekdays, never an accumulating day number.
+	var meta := "Written on %s" % CalendarText.weekday(entry.created_day)
 	if entry.edited_day != entry.created_day or entry.revisions > 1:
-		meta += ", last changed on day %d" % entry.edited_day
+		meta += ", last changed on %s" % CalendarText.weekday(entry.edited_day)
 	if entry.case_id != &"":
 		meta += "  ·  Filed under: " + _filed_label(entry)
 	if entry.set_aside:
-		meta += "  ·  Set aside on day %d" % entry.set_aside_day
+		meta += "  ·  Set aside on %s" % CalendarText.weekday(entry.set_aside_day)
 	meta_label.text = meta
 	body_label.text = entry.body if not entry.body.is_empty() else "(nothing written)"
 	_fill_references(reference_box, entry.references, false)

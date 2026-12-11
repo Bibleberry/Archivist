@@ -26,7 +26,7 @@ const MAP_ID := &"map_demo_valley"
 const BASE_SIZE := Vector2i(1152, 648)
 ## Every suite, in the order the full run takes them; `--only=` names them.
 var SUITES := [
-	["campaign", CampaignTests], ["investigation", InvestigationTests], ["archive", ArchiveTests], ["office", WorkingOfficeTests],
+	["campaign", CampaignTests], ["campaign_office", CampaignOfficeTests], ["investigation", InvestigationTests], ["archive", ArchiveTests], ["office", WorkingOfficeTests],
 	["encounter", HumanEncounterTests], ["scripture", ScriptureTests], ["visual", VisualObjectTests],
 	["completed", CompletedWorkTests], ["comparison", ComparisonTests], ["drawers", DeskDrawerTests],
 	["room", RoomTests], ["telephone", TelephoneTests], ["working", WorkingDesktopTests],

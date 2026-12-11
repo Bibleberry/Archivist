@@ -388,7 +388,8 @@ func _slot_row(info: SlotCatalog.SlotInfo) -> Control:
 static func progress_text(info: SlotCatalog.SlotInfo) -> String:
 	if info.day <= 0:
 		return ""
-	return "Day %d, %s" % [info.day, "evening" if info.phase == ProgressState.PHASE_NIGHT else "daytime"]
+	# Build 029 (#81): the weekday and time of day, never an accumulating day number.
+	return "%s, %s" % [CalendarText.weekday(info.day), "evening" if info.phase == ProgressState.PHASE_NIGHT else "daytime"]
 
 
 static func slot_text(info: SlotCatalog.SlotInfo) -> String:

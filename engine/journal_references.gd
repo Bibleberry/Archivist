@@ -408,15 +408,29 @@ class ConversationProvider:
 			var inquiry := session.content.inquiry(case_id)
 			if inquiry:
 				found.append(Candidate.new(kind, case_id, _label(inquiry)))
+		# Build 029: what people said in conversations (heard information).
+		for item in session.progress.heard_information:
+			found.append(Candidate.new(kind, StringName(str(item.get("id", ""))), _heard_label(item), "Heard in conversation"))
 		return found
 
 	func resolve(target: StringName) -> Resolution:
 		var inquiry := session.content.inquiry(target)
 		if inquiry == null:
+			for item in session.progress.heard_information:
+				if StringName(str(item.get("id", ""))) == target:
+					var detail := str(item.get("summary", ""))
+					if not str(item.get("detail", "")).is_empty():
+						detail += "\n\n" + str(item["detail"])
+					return _available(_heard_label(item), detail)
 			return Resolution.new()
 		if not session.progress.received_cases.has(target):
 			return _unavailable(_label(inquiry), "That consultation has not taken place.")
 		return _available(_label(inquiry), inquiry.task_summary)
+
+	func _heard_label(item: Dictionary) -> String:
+		var source: Dictionary = item.get("source", {}) if item.get("source") is Dictionary else {}
+		var person := session.content.character(StringName(str(source.get("person", ""))))
+		return "Heard from %s: %s" % [person.name if person else "someone", str(item.get("summary", ""))]
 
 	func _label(inquiry: CaseData) -> String:
 		var visitor := session.content.character(inquiry.visitor_id)

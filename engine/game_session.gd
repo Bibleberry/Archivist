@@ -2802,14 +2802,24 @@ func finish_interlude(skipped := false) -> Dictionary:
 	var origin := progress.interludes.finish(skipped)
 	if interlude_id == &"" or (origin.is_empty() and progress.interludes.is_active()):
 		return {}
-	if progress.interludes.acknowledge(interlude_id) and story != null:
+	settle_interlude(interlude_id)
+	return origin
+
+
+## The interlude has finished (here, or in the InterludePlayer, which finishes the
+## state itself): its occurrence is acknowledged and its consequences apply, once.
+## Returns false when there was nothing left to settle.
+func settle_interlude(interlude_id: StringName) -> bool:
+	if not progress.interludes.acknowledge(interlude_id):
+		return false
+	if story != null:
 		for occurrence in content.story.occurrences:
 			if occurrence.interlude == interlude_id and story.state.state_of(occurrence.id) == StoryState.PRESENTED:
 				story.acknowledge(occurrence.id)
 				break
 	_apply_and_act(null)
 	changed.emit()
-	return origin
+	return true
 
 
 # --- The town plan ------------------------------------------------------------------------

@@ -40,6 +40,18 @@ func set_light(new_light: StringName) -> void:
 	queue_redraw()
 
 
+## Build 029: the authored weather (WeatherState), drawn in the glass only. Static
+## (no motion), so reduced motion needs nothing more; null for none.
+var weather: WeatherState
+
+
+func set_weather(state: WeatherState) -> void:
+	if state != null and weather != null and state.equals(weather):
+		return
+	weather = state.duplicate_state() if state != null else null
+	queue_redraw()
+
+
 func set_passer_progress(progress: float) -> void:
 	if is_equal_approx(progress, passer_progress):
 		return
@@ -77,12 +89,36 @@ func _draw() -> void:
 			draw_circle(glass.position + glass.size * star, 1.6, Color(0.95, 0.92, 0.8, 0.8))
 	if passer_progress >= 0.0:
 		_draw_passer(glass)
+	if weather != null:
+		_draw_weather(glass)
 	# Frame, mullion and transom drawn over the glass.
 	draw_rect(Rect2(0, 0, w, h), FRAME, false, 8.0)
 	draw_rect(Rect2(w * 0.5 - 3, 0, 6, h - 14), FRAME)
 	draw_rect(Rect2(0, h * 0.42 - 3, w, 6), FRAME)
 	# Sill.
 	draw_rect(Rect2(-4, h - 14, w + 8, 14), Color(0.42, 0.28, 0.16))
+
+
+## Cloud dims the sky, mist whitens it, rain is drawn as fixed slanted streaks.
+func _draw_weather(glass: Rect2) -> void:
+	var look := weather.look()
+	var cloud: float = look.get(&"cloud", 0.0)
+	var mist: float = look.get(&"mist", 0.0)
+	var rain: float = look.get(&"rain", 0.0)
+	var wind: float = look.get(&"wind", 0.0)
+	if cloud > 0.0:
+		draw_rect(glass, Color(0.45, 0.47, 0.5, 0.45 * cloud))
+	if rain > 0.0:
+		var count := int(18 + 50 * rain)
+		var slant := 6.0 + 18.0 * wind
+		for i in count:
+			var fx := fposmod(i * 0.6180339 + 0.13, 1.0)
+			var fy := fposmod(i * 0.4142135 + 0.27, 1.0)
+			var top := glass.position + Vector2(glass.size.x * fx, glass.size.y * fy * 0.9)
+			var length := 10.0 + 8.0 * rain
+			draw_line(top, top + Vector2(slant * length / 20.0, length), Color(0.82, 0.86, 0.92, 0.55), 1.0)
+	if mist > 0.0:
+		draw_rect(glass, Color(0.88, 0.9, 0.9, 0.55 * mist))
 
 
 ## A head-and-shoulders profile walking from left to right below the transom.

@@ -49,6 +49,8 @@ func show_directory(session: GameSession, confirmation := "", telephone_host: Te
 		box.set_content_margin_all(10)
 		_confirmation.add_theme_stylebox_override("normal", box)
 	var contacts := session.contacts_by_priority()
+	# Build 029: with the library's own calls, the session says which calls can be made.
+	var world_calls := not session.content.calls.is_empty()
 	if contacts.is_empty():
 		_label(body, EMPTY_TEXT, 22, MUTED_INK)
 	var active_count := 0
@@ -83,7 +85,16 @@ func show_directory(session: GameSession, confirmation := "", telephone_host: Te
 			var button := _request_line(session, person, inquiry)
 			if button and first == null:
 				first = button
-		if telephone_host != null:
+		if world_calls:
+			for out_call in _world_calls_for(session, character_id):
+				var label := ("Ring back: %s" if out_call.direction == TelephoneCallData.DIRECTION_INCOMING else "Telephone conversation: %s") % out_call.title
+				var world_btn := _button(body, label, "Place a telephone call: %s" % out_call.title, 0)
+				world_btn.size_flags_horizontal = Control.SIZE_FILL
+				world_btn.pressed.connect(outgoing_call_requested.emit.bind(out_call.id))
+				_outgoing_buttons[out_call.id] = world_btn
+				if first == null:
+					first = world_btn
+		elif telephone_host != null:
 			for out_call in telephone_host.outgoing_calls_for(character_id):
 				var out_btn := _button(body, "Telephone conversation: %s" % out_call.title,
 					"Place an outgoing telephone call: %s" % out_call.title, 0)
@@ -93,7 +104,34 @@ func show_directory(session: GameSession, confirmation := "", telephone_host: Te
 				if first == null:
 					first = out_btn
 		body.add_child(HSeparator.new())
+	if world_calls:
+		# Build 029: calls to people known otherwise (met, or who telephoned) and calls
+		# to ring back, for people not in the contact list.
+		var others: Array[TelephoneCallData] = []
+		for out_call in session.outgoing_calls():
+			if not contacts.has(out_call.character_id) or session.content.character(out_call.character_id) == null \
+					or session.content.character(out_call.character_id).contact == null:
+				others.append(out_call)
+		if not others.is_empty():
+			_label(body, "Other calls", 22, Color(0.2, 0.3, 0.24))
+		for out_call in others:
+			var person := session.content.character(out_call.character_id)
+			var label := ("Ring back %s" if out_call.direction == TelephoneCallData.DIRECTION_INCOMING else "Telephone %s") % (person.name if person else out_call.title)
+			var other_btn := _button(body, label, "Place a telephone call: %s" % out_call.title, 0)
+			other_btn.size_flags_horizontal = Control.SIZE_FILL
+			other_btn.pressed.connect(outgoing_call_requested.emit.bind(out_call.id))
+			_outgoing_buttons[out_call.id] = other_btn
+			if first == null:
+				first = other_btn
 	_focus_default(first)
+
+
+static func _world_calls_for(session: GameSession, character_id: StringName) -> Array[TelephoneCallData]:
+	var out: Array[TelephoneCallData] = []
+	for out_call in session.outgoing_calls():
+		if out_call.character_id == character_id:
+			out.append(out_call)
+	return out
 
 
 func request_button(case_id: StringName) -> Button:

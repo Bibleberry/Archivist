@@ -507,11 +507,12 @@ func _ready() -> void:
 		go_out_button.name = "GoOut"
 		go_out_button.text = "Go out…"
 		go_out_button.accessibility_name = "Go out of the office"
-		# A plaque on the lower door panel, clear of the door's handle and of the desk.
+		# A plaque on the upper door panel, clear of the handle and of the drop box (Build 014)
+		# on the lower panel: the two were merged onto the same spot.
 		go_out_button.anchor_left = 0.83
-		go_out_button.anchor_top = 0.3
+		go_out_button.anchor_top = 0.125
 		go_out_button.anchor_right = 0.94
-		go_out_button.anchor_bottom = 0.385
+		go_out_button.anchor_bottom = 0.21
 		go_out_button.custom_minimum_size = Vector2(88, 44)
 		go_out_button.pressed.connect(open_travel)
 		_office_objects.add_child(go_out_button)

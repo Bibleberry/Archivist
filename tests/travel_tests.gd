@@ -407,10 +407,12 @@ func _test_playtest_fixture() -> void:
 	t._check(session.progress.day == 2 and not session.is_away() and session.progress.visited_locations.is_empty()
 		and session.open_case_ids() == [EDITH] and session.desk_resources().size() == 3 and session.travel_destinations() == [RECORD],
 		"it is day 2, in the office, nowhere visited, one inquiry open, three things on the desk")
+	# The fixture is kept as the Build 016 preview wrote it (version 12), as a real older
+	# save; once migrated it is exactly the state its tool builds today.
 	var script: GDScript = load("res://tools/make_playtest_build016.gd")
 	var rebuilt: GameSession = script.build()
-	t._check(rebuilt != null and JSON.stringify(SaveCodec.encode(rebuilt), "\t") + "\n" == FileAccess.get_file_as_string(PLAYTEST),
-		"the playtest save is exactly what its tool writes")
+	t._check(rebuilt != null and SaveCodec.encode(rebuilt) == SaveCodec.encode(session),
+		"the playtest save, migrated, is exactly the state its tool builds")
 
 
 # --- Office ----------------------------------------------------------------------------

@@ -605,11 +605,11 @@ static func migrate_v11(root: Dictionary, content: LibraryLoader.Result) -> Dict
 static func migrate_v12(root: Dictionary, content: LibraryLoader.Result) -> Dictionary:
 	var progress: Variant = root.get("progress")
 	var workspace: Variant = root.get("workspace")
-	var travel_preview := progress is Dictionary and workspace is Dictionary \
+	var travel_preview: bool = progress is Dictionary and workspace is Dictionary \
 		and progress.has("visited_locations") and progress.has("seen_features") \
 		and progress.has("discoveries") and workspace.has("location") \
 		and not progress.has("opened_parcels") and not progress.has("unpacked_resources")
-	var data := migrate_v11(root, content) if travel_preview else root.duplicate(true)
+	var data: Dictionary = migrate_v11(root, content) if travel_preview else root.duplicate(true)
 	data["save_version"] = 13
 	progress = data.get("progress")
 	if progress is Dictionary:

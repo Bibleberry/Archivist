@@ -307,7 +307,7 @@ func _test_post_content_checks() -> void:
 
 
 func _test_post_saves() -> void:
-	t._check(SaveCodec.SAVE_VERSION == 13, "save version 13 retains Build 014 piles and post")
+	t._check(SaveCodec.SAVE_VERSION == 14, "save version 14 retains Build 014 piles and post")
 	# A version 10 save made before the parcel came: it is delivered to the box later.
 	var session := GameSession.new(_library)
 	for day in [1, 2]:

@@ -921,6 +921,7 @@ func go_to(office: HistorianOffice, fixture: Control) -> void:
 ## the places visited, features seen, discoveries and the player's location, and with the
 ## content version the older save recorded (the demo content gained the travel notes).
 func before_travel(encoded: Dictionary, content_version: String) -> void:
+	before_world(encoded)
 	for key in ["visited_locations", "seen_features", "discoveries"]:
 		encoded["progress"].erase(key)
 	encoded["workspace"].erase("location")
@@ -1046,6 +1047,20 @@ func fetch_post(office: HistorianOffice) -> void:
 ## An encoded save less what Build 014 added (save version 12): parcels opened, things
 ## taken out of the drop box, and what each desk entry rests on (checked to rest on
 ## nothing). For comparing an older save, re-encoded, with the original. Returns a copy.
+## Removes what version 14 (Build 029) added to an encoded save, after checking that it
+## is exactly what migrate_v13 adds to a save that had none of it: so an older save,
+## migrated and written again, can be compared with its original.
+func before_world(encoded: Dictionary) -> void:
+	var progress: Dictionary = encoded["progress"]
+	var added := SaveCodec.migrate_v13({"save_version": 13, "progress": {"applied_events": []}}, LibraryLoader.Result.new())
+	for key in ["story", "opened_post", "correspondence", "calls", "encounters", "interludes", "town", "archive_records", "heard_information"]:
+		if progress.has(key) and JSON.stringify(progress[key]) != JSON.stringify(added["progress"][key]):
+			_check(false, "nothing of the one world is invented for an older save (%s: %s)" % [key, JSON.stringify(progress[key])])
+		progress.erase(key)
+	progress.erase("delivered_packages")
+	encoded.erase("journal")
+
+
 func without_build014(encoded: Dictionary) -> Dictionary:
 	var data: Dictionary = encoded.duplicate(true)
 	if data.get("progress") is Dictionary:

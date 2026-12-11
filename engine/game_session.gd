@@ -208,7 +208,8 @@ func _init(library: LibraryLoader.Result, saved_progress: ProgressState = null, 
 	# after a save was written.
 	for resource_id in content.default_resources():
 		progress.available_resources[resource_id] = true
-	initial_events = _process_events()
+	_setup_world()
+	initial_events = _checkpoint()
 	initial_arrivals = _expect_eligible_visitors()
 	initial_drawers = _unlock_drawers()
 	# A drawer already opened shows what is in it now: anything a content update put
@@ -758,9 +759,10 @@ func _unlock_drawers() -> Array[StringName]:
 
 # --- The post and the drop box (Build 014) ------------------------------------------
 
-## Whether a package has arrived (its event has been applied).
+## Whether a package has arrived (its event applied, its reply due, its story letter
+## presented: Build 029 records every arrival in the same list).
 func is_delivered(delivery: DeliveryData) -> bool:
-	return delivery != null and progress.applied_events.has(delivery.event_id)
+	return delivery != null and progress.delivered_packages.has(delivery.id)
 
 
 ## Whether a resource is still in the drop box by the door, in the package it came in.
@@ -771,7 +773,7 @@ func in_drop_box(resource_id: StringName) -> bool:
 ## Shared with SaveCodec and view_problem: delivered and not yet taken out.
 static func is_in_drop_box(resource_id: StringName, library: LibraryLoader.Result, facts: ProgressState) -> bool:
 	var delivery := library.delivery_of(resource_id)
-	return delivery != null and facts.applied_events.has(delivery.event_id) \
+	return delivery != null and facts.delivered_packages.has(delivery.id) \
 		and not facts.unpacked_resources.has(resource_id)
 
 
@@ -779,13 +781,10 @@ static func is_in_drop_box(resource_id: StringName, library: LibraryLoader.Resul
 ## arrived and then as authored.
 func drop_box_packages() -> Array[DeliveryData]:
 	var list: Array[DeliveryData] = []
-	for event_id in progress.applied_events:
-		var event := content.event(event_id)
-		if event == null:
-			continue
-		for delivery in event.deliveries:
-			if not package_contents(delivery).is_empty():
-				list.append(delivery)
+	for delivery_id in progress.delivered_packages:
+		var delivery := content.delivery(delivery_id)
+		if delivery != null and not package_contents(delivery).is_empty():
+			list.append(delivery)
 	return list
 
 
@@ -821,6 +820,7 @@ func open_parcel(delivery_id: StringName) -> bool:
 	if progress.opened_parcels.has(delivery_id):
 		return true
 	progress.opened_parcels.append(delivery_id)
+	_open_post(delivery)
 	changed.emit()
 	return true
 
@@ -863,6 +863,10 @@ func record_page_viewed(book_id: StringName, page_id: StringName) -> bool:
 	var dirty := _encounter_page(book_id, page_id)
 	if workspace.page_for(book_id) != page_id:
 		workspace.remember_page(book_id, page_id)
+		dirty = true
+	# Build 029: reading a letter that came by post is opening it.
+	var delivery := content.delivery_of(book_id)
+	if delivery != null and delivery.kind == DeliveryData.KIND_LETTER and _open_post(delivery):
 		dirty = true
 	if dirty:
 		changed.emit()
@@ -1633,7 +1637,7 @@ func begin_night(from_day: int) -> DayChange:
 	change.ok = true
 	change.day = progress.day
 	change.phase = progress.phase
-	change.events = _process_events()
+	change.events = _checkpoint()
 	change.new_arrivals = _expect_eligible_visitors()
 	change.unlocked_drawers = _unlock_drawers()
 	phase_changed.emit(progress.phase)
@@ -1656,7 +1660,7 @@ func advance_day(from_day: int) -> DayChange:
 	change.ok = true
 	change.day = progress.day
 	change.phase = progress.phase
-	change.events = _process_events()
+	change.events = _checkpoint()
 	change.new_arrivals = _expect_eligible_visitors()
 	change.unlocked_drawers = _unlock_drawers()
 	if was_night:
@@ -1686,6 +1690,8 @@ func _process_events() -> Array[EventData]:
 				for resource_id in delivery.contents:
 					if is_available(resource_id) and not progress.unpacked_resources.has(resource_id):
 						progress.unpacked_resources.append(resource_id)
+				if not progress.delivered_packages.has(delivery.id):
+					progress.delivered_packages.append(delivery.id)
 			progress.applied_events.append(event.id)
 			unlocked = _apply_effects(event.effects) or unlocked
 			applied.append(event)
@@ -1847,7 +1853,8 @@ func _apply_resolution(inquiry: CaseData, solution: CaseData.Solution) -> Array[
 			progress.demonstrated_connections.append(connection)
 	if _apply_effects(inquiry.effects):
 		availability_changed.emit()
-	var events := _process_events()
+	progress.archive_records[inquiry.id] = CaseArchive.snapshot(self, inquiry.id, inquiry.solutions.find(solution))
+	var events := _checkpoint()
 	_expect_eligible_visitors()
 	_unlock_drawers()
 	_ensure_selection()
@@ -1917,7 +1924,20 @@ func is_location_open(target: StringName) -> bool:
 	if target == AtlasLoader.HOME_ID:
 		return true
 	var place := content.atlas.location(target) if content.atlas else null
-	return place != null and (place.availability == null or place.availability.holds(progress))
+	if place == null or not (place.availability == null or place.availability.holds(progress, location_id())):
+		return false
+	# With a town plan (Build 029) the plan's own place must be open too.
+	var on_plan := town_place_for(target)
+	return on_plan == null or on_plan.availability == null or on_plan.availability.holds(progress, location_id())
+
+
+## With a town plan, a place can be set out for once its position is established on
+## the plan (heard of is not enough). Without one, the atlas's routes decide.
+func is_location_known(target: StringName) -> bool:
+	if target == AtlasLoader.HOME_ID or progress.town == null:
+		return true
+	var on_plan := town_place_for(target)
+	return on_plan != null and progress.town.is_established(on_plan.id)
 
 
 ## Places the player can set out for from here now, in authored order: the routes
@@ -1925,6 +1945,16 @@ func is_location_open(target: StringName) -> bool:
 func travel_destinations() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	if content.atlas == null:
+		return ids
+	if progress.town != null:
+		# The plan: every established place that leads somewhere open, in plan order.
+		for place in content.town.places:
+			var to := destination_of(place)
+			if to != location_id() and to != AtlasLoader.HOME_ID and progress.town.is_established(place.id) \
+					and is_location_open(to) and not ids.has(to):
+				ids.append(to)
+		if is_away():
+			ids.append(AtlasLoader.HOME_ID)
 		return ids
 	for to in content.atlas.routes_from(location_id()):
 		if is_location_open(to):
@@ -1942,6 +1972,11 @@ func travel_problem(target: StringName) -> String:
 		return "There is no such place."
 	if target == location_id():
 		return "You are already there."
+	if not is_location_known(target):
+		return "You do not know where that is yet."
+	if not is_location_open(target):
+		var on_plan := town_place_for(target)
+		return on_plan.closed_note if on_plan != null and not on_plan.closed_note.is_empty() else "It is closed at present."
 	if not travel_destinations().has(target):
 		return "You cannot go there from here just now."
 	if not is_away():
@@ -1951,6 +1986,8 @@ func travel_problem(target: StringName) -> String:
 			return "Someone is at the door."
 		if workspace.open_view != WorkspaceState.VIEW_NONE or workspace.facing != OfficeRoom.DESK:
 			return "Sit back at the desk first."
+	if in_conversation() or in_interlude():
+		return "Not in the middle of this."
 	return ""
 
 
@@ -1969,6 +2006,8 @@ func travel_to(target: StringName) -> bool:
 		if not progress.visited_locations.has(target):
 			progress.visited_locations.append(target)
 	workspace.location_feature = &""
+	# Arriving is a moment for the story (an occurrence may wait for a place).
+	_act()
 	changed.emit()
 	return true
 
@@ -1990,7 +2029,7 @@ func present_features() -> Array[LocationData.Feature]:
 	var view := current_viewpoint()
 	if view:
 		for item in view.features:
-			if item.availability == null or item.availability.holds(progress):
+			if item.availability == null or item.availability.holds(progress, location_id()):
 				shown.append(item)
 	return shown
 
@@ -2043,12 +2082,10 @@ func record_discovery(feature_id: StringName) -> bool:
 		return false
 	progress.discoveries.append(found.id)
 	_mark(progress.seen_features, feature_id)
-	var unlocked := _apply_effects(found.effects)
 	# What is learned can open a desk drawer at once (a drawer checkpoint): knowing
-	# where a key is kept, say. Events and visitors still wait for the day's end.
-	_unlock_drawers()
-	if unlocked:
-		availability_changed.emit()
+	# where a key is kept, say. The story and the town respond at once too (Build 029);
+	# events and visitors still wait for the day's end.
+	_apply_and_act(found.effects)
 	changed.emit()
 	return true
 
@@ -2228,3 +2265,610 @@ static func _mark(items: Dictionary, key: StringName) -> bool:
 		return false
 	items[key] = true
 	return true
+
+
+# --- Build 029: one world ---------------------------------------------------------
+# The systems built as separate capabilities (Builds 015, 018–028) are part of this one
+# session and its one save. Each is optional in the content: a library without a story,
+# calls, conversations, interludes, a town plan, correspondence or weather simply has
+# none of them, and the rules above are unchanged.
+#
+# - One checkpoint (_checkpoint) at the four moments of the rules above: events, then
+#   the story's chapters and occurrences (StoryDirector over progress.story), story
+#   letters and correspondence replies arriving in the drop box, and what the player
+#   has come to know of the town, repeated until nothing changes (an event's flag may
+#   open a chapter whose effects enable another event). Visitors and drawers follow,
+#   as before. Effects from the player's own actions (a conversation ended, a reply
+#   or letter opened, a discovery, an occurrence acknowledged) run the story part at
+#   once (_act); events and visitors still wait for the next checkpoint.
+# - Chapters never reset research: open inquiries, findings, desk and flags carry on.
+#   No chapter, occurrence or delay ever depends on how many days have passed unless
+#   the author says so, and nothing advances the story by itself.
+# - Occurrences are presented one at a time in the office (next_occurrence), never
+#   while the player is busy (the office says so), away, in a conversation or an
+#   interlude, or with a visitor at the door or seated. A story letter is not
+#   presented: it arrives with the post at its checkpoint and waits, sealed, in the
+#   drop box; opening it acknowledges it. A call that rings out, or a knock nobody
+#   answers, is held and offered again once the day or phase has changed.
+# - Effects of an occurrence, a conversation, a call, a reply or an interlude apply
+#   exactly once, in the same transition that records them.
+
+## The story's phase adapter: the session's own phase; `busy` is the office's.
+class SessionPhase:
+	extends StoryPhaseSource
+	var facts: ProgressState
+
+	func current_phase() -> StringName:
+		return facts.phase
+
+
+## Null when the library has no story.
+var story: StoryDirector
+var story_phase: SessionPhase
+
+
+func _setup_world() -> void:
+	if progress.encounters == null:
+		progress.encounters = EncounterState.new(content.encounters_by_id())
+	if progress.interludes == null:
+		progress.interludes = InterludeState.new(content.interludes_by_id())
+	if content.town != null and progress.town == null:
+		progress.town = TownKnowledge.new(content.town)
+	if not progress.journal.changed.is_connected(_on_journal_changed):
+		progress.journal.changed.connect(_on_journal_changed)
+	if content.story != null:
+		story_phase = SessionPhase.new()
+		story_phase.facts = progress
+		story = StoryDirector.new(content.story, progress, story_phase, progress.story)
+		story.effects_sink = _apply_story_effects
+
+
+func _on_journal_changed() -> void:
+	changed.emit()
+
+
+## The facts every predicate reads now: progress, the story and where the player is.
+func facts() -> StoryFacts:
+	return StoryFacts.from_progress(progress, location_id())
+
+
+## Whether a predicate holds now, here.
+func holds(predicate: Availability) -> bool:
+	return predicate == null or predicate.holds(progress, location_id())
+
+
+## The checkpoint: events, story, the post and the town until nothing changes. Returns
+## the events applied, in order.
+func _checkpoint() -> Array[EventData]:
+	var applied: Array[EventData] = []
+	for _round in 32:
+		var events := _process_events()
+		applied.append_array(events)
+		var moved := _act()
+		if events.is_empty() and not moved:
+			break
+	return applied
+
+
+## The story, the post and the town after an action or an event. Returns true when
+## anything changed.
+func _act() -> bool:
+	var moved := false
+	if story != null:
+		story.place = location_id()
+		moved = story.checkpoint()
+		for occurrence in story.deliver_post():
+			_deliver(occurrence.delivery)
+			moved = true
+	moved = _deliver_replies() or moved
+	moved = _learn_town() or moved
+	return moved
+
+
+func _apply_story_effects(effects: Effects) -> void:
+	if _apply_effects(effects):
+		availability_changed.emit()
+
+
+## An action's effects, then the story's response. Drawers may open at once too (as a
+## discovery always could); events and visitors wait for the checkpoint.
+func _apply_and_act(effects: Effects) -> void:
+	if effects != null and _apply_effects(effects):
+		availability_changed.emit()
+	_act()
+	_unlock_drawers()
+
+
+# --- The post (one drop box for events, replies and story letters) ------------------
+
+## A package arrives: its contents become available, lying in the drop box (unless
+## already in the office some other way). Once only.
+func _deliver(delivery: DeliveryData) -> bool:
+	if delivery == null or progress.delivered_packages.has(delivery.id):
+		return false
+	var unlocked := false
+	for resource_id in delivery.contents:
+		if is_available(resource_id):
+			if not progress.unpacked_resources.has(resource_id):
+				progress.unpacked_resources.append(resource_id)
+		else:
+			progress.available_resources[resource_id] = true
+			unlocked = true
+	progress.delivered_packages.append(delivery.id)
+	if unlocked:
+		availability_changed.emit()
+	return true
+
+
+## Whether a package from a reply or a story letter has been opened (its effects
+## applied). An event's package has no opening of its own.
+func is_post_opened(delivery: DeliveryData) -> bool:
+	return delivery != null and progress.opened_post.has(delivery.id)
+
+
+## Opening a reply or a story letter: once, its effects apply (and the occurrence is
+## acknowledged). Returns true when this was the first opening.
+func _open_post(delivery: DeliveryData) -> bool:
+	if delivery == null or delivery.source_kind == DeliveryData.SOURCE_EVENT or not is_delivered(delivery) \
+			or progress.opened_post.has(delivery.id):
+		return false
+	progress.opened_post.append(delivery.id)
+	match delivery.source_kind:
+		DeliveryData.SOURCE_REPLY:
+			var record := progress.correspondence.record(delivery.source_id)
+			if record != null:
+				record.status = CorrespondenceState.OPENED
+			var request := content.correspondence.request(delivery.source_id) if content.correspondence else null
+			_apply_and_act(request.reply.effects if request else null)
+		DeliveryData.SOURCE_OCCURRENCE:
+			if story != null:
+				story.acknowledge(delivery.source_id)
+			_apply_and_act(null)
+	return true
+
+
+# --- Correspondence ------------------------------------------------------------------
+
+## Recipients the player knows of now, in authored order.
+func known_recipients() -> Array[CorrespondenceBook.Recipient]:
+	var out: Array[CorrespondenceBook.Recipient] = []
+	if content.correspondence == null:
+		return out
+	for recipient in content.correspondence.recipients:
+		if holds(recipient.known_when):
+			out.append(recipient)
+	return out
+
+
+## What may be written to a recipient now: eligible requests and any already begun.
+## Nothing undiscovered is ever listed.
+func letters_for(recipient_id: StringName) -> Array[CorrespondenceBook.Request]:
+	var out: Array[CorrespondenceBook.Request] = []
+	if content.correspondence == null:
+		return out
+	var recipient := content.correspondence.recipient(recipient_id)
+	if recipient == null or not holds(recipient.known_when):
+		return out
+	for request in content.correspondence.requests_for(recipient_id):
+		if progress.correspondence.records.has(request.id) or holds(request.eligible_when):
+			out.append(request)
+	return out
+
+
+func letter_status(request_id: StringName) -> StringName:
+	return progress.correspondence.status(request_id)
+
+
+## Why a letter cannot be drafted or sent now ("" when it can).
+func letter_problem(request_id: StringName) -> String:
+	var request := content.correspondence.request(request_id) if content.correspondence else null
+	if request == null:
+		return "There is no such letter to write."
+	var recipient := content.correspondence.recipient(request.recipient)
+	if not holds(recipient.known_when) or not holds(request.eligible_when):
+		return "You have no reason to write that yet."
+	var status := letter_status(request_id)
+	if status != &"" and status != CorrespondenceState.DRAFTED:
+		return "It has already been sent."
+	return ""
+
+
+func draft_letter(request_id: StringName) -> bool:
+	if letter_problem(request_id) != "" or not progress.correspondence.draft(request_id):
+		return false
+	changed.emit()
+	return true
+
+
+func discard_letter(request_id: StringName) -> bool:
+	if not progress.correspondence.discard_draft(request_id):
+		return false
+	changed.emit()
+	return true
+
+
+## Sends a drafted letter or telegram. Its reply comes `after_mornings` mornings later.
+## A second press sends nothing.
+func send_letter(request_id: StringName) -> bool:
+	if letter_status(request_id) != CorrespondenceState.DRAFTED or letter_problem(request_id) != "":
+		return false
+	var request := content.correspondence.request(request_id)
+	progress.correspondence.send(request_id, progress.day, request.reply.after_mornings)
+	changed.emit()
+	return true
+
+
+## Replies due by today arrive with the post. Returns true when any did.
+func _deliver_replies() -> bool:
+	if content.correspondence == null:
+		return false
+	var arrived := false
+	for request_id in progress.correspondence.due(progress.day):
+		var request := content.correspondence.request(request_id)
+		var record := progress.correspondence.record(request_id)
+		record.status = CorrespondenceState.DELIVERED
+		record.delivered_day = progress.day
+		_deliver(request.reply.delivery)
+		arrived = true
+	return arrived
+
+
+## Letters and telegrams sent and still awaiting their reply, in the order written.
+func awaiting_replies() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for request_id in progress.correspondence.ids_in_order():
+		if letter_status(request_id) == CorrespondenceState.SENT:
+			out.append(request_id)
+	return out
+
+
+# --- The story's occurrences -----------------------------------------------------------
+
+## The occurrence the office should present now, or null. `busy`: the player is
+## reading, inspecting or otherwise occupied (the office knows).
+func next_occurrence(busy := false) -> StoryOccurrence:
+	if story == null or is_away() or in_conversation() or in_interlude() \
+			or seated_case_id() != &"" or not visitors_at_door().is_empty():
+		return null
+	story_phase.busy = busy
+	story.place = location_id()
+	return story.presentable()
+
+
+## The occurrence being presented and not yet acknowledged (shown again after a
+## restart), or null.
+func occurrence_showing() -> StoryOccurrence:
+	return story.showing() if story != null else null
+
+
+func present_occurrence(occurrence_id: StringName) -> bool:
+	if story == null:
+		return false
+	var next := next_occurrence(story_phase.busy)
+	if next == null or next.id != occurrence_id or not story.present(occurrence_id):
+		return false
+	changed.emit()
+	return true
+
+
+## The player has taken in what was presented (read the note, heard the sound): its
+## effects apply, once.
+func acknowledge_occurrence(occurrence_id: StringName) -> bool:
+	if story == null or not story.acknowledge(occurrence_id):
+		return false
+	_apply_and_act(null)
+	changed.emit()
+	return true
+
+
+## An optional occurrence the player let pass: nothing applies, ever.
+func let_occurrence_pass(occurrence_id: StringName) -> bool:
+	if story == null or not story.let_pass(occurrence_id):
+		return false
+	_act()
+	changed.emit()
+	return true
+
+
+## Puts a presented occurrence back unanswered (a call that rang out, a knock not
+## answered): it is offered again after the day or phase changes.
+func hold_occurrence(occurrence_id: StringName) -> bool:
+	if story == null or not story.hold(occurrence_id):
+		return false
+	changed.emit()
+	return true
+
+
+## Chapter label for the calendar (never a day number), or "".
+func chapter_label() -> String:
+	var chapter := story.current_chapter() if story != null else null
+	return chapter.label if chapter != null else ""
+
+
+# --- Telephone ------------------------------------------------------------------------
+
+func is_call_completed(call_id: StringName) -> bool:
+	return progress.calls_completed.has(call_id)
+
+
+## Whether the player knows this person well enough to ring them: a known contact, or
+## someone met and named in a conversation, or who has telephoned before.
+func knows_person(character_id: StringName) -> bool:
+	if knows_contact(character_id):
+		return true
+	for occurrence in progress.encounters.occurrences_with(character_id):
+		if progress.encounters.is_named(occurrence):
+			return true
+	for call_id in progress.calls_completed:
+		var call := content.call_data(call_id)
+		if call != null and call.character_id == character_id:
+			return true
+	return false
+
+
+## Calls the player can make now: authored outgoing calls to people they know, not
+## yet made, whose time window fits; and returns of missed calls that may be returned.
+func outgoing_calls() -> Array[TelephoneCallData]:
+	var out: Array[TelephoneCallData] = []
+	for call in content.calls:
+		if is_call_completed(call.id) or not _fits_time(call):
+			continue
+		if call.direction == TelephoneCallData.DIRECTION_OUTGOING and knows_person(call.character_id):
+			out.append(call)
+		elif call.direction == TelephoneCallData.DIRECTION_INCOMING and progress.calls_missed.has(call.id) \
+				and call.recoverable_via_outgoing and call.character_id != &"":
+			out.append(call)
+	return out
+
+
+func _fits_time(call: TelephoneCallData) -> bool:
+	match call.time_window:
+		TelephoneCallData.TIME_DAY:
+			return not is_night()
+		TelephoneCallData.TIME_NIGHT:
+			return is_night()
+	return true
+
+
+## The occurrence that rings with this call, if any.
+func occurrence_of_call(call_id: StringName) -> StoryOccurrence:
+	if story == null:
+		return null
+	for occurrence in content.story.occurrences:
+		if occurrence.call == call_id:
+			return occurrence
+	return null
+
+
+## A call ended after being answered (or made): records its outcome, applies its
+## effects once, and acknowledges the occurrence that rang with it.
+func complete_call(call_id: StringName, outcome: StringName) -> bool:
+	var call := content.call_data(call_id)
+	if call == null or is_call_completed(call_id):
+		return false
+	progress.calls_completed[call_id] = outcome if outcome != &"" else call.completion_outcome
+	progress.calls_missed.erase(call_id)
+	var occurrence := occurrence_of_call(call_id)
+	if occurrence != null and story.state.state_of(occurrence.id) in [StoryState.PRESENTED, StoryState.PENDING]:
+		if story.state.state_of(occurrence.id) == StoryState.PENDING:
+			# Returned from the directory: it is presented and taken in at once.
+			var r: StoryState.Record = story.state.records[occurrence.id]
+			r.state = StoryState.PRESENTED
+			r.presented_day = progress.day
+			r.count += 1
+			r.held_at = ""
+		story.acknowledge(occurrence.id)
+	var effects := Effects.new()
+	_merge(effects, call.effects)
+	if call.outcome_effects.has(progress.calls_completed[call_id]):
+		_merge(effects, call.outcome_effects[progress.calls_completed[call_id]])
+	_apply_and_act(effects)
+	changed.emit()
+	return true
+
+
+## A call rang out or was declined: if it may be returned, the player can ring back;
+## its occurrence is offered again after the day or phase changes.
+func miss_call(call_id: StringName) -> bool:
+	var call := content.call_data(call_id)
+	if call == null or is_call_completed(call_id):
+		return false
+	if call.recoverable_via_outgoing and not progress.calls_missed.has(call_id):
+		progress.calls_missed.append(call_id)
+	var occurrence := occurrence_of_call(call_id)
+	if occurrence != null:
+		story.hold(occurrence.id)
+	changed.emit()
+	return true
+
+
+static func _merge(into: Effects, other: Effects) -> void:
+	for item in other.unlock_items:
+		if not into.unlock_items.has(item):
+			into.unlock_items.append(item)
+	for case_id in other.unlock_cases:
+		if not into.unlock_cases.has(case_id):
+			into.unlock_cases.append(case_id)
+	for flag: Variant in other.set_flags:
+		into.set_flags[flag] = other.set_flags[flag]
+
+
+# --- Conversations (encounters) ----------------------------------------------------
+
+func in_conversation() -> bool:
+	return progress.encounters.is_active()
+
+
+## Starts the conversation of a knock occurrence at the door. The origin is where the
+## player was; it is handed back when the conversation ends or pauses.
+func begin_door_conversation(occurrence_id: StringName, origin: Dictionary) -> bool:
+	var occurrence := content.story.occurrence(occurrence_id) if story != null else null
+	if occurrence == null or occurrence.encounter == &"" or in_conversation() or in_interlude() \
+			or story.state.state_of(occurrence_id) != StoryState.PRESENTED:
+		return false
+	var refusal := progress.encounters.offer(occurrence_id, occurrence.encounter, {"location": String(AtlasLoader.HOME_ID)})
+	if refusal != "" and not progress.encounters.queue.has(occurrence_id):
+		return false
+	if progress.encounters.begin_next(origin) != occurrence_id:
+		return false
+	changed.emit()
+	return true
+
+
+## The encounter a feature at a place opens, or null.
+func feature_encounter(feature_id: StringName) -> EncounterData:
+	var place := current_location()
+	var feature := place.feature(feature_id) if place else null
+	return content.encounter(feature.encounter) if feature != null and feature.encounter != &"" else null
+
+
+## Starts (or resumes) the conversation with a person present at the current place.
+func begin_place_conversation(feature_id: StringName, origin: Dictionary) -> bool:
+	var encounter := feature_encounter(feature_id)
+	if encounter == null or not is_feature_present(feature_id) or in_conversation() or in_interlude():
+		return false
+	var refusal := progress.encounters.offer(feature_id, encounter.id, {"location": String(location_id())})
+	if refusal != "" and not progress.encounters.queue.has(feature_id):
+		return false
+	if progress.encounters.begin_next(origin) != feature_id:
+		return false
+	_mark(progress.seen_features, feature_id)
+	changed.emit()
+	return true
+
+
+## Whether a place's person has nothing more to say (their conversation is over and
+## is not repeated).
+func is_conversation_over(feature_id: StringName) -> bool:
+	var encounter := feature_encounter(feature_id)
+	var record := progress.encounters.record(feature_id)
+	return encounter != null and record != null and record.stage == EncounterState.STAGE_COMPLETED and not encounter.repeatable
+
+
+## A conversation's exit (from EncounterState.advance/choose/step_away): an ended
+## meeting applies its effects once and acknowledges its occurrence; a deferred or
+## paused one at the door is held (the knock comes again later). Returns the origin
+## to restore.
+func finish_conversation(exit: EncounterState.Exit) -> Dictionary:
+	if exit == null:
+		return {}
+	var occurrence := content.story.occurrence(exit.occurrence) if story != null else null
+	if exit.kind == EncounterState.EXIT_ENDED:
+		var ack := progress.encounters.acknowledge(exit.occurrence)
+		if not ack.is_empty():
+			var encounter := content.encounter(StringName(ack["encounter"]))
+			var effects := Effects.new()
+			_merge(effects, encounter.effects)
+			if encounter.outcome_effects.has(StringName(ack["outcome"])):
+				_merge(effects, encounter.outcome_effects[StringName(ack["outcome"])])
+			if occurrence != null:
+				story.acknowledge(occurrence.id)
+			_apply_and_act(effects)
+	elif occurrence != null:
+		story.hold(occurrence.id)
+	for item in progress.encounters.take_information():
+		item["day"] = progress.day
+		progress.heard_information.append(item)
+	changed.emit()
+	return exit.origin
+
+
+# --- Interludes -------------------------------------------------------------------------
+
+func in_interlude() -> bool:
+	return progress.interludes.is_active()
+
+
+## Plays the interlude of an occurrence (or a recollection a conversation asked for),
+## keeping `origin`, the exact context to come back to.
+func begin_interlude(interlude_id: StringName, origin: Dictionary) -> bool:
+	if content.interlude(interlude_id) == null or in_interlude():
+		return false
+	if progress.interludes.request(interlude_id) != "":
+		return false
+	if progress.interludes.begin_next(origin) != interlude_id:
+		return false
+	changed.emit()
+	return true
+
+
+## Ends the interlude (at its last beat, or skipped where allowed). Its occurrence is
+## acknowledged once. Returns the origin to restore ({} when refused).
+func finish_interlude(skipped := false) -> Dictionary:
+	var interlude_id := progress.interludes.active
+	var origin := progress.interludes.finish(skipped)
+	if interlude_id == &"" or (origin.is_empty() and progress.interludes.is_active()):
+		return {}
+	if progress.interludes.acknowledge(interlude_id) and story != null:
+		for occurrence in content.story.occurrences:
+			if occurrence.interlude == interlude_id and story.state.state_of(occurrence.id) == StoryState.PRESENTED:
+				story.acknowledge(occurrence.id)
+				break
+	_apply_and_act(null)
+	changed.emit()
+	return origin
+
+
+# --- The town plan ------------------------------------------------------------------------
+
+## Hears of places and obtains directions whose authored predicates now hold.
+func _learn_town() -> bool:
+	var town := progress.town
+	if town == null:
+		return false
+	var learned := false
+	for place in content.town.places:
+		if place.heard_of_when != null and not town.is_heard_of(place.id) and holds(place.heard_of_when):
+			town.hear_of(place.id)
+			learned = true
+	for source in content.town.sources:
+		if source.obtained_when != null and town.can_obtain(source.id) and holds(source.obtained_when):
+			town.obtain_source(source.id)
+			learned = true
+	return learned
+
+
+## The town place that leads to a game place, or null.
+func town_place_for(location: StringName) -> TownMap.Place:
+	if content.town == null:
+		return null
+	for place in content.town.places:
+		if place.destination == location or (location == AtlasLoader.HOME_ID and place.destination == TownMap.HOME_DESTINATION):
+			return place
+	return null
+
+
+## The game place a town place leads to (the office for "home").
+static func destination_of(place: TownMap.Place) -> StringName:
+	return AtlasLoader.HOME_ID if place.destination == TownMap.HOME_DESTINATION else place.destination
+
+
+## The player tries to find a place on the plan.
+func locate_on_plan(place_id: StringName, point: Vector2) -> TownKnowledge.Attempt:
+	if progress.town == null:
+		return TownKnowledge.Attempt.UNKNOWN_PLACE
+	var result := progress.town.attempt(place_id, point)
+	if result in [TownKnowledge.Attempt.ESTABLISHED, TownKnowledge.Attempt.NOT_HERE]:
+		changed.emit()
+	return result
+
+
+## Copies positions from a map the author allows to be transferred.
+func transfer_from_plan(source_id: StringName) -> Array[StringName]:
+	var found: Array[StringName] = progress.town.transfer(source_id) if progress.town else []
+	if not found.is_empty():
+		changed.emit()
+	return found
+
+
+# --- Weather and archive -------------------------------------------------------------------
+
+## The weather now, here: the first authored rule that holds, else clear. Presentation
+## only; derived, never saved.
+func weather() -> WeatherState:
+	return content.weather.weather_for(facts()) if content.weather != null else WeatherState.preset(&"clear")
+
+
+## The completed-investigation dossiers, with the snapshots taken at resolution.
+func archive_dossiers() -> Array[CaseArchive.Dossier]:
+	return CaseArchive.dossiers(content, progress, workspace, progress.archive_records)

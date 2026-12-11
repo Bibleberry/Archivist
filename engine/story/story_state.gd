@@ -22,12 +22,19 @@ class Record:
 	var acknowledged_day := 0
 	## Instances presented so far (1 for a one-shot once presented).
 	var count := 0
+	## Build 029: set when a presented occurrence was put back unanswered (a call that
+	## rang out): "day:phase" of that moment. It is not offered again until the day or
+	## the phase has changed. "" = not held.
+	var held_at := ""
 
 	func to_dict() -> Dictionary:
-		return {
+		var out := {
 			"state": String(state), "queued_at": queued_at, "eligible_day": eligible_day,
 			"presented_day": presented_day, "acknowledged_day": acknowledged_day, "count": count,
 		}
+		if not held_at.is_empty():
+			out["held_at"] = held_at
+		return out
 
 
 var current_chapter: StringName = &""

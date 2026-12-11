@@ -23,7 +23,7 @@ const HOME_ID := &"loc_office"
 const LOCATION_KEYS: PackedStringArray = ["schema_version", "id", "name", "summary", "availability",
 	"arrival_viewpoint", "routes", "viewpoints", "provenance", "tags"]
 const VIEWPOINT_KEYS: PackedStringArray = ["id", "name", "description", "links", "features"]
-const FEATURE_KEYS: PackedStringArray = ["id", "kind", "label", "area", "person_name", "availability", "passages", "discovery"]
+const FEATURE_KEYS: PackedStringArray = ["id", "kind", "label", "area", "person_name", "availability", "passages", "discovery", "encounter"]
 const DISCOVERY_KEYS: PackedStringArray = ["id", "title", "note", "unlock_items", "set_flags"]
 const LINK_KEYS: PackedStringArray = ["to", "label", "side"]
 
@@ -353,8 +353,15 @@ static func _feature(raw: Variant, at: String, errors: PackedStringArray) -> Loc
 		errors.append("%s: area must be [x, y, width, height] in normalized view coordinates." % label)
 	if data.get("availability") != null:
 		made.availability = Availability.parse(data["availability"], label + ".availability", errors)
-	var passages: Variant = data.get("passages")
-	if not passages is Array or (passages as Array).is_empty():
+	if data.has("encounter"):
+		if made.kind != LocationData.KIND_PERSON:
+			errors.append("%s: only a person can be spoken with (encounter)." % label)
+		elif ContentChecks.check_id(data["encounter"], "encounter", label + ".encounter", errors):
+			made.encounter = StringName(data["encounter"])
+	var passages: Variant = data.get("passages", [] if made.encounter != &"" else null)
+	if made.encounter != &"" and passages is Array and (passages as Array).is_empty():
+		pass
+	elif not passages is Array or (passages as Array).is_empty():
 		errors.append("%s: passages must be a non-empty array of {\"heading\", \"body\"} objects." % label)
 	else:
 		for passage: Variant in passages:

@@ -59,6 +59,20 @@ static func load_into(result: LibraryLoader.Result, data: Dictionary, source: St
 			_check_conversation_effects(result, loaded.encounter.effects, loaded.encounter.outcome_effects, listed_cases, problems)
 			_keep(result, result.encounters, loaded.encounter, loaded.encounter.source_path, problems)
 
+	# A person at a place may be spoken with: their conversation must be loaded and
+	# presented at a place. A broken reference leaves them silent (passages only).
+	if result.atlas != null:
+		for location in result.atlas.locations:
+			for view in location.viewpoints:
+				for feature in view.features:
+					if feature.encounter == &"":
+						continue
+					var found := result.encounter(feature.encounter)
+					if found == null or found.presentation != EncounterData.PRESENTATION_PLACE:
+						result.errors.append("%s: %s speaks through encounter %s, which is not a place conversation in this library." % [
+							location.source_path, feature.id, feature.encounter])
+						feature.encounter = &""
+
 	for entry in interlude_entries:
 		var loaded := InterludeLoader.load_file(entry.path)
 		if not loaded.is_ok():

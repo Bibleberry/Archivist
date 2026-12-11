@@ -340,7 +340,7 @@ func _test_older_saves() -> void:
 	var v12 := SaveCodec.migrate_v11(v11, _library)
 	var migrated := SaveCodec.migrate_v12(v12, _library)
 	var expected := v12.duplicate(true)
-	expected["save_version"] = SaveCodec.SAVE_VERSION
+	expected["save_version"] = 13
 	for key in ["visited_locations", "seen_features", "discoveries"]:
 		expected["progress"][key] = []
 	expected["workspace"]["location"] = {"id": "", "viewpoint": "", "feature": ""}

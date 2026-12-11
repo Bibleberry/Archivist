@@ -140,9 +140,9 @@ static func _parse_chapter(raw: Variant, label: String, errors: PackedStringArra
 	if not data.has("entrance"):
 		errors.append("%s.entrance is required ({} enters as soon as the previous chapter ends)." % label)
 	else:
-		c.entrance = StoryCondition.parse(data["entrance"], label + ".entrance", errors)
+		c.entrance = Availability.parse(data["entrance"], label + ".entrance", errors)
 	if data.has("exit"):
-		c.exit = StoryCondition.parse(data["exit"], label + ".exit", errors)
+		c.exit = Availability.parse(data["exit"], label + ".exit", errors)
 	c.on_enter = _parse_effects(data.get("on_enter", {}), label + ".on_enter", errors)
 	return c if errors.size() == count else null
 
@@ -170,7 +170,7 @@ static func _parse_occurrence(raw: Variant, label: String, errors: PackedStringA
 	if not data.has("condition"):
 		errors.append("%s.condition is required ({} = as soon as possible)." % label)
 	else:
-		o.condition = StoryCondition.parse(data["condition"], label + ".condition", errors)
+		o.condition = Availability.parse(data["condition"], label + ".condition", errors)
 	if data.has("sequence"):
 		if ContentChecks.is_integer(data["sequence"]) and int(data["sequence"]) >= 1:
 			o.sequence = int(data["sequence"])

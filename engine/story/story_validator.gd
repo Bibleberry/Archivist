@@ -113,7 +113,7 @@ static func validate(book: StoryBook, known_cases: Array[StringName] = [],
 	return report
 
 
-static func _check_condition(report: Report, c: StoryCondition, where: String, book: StoryBook,
+static func _check_condition(report: Report, c: Availability, where: String, book: StoryBook,
 		cases: Dictionary[StringName, bool], settable: Dictionary, current: StringName, current_index: int) -> void:
 	if c == null:
 		return

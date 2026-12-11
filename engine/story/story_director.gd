@@ -30,6 +30,8 @@ var book: StoryBook
 var progress: ProgressState
 var phase_source: StoryPhaseSource
 var state: StoryState
+## Where the player is (Build 029), for `at_place` conditions; set by the host.
+var place: StringName = Availability.UNKNOWN_PLACE
 
 
 func _init(p_book: StoryBook, p_progress: ProgressState, p_phase: StoryPhaseSource,
@@ -37,22 +39,16 @@ func _init(p_book: StoryBook, p_progress: ProgressState, p_phase: StoryPhaseSour
 	book = p_book
 	progress = p_progress
 	phase_source = p_phase
-	state = p_state if p_state != null else StoryState.new()
+	state = p_state if p_state != null else p_progress.story
 
 
 func facts() -> StoryFacts:
-	var f := StoryFacts.new()
-	f.day = progress.day
+	var f := StoryFacts.from_progress(progress, place)
 	f.phase = phase_source.current_phase()
-	f.received_cases = progress.received_cases.duplicate()
-	f.resolved_cases = progress.resolved_cases.duplicate()
-	f.flags = progress.story_flags.duplicate()
-	f.current_chapter = state.current_chapter
-	f.reached_chapters = state.reached_chapters.duplicate()
-	for id in state.records:
-		var r: StoryState.Record = state.records[id]
-		if r.acknowledged_day > 0:
-			f.acknowledged[id] = r.acknowledged_day
+	f.current_chapter = &""
+	f.reached_chapters = {}
+	f.acknowledged = {}
+	f.add_story(state)
 	return f
 
 
@@ -181,7 +177,7 @@ func _advance_chapters() -> bool:
 	var moved := false
 	if state.current_chapter == &"":
 		var first := book.chapters[0]
-		if first.entrance.holds(facts()):
+		if first.entrance.holds_with(facts()):
 			_enter(first)
 			moved = true
 		else:
@@ -192,7 +188,7 @@ func _advance_chapters() -> bool:
 			break
 		var f := facts()
 		var next := book.chapters[c.index + 1]
-		if not (c.exit.holds(f) and next.entrance.holds(f)):
+		if not (c.exit.holds_with(f) and next.entrance.holds_with(f)):
 			break
 		_enter(next)
 		moved = true
@@ -214,7 +210,7 @@ func _queue_eligible() -> bool:
 			continue
 		if not _may_start_instance(o):
 			continue
-		if not o.condition.holds(f):
+		if not o.condition.holds_with(f):
 			continue
 		if not queued:
 			state.checkpoint_number += 1

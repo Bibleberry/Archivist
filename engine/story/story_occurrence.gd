@@ -15,7 +15,7 @@ var id: StringName
 var index := 0
 ## Optional: eligible only while this chapter is the current one.
 var chapter: StringName = &""
-var condition: StoryCondition
+var condition: Availability
 ## Orders occurrences that become eligible at the same checkpoint (lower first);
 ## manifest order breaks remaining ties. 0 = unspecified.
 var sequence := 0

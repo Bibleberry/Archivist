@@ -80,6 +80,10 @@ var visited_locations: Array[StringName] = []
 var seen_features: Dictionary[StringName, bool] = {}
 ## Discoveries written down, in order. Each applied its effects once, when made.
 var discoveries: Array[StringName] = []
+## Build 029: the story's durable facts (chapters entered, occurrence records). Part of
+## progress so the one availability predicate can read chapters, and so it is saved
+## with everything else.
+var story := StoryState.new()
 
 ## Daytime: visitors are received, the telephone and the door are answered.
 const PHASE_DAY := &"day"

@@ -8,6 +8,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Content schema](docs/schema.md)
 - [Collaboration and continuity](docs/continuity.md)
 - [Chapters and story occurrences (Build 015 workshop prototype)](docs/story_workshop.md)
+- [Town map and discovered directions (Build 020 prototype)](docs/town_map.md)
 - [Illustrated interludes](docs/interludes.md) (Build 018)
 - [The filing cabinet of completed inquiries](docs/filing_cabinet.md) (Build 028)
 - [The sound of Archivist](docs/audio.md) (Build 021)
@@ -176,6 +177,31 @@ A short, spoiler-free check (about five minutes) using an isolated save and synt
 5. **Night call & blocking policy.** Toggle **Time: Day** to **Time: Night** and press **Trigger Incoming Call** to hear the late-evening goods-shed call. Also try answering the door to seat a visitor, then trigger a call: it defers silently until the consultation ends, then rings.
 6. **Outgoing call.** Once a visitor has left their contact details (for example, ask a visitor at the door to come another time), turn around to the rear wall, open **Telephone**, and press **Telephone conversation: Call Northfold 3 (Henry Ashdown)** to place an authored outgoing call and arrange a visit.
 7. **Accessibility & isolated save/reload.** Test **A− / A+** and **Mute** in the call view, **Save Call State** / **Reload Call State** mid-call on the demo bar, and narrow phone-landscape (`godot --path . --resolution 800x360 -- --no-save --telephone-demo`).
+
+### Playtesting the town map (Build 020, isolated prototype)
+
+A standalone scene, separate from the office and its save. It keeps its own slot at `user://town_map_demo.json`.
+
+```bash
+godot --path . res://scenes/town/town_map_demo.tscn
+```
+
+The options after `--` are `--town-save=user://name.json` (another slot), `--town-no-save`, `--town-map=res://...` and `--town-host=res://...`. A broken plan is shown as a list of problems instead of the map. To check only this build: `godot --headless --path . --script res://tests/run_town_map_tests.gd`.
+
+**Controls.** The plan pans by dragging with the mouse or one finger. It zooms with the wheel, a two-finger pinch or +/−, and **Fit** shows it all. With the plan focused, the arrow keys move a crosshair, Enter marks it, Shift+arrows pan, and 0 fits.
+
+**Acceptance path (spoiler-free).** Use `--town-save=user://town_accept.json` for a fresh slot.
+
+1. Look at the plan. Only your office and the courthouse are marked, and nothing else is named anywhere.
+2. **Go to Courthouse.** Someone is mentioned there, and the place appears under "Places to find", but nothing is added to the plan. Ask the way, then **Return to the office**.
+3. Choose the place under "Places to find". The directions open beside the plan.
+4. Tap a spot that does not fit the directions and press **Establish here**. You get a neutral refusal and a pencil mark. Try a near miss: the answer is the same.
+5. Read the directions against the streets and landmarks, tap where they lead, and press **Establish here**. The place is inked on the plan, and your guesses for it are rubbed out.
+6. **Go to** it. It hands you a second map. Use **Copy the ringed place onto your plan**: that place is now known but shown as **(closed)**, and you cannot go there.
+7. Back at the office, look through the ledger in the tray. You get a sketch that has to be matched to the plan. Locate the place it shows.
+8. **Save and restart.** Everything is as it was, and nothing has to be found again. Close the game and launch it again with the same `--town-save=`: the same holds.
+9. Tick **Host fact: places shut for the day are open**. The closed place can now be visited. Go there, then **Return to the office**.
+10. Zoom, pan and resize the window. The markers stay on their spots.
 
 ### Trying the audio workshop (Build 021)
 

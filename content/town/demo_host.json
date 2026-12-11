@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "townhost_demo",
+  "notes": "Mock destination host for the Build 020 demonstration. Build 016 owns real places; this only stands in so that travel can be shown to hand off and return. Each offer is an explicit authored fact: being here makes that source available.",
+  "home": {
+    "title": "Your office",
+    "description": "The desk, the correspondence tray, the town plan pinned by the door.",
+    "offers": [
+      {"source": "dir_demo_survey_sketch", "action": "Look through the survey ledger in the tray"}
+    ]
+  },
+  "destinations": [
+    {
+      "id": "dest_demo_courthouse",
+      "title": "The courthouse steps",
+      "description": "A broad flight of steps under a clock. The clerk, Mr Wren, is taking the air.",
+      "offers": [
+        {"source": "dir_demo_wren_spoken", "action": "Ask Mr Wren the way to Ware's cooperage"}
+      ],
+      "mentions": [
+        {"place": "loc_town_cooper_shop", "line": "Mr Wren mentions Tamsin Ware, who keeps a cooperage somewhere up the town."}
+      ]
+    },
+    {
+      "id": "dest_demo_cooperage",
+      "title": "Tamsin Ware's cooperage",
+      "description": "Stave piles, a steaming box and the creek loud beyond the yard.",
+      "offers": [
+        {"source": "dir_demo_lyceum_plan", "action": "Accept the Lyceum card Miss Ware offers you"}
+      ],
+      "mentions": [
+        {"place": "loc_town_reading_room", "line": "Miss Ware says the Lyceum keeps a reading room for subscribers."}
+      ]
+    },
+    {"id": "dest_demo_spring_house", "title": "The old spring house", "description": "Cold stone, moss, and water running under the floor.", "offers": []},
+    {"id": "dest_demo_reading_room", "title": "Lyceum reading room", "description": "Long tables, green lamps, a subscription ledger by the door.", "offers": []}
+  ]
+}

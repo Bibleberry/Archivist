@@ -109,6 +109,8 @@ func _run() -> void:
 	await preferences.run()
 	var title := TitleTests.new(self)
 	await title.run()
+	var town_map := TownMapTests.new(self)
+	await town_map.run()
 	var interludes := InterludeTests.new(self)
 	await interludes.run()
 	var town := TownEncounterTests.new(self)

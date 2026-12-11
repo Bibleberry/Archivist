@@ -99,6 +99,8 @@ func _run() -> void:
 	await working.run()
 	var desk_comparison := DeskComparisonTests.new(self)
 	await desk_comparison.run()
+	var story := StoryTests.new(self)
+	await story.run()
 	var day_night := DayNightTests.new(self)
 	await day_night.run()
 	var preferences := PreferencesTests.new(self)

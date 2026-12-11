@@ -7,6 +7,7 @@ An immersive historical research game exploring Scripture, biblical history and 
 - [Technical architecture](docs/architecture.md)
 - [Content schema](docs/schema.md)
 - [Collaboration and continuity](docs/continuity.md)
+- [Chapters and story occurrences (Build 015 workshop prototype)](docs/story_workshop.md)
 - [Illustrated interludes](docs/interludes.md) (Build 018)
 - [The sound of Archivist](docs/audio.md) (Build 021)
 - [The intern's journal](docs/journal.md) (Build 024)
@@ -27,6 +28,8 @@ Godot 4.7.2 (stable), typed GDScript. The project opens and runs at the reposito
 - Authoring documents (Production Laboratory 003, the Bookmaker): `godot --path . res://tools/bookmaker/bookmaker.tscn`, a local editor for books and letters in the existing schema, with the game's reader as preview. See [tools/bookmaker/README.md](tools/bookmaker/README.md). It is not part of the game and is left out of its export.
 
 - Production laboratories live in `labs/` as separate Godot projects that the game never imports (`labs/.gdignore`). [Lab 001, The Painted World](labs/painted_world/README.md): `godot --path labs/painted_world`.
+
+- Chapter and story event workshop (Build 015, standalone): `godot --path . res://scenes/story_demo/story_workshop.tscn` (own save under `user://story_workshop/`; see [docs/story_workshop.md](docs/story_workshop.md)).
 
 Command-line options (after `--`):
 

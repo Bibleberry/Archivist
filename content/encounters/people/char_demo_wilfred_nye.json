@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "char_demo_wilfred_nye",
+  "name": "Wilfred Nye",
+  "role": "Lamplighter on the college streets",
+  "portraits": {"neutral": null},
+  "appearance": {
+    "skin": "#d9b08c", "hair": "#8c8478", "hair_style": "short",
+    "headwear": "flat_cap", "hat": "#3f4a3c",
+    "coat": "#3f4a3c", "collar": "#e8e0cc", "facial_hair": "moustache", "build": "broad"
+  },
+  "bio": "Lights the lamps along the college streets at dusk and puts them out at dawn.",
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"}
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "encounter_demo_apple_stall",
+  "title": "The apple stall on the market square (demonstration)",
+  "person": "char_demo_ada_finch",
+  "presentation": "place",
+  "stranger_label": "The woman at the apple stall",
+  "provenance": {"kind": "fictional_in_world", "editorial_status": "synthetic_demo"},
+  "information": {
+    "info_demo_mill_direction": {
+      "kind": "direction",
+      "summary": "The old fulling mill is said to lie upstream of the town, past the second weir.",
+      "subject": "place_demo_old_fulling_mill",
+      "origin": "place_demo_market_square",
+      "detail": "Take the river road out past the tannery, keep the water on your left, and look for the mill race after the second weir.",
+      "certainty": "hearsay"
+    },
+    "info_demo_mill_closed": {
+      "kind": "fact",
+      "summary": "The fulling mill has not worked since the flood year."
+    }
+  },
+  "beats": [
+    { "id": "stall", "speaker": "narration",
+      "text": "Apples are stacked in careful pyramids. The stallholder is polishing one on her apron." },
+    { "id": "talk",
+      "text": "Looking for something, are you? You've the face of somebody looking for something. Everyone from the college has it." },
+    { "id": "mill", "discloses_name": true, "gives": ["info_demo_mill_closed"],
+      "text": "Ada Finch, and yes, these are the last of the russets. My father took his wool to the old fulling mill, years back. It's not worked since the flood year.",
+      "choices": [
+        { "label": "Look upstream, the way she glanced", "next": "way" },
+        { "label": "Buy an apple and move on", "outcome": "bought_apple" }
+      ] },
+    { "id": "way", "gives": ["info_demo_mill_direction"],
+      "text": "Oh, it's upstream. River road, out past the tannery, water on your left. After the second weir you'll see the old race. Mind, I've not been out there in twenty years — it may have fallen in the river for all I know." },
+    { "id": "done", "end": "told_the_way",
+      "text": "Now. Are you buying or only listening?" }
+  ]
+}

@@ -7,3 +7,6 @@
 
 # Python bytecode from tools/
 __pycache__/
+
+# Bookmaker trial artwork (tools/bookmaker): staged copies, never committed
+/assets/bookmaker_trial/
